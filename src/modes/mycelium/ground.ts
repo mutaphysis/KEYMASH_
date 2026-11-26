@@ -1,15 +1,14 @@
 // MYCELIUM_'s ground, read from the text: the curve of the forest floor and where the soil horizons lie.
-// Pure and DOM-free. Any text gives a ground (the same text always the same one); every field but what lies buried
-// is a number, so one ground can ease into another while the program is edited.
-import { hash, mulberry32 } from '../../lang/rng';
-import { readBuried } from './buried';
+// Pure and DOM-free. Any text gives a ground (the same text always the same one); the terrain's fields are numbers,
+// so one ground can ease into another while the program is edited. What stands in it is read by the world's
+// features (world.ts), after the terrain.
+import { textures } from './assets/manifest.json';
 import type { Buried } from './buried';
-import { readCrown } from './crown';
 import type { Crown } from './crown';
-import { readTrees } from './trees';
 import type { Tree } from './trees';
-import { CALM } from './climate';
 import type { Climate } from './climate';
+import type { SoilSpace, Surface } from './space';
+import { BURIED, CLIMATE, CROWN, readWorld, TREES } from './world';
 
 /** The world in view units (3.75 per cm, the assets' scale, ASSETS.md); y up, the forest floor near y = 0. 10 m wide.
  * Its top reaches a little into the tallest trees' crowns (render.ts, crown.ts): the view never goes above the trees. */
@@ -37,6 +36,13 @@ export interface Ground {
   crown: Crown;
   /** the climate the text asks for (climate.ts): swapped like the trees; the renderer eases its own toward the goal's */
   climate: Climate;
+  /** what every feature of the world read (world.ts FEATURES), by its id: the four above, and every later feature's
+   * own data, read with partOf. Plain data like the rest: what the readers needed while reading (streams, the order
+   * checks) stays behind in world.ts */
+  parts: ReadonlyMap<string, unknown>;
+  /** what the features claimed while they read: who takes which place in the soil and on the floor (space.ts) */
+  soil: SoilSpace;
+  surface: Surface;
 }
 
 /** the ground's shape alone: what the world's stages read before anything stands in it (world.ts) */
@@ -50,9 +56,24 @@ const RIDGE_DOME = 200;
 /** where two cushions meet, their outlines round into each other over about this many view units */
 const RIDGE_MERGE = 12;
 
-/** the ground of a text */
+/** the ground of a text: its terrain, and what the world's features read on it */
 export function readGround(src: string): Ground {
-  const r = mulberry32(hash(src));
+  const w = readWorld(src);
+  return {
+    ...w.terrain,
+    buried: w.get(BURIED),
+    trees: w.get(TREES),
+    crown: w.get(CROWN),
+    climate: w.get(CLIMATE),
+    parts: w.parts,
+    soil: w.soil,
+    surface: w.surface,
+  };
+}
+
+/** the terrain of a text, from its own random stream (`r` gives 0 … 1; world.ts: the 'terrain' stream, the text's
+ * main one): the floor's curve, the horizons, the moss, the hill behind */
+export function readTerrain(r: () => number): Terrain {
   const span = (a: number, b: number) => a + (b - a) * r();
   const sign = () => (r() < 0.5 ? -1 : 1);
   const waves: [number, number, number][] = [
@@ -90,12 +111,7 @@ export function readGround(src: string): Ground {
     const c = centres[i]! + (centres[i + 1]! - centres[i]!) * span(0.4, 0.6);
     ridge.push([c, span(126, 167), span(126, 167), heightAt({ waves, bumps }, c) + RIDGE_RISE * span(0.25, 0.6)]);
   }
-  // its own random stream, so the ground's shape doesn't change with how many tries the scattering takes
-  const buried = readBuried(mulberry32(hash(src) ^ 0x9e3779b9), [b0, b1, b2], WORLD.x0, WORLD.x1);
-  const trees = readTrees(mulberry32(hash(src) ^ 0x27d4eb2f), WORLD.x0, WORLD.x1);
-  const crown = readCrown(mulberry32(hash(src) ^ 0x85ebca6b), trees, WORLD.x0, WORLD.x1);
-  const climate: Climate = { ...CALM, sun: { ...CALM.sun }, wind: { ...CALM.wind }, season: crown.season };
-  return { waves, bumps, bands: [b0, b1, b2], drift, moss, ridge, buried, trees, crown, climate };
+  return { waves, bumps, bands: [b0, b1, b2], drift, moss, ridge };
 }
 
 /** cushion i's dome at x: its top, falling RIDGE_DOME to its foot as an ellipse over its half widths, so it ends at
@@ -110,7 +126,7 @@ function dome([c, wl, wr, top]: [number, number, number, number], x: number): nu
  * floor's long swells, a dome's height down), joined by a smooth maximum, so cushions nestle against each other
  * with a soft crease instead of adding up into one lump with a dip on top.
  */
-export function ridgeAt(g: Ground, x: number): number {
+export function ridgeAt(g: Pick<Ground, 'waves' | 'ridge'>, x: number): number {
   let base = -RIDGE_DOME;
   for (const [a, f, p] of g.waves) base += a * Math.sin(x * f + p);
   let top = base;
@@ -130,11 +146,23 @@ export function heightAt(g: Pick<Ground, 'waves' | 'bumps'>, x: number): number 
 
 /** how thick the moss is at x: 1 as photographed, MOSS_RANGE at the extremes (it is stretched, so not much further) */
 export const MOSS_RANGE = [0.6, 1.45] as const;
-export function mossAt(g: Ground, x: number): number {
+export function mossAt(g: Pick<Ground, 'moss'>, x: number): number {
   let s = 1;
   for (const [a, f, p] of g.moss) s += a * Math.sin(x * f + p);
   return Math.max(MOSS_RANGE[0], Math.min(MOSS_RANGE[1], s));
 }
+
+/** The ground strip as render.ts lays it along the curve, so what is read here knows where it is drawn: one strip
+ * width covers STRIP_TILE view units of the curve (0.243 units per texel), its top edge sits STRIP_LIFT of its height
+ * over the curve (its clear rows above the moss), its moss ends STRIP_MOSS of the way down the picture
+ * (assets/tex-ground.webp: below it, no green). Its height and the soils' repeat follow from the pictures' sizes */
+export const STRIP_TILE = 335;
+export const STRIP_LIFT = 0.1;
+export const STRIP_MOSS = 0.57;
+export const STRIP_H = (STRIP_TILE * textures.ground.h) / textures.ground.w;
+export const SOIL_TILE = (textures['soil-0'].w * STRIP_TILE) / textures.ground.w;
+/** a trunk's foot stands this far under the floor's curve, about 7 cm into the dense moss (render.ts) */
+export const TREE_SINK = 45;
 
 /** a ground on its way from `a` to `b` (k 0 … 1); both from readGround, so their shapes match */
 export function mixGround(a: Ground, b: Ground, k: number): Ground {
@@ -151,5 +179,8 @@ export function mixGround(a: Ground, b: Ground, k: number): Ground {
     trees: k < 0.5 ? a.trees : b.trees,
     crown: k < 0.5 ? a.crown : b.crown,
     climate: k < 0.5 ? a.climate : b.climate,
+    parts: k < 0.5 ? a.parts : b.parts,
+    soil: k < 0.5 ? a.soil : b.soil,
+    surface: k < 0.5 ? a.surface : b.surface,
   };
 }

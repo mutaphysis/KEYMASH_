@@ -1,8 +1,9 @@
 // What lies buried under MYCELIUM_'s forest floor, read from the text: treasure (a chest, coins, pots, a sword…, raw
 // gems) and stones, scattered through the soil horizons. Pure and DOM-free. Sizes come from the library's manifest
 // (view units per texel), so a chest stays a chest and a pebble a pebble; nothing overlaps, nothing pokes up into
-// the moss.
+// the moss. Each claims its disc in the soil (space.ts), so what is read later keeps clear of it.
 import { frames } from './assets/manifest.json';
+import type { SoilSpace } from './space';
 
 export type BuriedFrame = keyof typeof frames;
 
@@ -56,22 +57,22 @@ export function reach(frame: BuriedFrame, scale: number): number {
 
 /**
  * Treasure and stones for a ground: `r` the text's own random stream, `bands` its horizon depths, the world's sides
- * x0 … x1. Treasure first (6–9 pieces, each a different one, shallow ones likelier, so some show from where the camera
- * starts), then stones around them, most in the stony horizon.
+ * x0 … x1, the soil they claim their discs in (keeping clear of whatever it holds already). Treasure first (6–9
+ * pieces, each a different one, shallow ones likelier, so some show from where the camera starts), then stones around
+ * them, most in the stony horizon.
  */
-export function readBuried(r: () => number, bands: readonly [number, number, number], x0: number, x1: number): Buried[] {
+export function readBuried(r: () => number, bands: readonly [number, number, number], x0: number, x1: number, soil: SoilSpace): Buried[] {
   const span = (a: number, b: number) => a + (b - a) * r();
   const out: Buried[] = [];
-  const free = (x: number, depth: number, rad: number, gap: number) =>
-    out.every((o) => Math.hypot(o.x - x, o.depth - depth) > rad + reach(o.frame, o.scale) + gap);
   const place = (frame: BuriedFrame, scale: number, tilt: number, gap: number, depth: (lo: number) => number): boolean => {
     const rad = reach(frame, scale);
     const lo = TOP + rad;
     if (lo >= DEEP) return false;
     const x = span(x0 + rad, x1 - rad);
     const d = Math.min(DEEP, depth(lo));
-    if (!free(x, d, rad, gap)) return false;
+    if (!soil.free(x, d, rad + gap)) return false;
     out.push({ frame, x, depth: d, scale, tilt: span(-tilt, tilt), flip: r() < 0.5 });
+    soil.claim(isTreasure(frame) ? 'treasure' : 'stone', 'buried', { kind: 'disc', x, depth: d, r: rad });
     return true;
   };
 

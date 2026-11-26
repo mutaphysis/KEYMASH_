@@ -75,6 +75,31 @@ stopgap, and seeding texture details by the text is fine even where it jumps).
 Drag (or scroll) to look around, the camera moves left, right, up and down; pinch (or ctrl + scroll, a trackpad pinch)
 zooms between twice as far and four times as close.
 
+## World and space
+
+A text's forest is read in stages (`world.ts`): the terrain first (`ground.ts`), then the features by stage — flora
+(trees, then their crowns), climate, soil (what lies buried), surface, fauna. A feature is a pure reader with an id,
+a stage and the features it reads after (`after`; checked: an unknown, later or cyclic one throws before anything
+is read). It reads what earlier stages placed through the world (`get(feature)`: an earlier stage or one in its
+`after`, else it throws; `climate` once the climate stage has run), and claims the room it takes while it reads:
+
+- **The soil** (`space.ts` `SoilSpace`): discs, capsule chains and hollows over x and depth under the floor, in a
+  hash grid of 16 units; `nearest`, `free`, and `steer`, the one rule for going around things (turn along what is
+  in the way, to the side nearer the heading; out of what it is in). `horizonAt` is soil.glsl's bent horizons in
+  TS (the hex vertex weighted most, the hash in 32-bit floats: 99.96 % of 410,000 samples agree with the GPU);
+  `mossDepth` where the strip's moss ends. Stones and treasure are its first claims.
+- **The floor** (`Surface`): claims of x intervals, some raising the top (`topAt`), and the ways up from them;
+  `walks()` is the floor from end to end, cut where a way up starts, and the front trunks' bark up to under their
+  leaves, joined there. Trunk feet are its first claims.
+
+Every feature draws from a random stream of its own (`stream(name)`): one feature added never changes another's
+numbers. A world is one slice of the text's forest: slice 0 keeps the streams it always had, so it is the forest
+above; each later slice salts every stream with its number, another forest, as fixed. The climate is the
+session's and goes on across slices: the first slice reads it from the text, a later one is handed the climate as
+it is (`ongoing`). What a feature reads is where things stand; how they look in the weather, the light or the
+season is worked out while drawing, from the climate then. `readGround` is slice 0: the terrain, the features'
+data (`parts`, read with `partOf`) and the space they claimed.
+
 ## How it is drawn
 
 WebGL2 on its own canvas, in 2D: a camera panned over the world, no perspective. Depth comes from layers.
