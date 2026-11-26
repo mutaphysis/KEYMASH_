@@ -12,7 +12,8 @@
 import { DEMOS } from '../../src/modes/mycelium/demos';
 import { fetchAssets, fetchTrunks } from '../../src/modes/mycelium/assets';
 import { readGround } from '../../src/modes/mycelium/ground';
-import { ForestRenderer, PASS } from '../../src/modes/mycelium/render';
+import { ForestRenderer } from '../../src/modes/mycelium/render';
+import { PASS } from '../../src/modes/mycelium/layers/buried';
 import { sources } from '../../src/modes/mycelium/shaders';
 import { PixelBudget } from '../../src/ui/budget';
 import { traced } from './gltrace';

@@ -7,13 +7,13 @@
 
 #include "noise.glsl"
 #include "hex.glsl"
+#include "env.glsl"
 
 uniform highp sampler2DArray uSoil;
 uniform float uSoilTile; // view units one texture repeat covers (the strip's texel scale)
 uniform vec3 uBands;     // depths where leafy turns dark, dark plain, plain stony
 uniform vec2 uDrift;     // where the wandering noise is read: each program its own
 uniform vec3 uSoilGain;  // matches the soil's colour to the strip it meets
-uniform vec3 uDeep;      // what the soil darkens toward, deep down
 
 const float PATCH = 1.0;
 const float SWELL = 240.0;  // how far a border rises and dips over broad stretches (view units, peak to peak)

@@ -6,6 +6,7 @@
 // onto the picture piecewise, the moss stretched or squeezed to fit, the soil below it at its own scale.
 
 #include "noise.glsl"
+#include "env.glsl"
 #include "blend.glsl"
 #include "soil.glsl"
 #include "strip.glsl"
@@ -18,7 +19,6 @@ in float vMoss;
 
 uniform vec3 uFade;  // v where the strip starts giving way, where it is gone, how far the line rises and dips (in v)
 uniform float uMoss; // v where the moss ends in the picture
-uniform vec3 uTint;  // the key light
 
 out vec4 o;
 

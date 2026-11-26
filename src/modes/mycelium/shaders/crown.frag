@@ -12,6 +12,7 @@
 // (built with CUTOUT) keeps a texel whole where it is at least CUTOUT_ALPHA covered and drops it otherwise.
 
 #include "noise.glsl"
+#include "env.glsl"
 #include "blend.glsl"
 #include "air.glsl"
 #include "strip.glsl"
@@ -26,7 +27,6 @@ flat in int vPiece;
 uniform float uSolid;               // v where the canopy strip stops being solid (its rows below have gaps)
 uniform float uPieceShade[CROWN_PIECES]; // per piece: further back in its crown is darker
 uniform float uPieceLayer;          // the shade map's layer of piece 0
-uniform vec3 uTint;                 // the key light
 uniform vec3 uFoliage;              // its tree's shade of the season's colours: a gain per channel
 uniform float uHaze;                // how far its tree has faded into the air
 

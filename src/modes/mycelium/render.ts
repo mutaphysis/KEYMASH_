@@ -1,57 +1,47 @@
-// MYCELIUM_'s picture: a side view of the forest floor in WebGL2, panned in x and y. Layers are drawn back to
-// front into a target sized by the pixel budget, then finished onto the canvas. That order is also each draw's depth:
-// the canopy, all opaque, is drawn first, front to back, writing it (each piece's body, then its fringe of hanging
-// leaves cut out at their edges), so each pixel is shaded by the nearest leaves only and everything behind them is
-// skipped before it is shaded; the rest follows back to front:
-//   sky     the air behind everything (full screen)
-//   ridge   a mossy hill behind the floor: rounded moss cushions whose tops clear the floor (ground.ts, ridgeAt),
-//           a second strip's moss band handing over to a hex-tiled moss carpet below
-//   ground  the moss-and-soil strip bent along the curve, handing over to the hex-tiled soil horizons (one mesh)
-//   trees   the forest (trees.ts, crown.ts), tree by tree from the back: each its trunk standing in the floor, its
-//           foot sunk into the moss, the ground projected onto it and handed over in height blends (shaders/tree.frag),
-//           between its crown's pieces (drawn already), each the canopy strip hanging along a U with the leaf fill for
-//           its body, recoloured by the tree's season; trees further back smaller and fading into the air. The
-//           canopy's shade on itself, the trunks, hill and floor is baked once per forest into the shade map
-//   buried  treasure and stones in the soil (buried.ts): one quad each from the library's atlases, over a soft shadow
-//   post    contrast, vignette, grain
-//   wire    debug only (dev builds' wireframe button): every draw's edges, one colour per shader or material
+// MYCELIUM_'s picture: a side view of the forest floor in WebGL2, panned in x and y. It is made of layers (layer.ts,
+// layers/): each draws at its anchors, places in painter's order, into a target sized by the pixel budget, then post
+// finishes it onto the canvas. That order is also each draw's depth: the canopy, all opaque, is drawn first, front to
+// back, writing it (each piece's body, then its fringe of hanging leaves cut out at their edges), so each pixel is
+// shaded by the nearest leaves only and everything behind them is skipped before it is shaded; the layers follow back
+// to front, tested against it:
+//   sky      the air behind everything (full screen)                                            layers/sky.ts
+//   ridge    a mossy hill behind the floor                                                      layers/ridge.ts
+//   ground   the moss-and-soil strip along the curve over the soil horizons (one mesh)          layers/ground.ts
+//   forest   tree by tree from the back (trees.ts, crown.ts): its crown's pieces behind its trunk, the trunk
+//            (layers/trunks.ts), the rest; each piece the canopy strip hanging along a U with the leaf fill for its
+//            body, recoloured by the tree's season (the climate's); trees further back smaller and fading into the
+//            air. The canopy's shade on itself, the trunks, hill and floor is baked once per forest into the shade map
+//   buried   treasure and stones in the soil (buried.ts)                                       layers/buried.ts
+//   post     contrast, vignette, grain
+//   wire     debug only (dev builds' wireframe button): every draw's edges, one colour per shader or material
+// The canopy and its shade map stay here rather than in a layer: they come before every layer (the depth the others
+// are tested against, the shade they read), and the forest's steps that the tree anchors follow are the canopy's.
 // Shaders live in shaders/, one file per piece.
-import { ATLASES, CANOPIES, CANOPY, LEAF_FILL, LEAF_FILLS, TREE_PAGES } from './assets';
-import type { Assets, AtlasKey, Trunk } from './assets';
-import { atlases, frames } from './assets/manifest.json';
-import { BURIED_MAX, TREASURE_MAX, isGem, isTreasure } from './buried';
-import { CROWN_OPAQUE, CROWN_PIECES } from './crown';
-import { TREE_SCALE, TREES_MAX, trunkFrame } from './trees';
-import type { Tree } from './trees';
-import type { Buried } from './buried';
-import { WORLD, heightAt, mixGround, mossAt, ridgeAt } from './ground';
+import { CANOPIES, CANOPY, LEAF_FILL, LEAF_FILLS } from './assets';
+import type { Assets, Trunk } from './assets';
+import { CROWN_OPAQUE, CROWN_PIECES, treeSeason } from './crown';
+import { TREES_MAX, TREE_SCALE } from './trees';
+import { WORLD, heightAt, mixGround } from './ground';
 import type { Ground } from './ground';
-import { freeTarget, target, texture, textureArray, vao, vertexBuffer } from './gl';
+import { AIR, airOf, settled, stepClimate } from './climate';
+import type { Air, ClimateNow, RGB } from './climate';
+import { freeTarget, target, texture, vao, vertexBuffer } from './gl';
 import type { Target } from './gl';
 import type { GL, Program } from '../../engine/gl';
 import { programs } from './shaders';
 import type { Programs } from './shaders';
 import { PixelBudget } from '../../ui/budget';
+import { ANCHORS, TREE_ANCHORS, edges, isTreeAnchor } from './layer';
+import type { Anchor, Clock, DrawCtx, Layer, RGBA, Shared, WireMaterial } from './layer';
+import { SkyLayer } from './layers/sky';
+import { RidgeLayer } from './layers/ridge';
+import { GroundLayer } from './layers/ground';
+import { HAZE, SHADE_TRUNK, TREE_STRIDE, TREE_VERTS, TrunkLayer, treeAt } from './layers/trunks';
+import { BuriedLayer } from './layers/buried';
+import { gain, meanColor } from './layers/picture';
 
-type RGB = [number, number, number];
-type RGBA = [number, number, number, number];
-
-/** debug wireframe: one colour per shader or material (straight RGBA); `tris` per draw, as drawn */
-export interface WireMaterial {
-  name: string;
-  color: RGBA;
-  tris: number;
-}
-const WIRE_COLOR: Record<'sky' | 'band' | 'body' | 'tree' | 'crown' | 'strip' | 'soil' | 'halo' | 'buried' | 'post', RGBA> = {
-  sky: [0.35, 0.8, 1, 0.9],
-  band: [0.25, 1, 0.85, 0.85],
-  body: [0.2, 0.55, 1, 0.85],
-  tree: [1, 1, 1, 0.8],
+const WIRE_COLOR: Record<'crown' | 'post', RGBA> = {
   crown: [1, 0.45, 0.35, 0.85],
-  strip: [0.55, 1, 0.35, 0.85],
-  soil: [1, 0.62, 0.2, 0.85],
-  halo: [0.75, 0.45, 1, 0.8],
-  buried: [1, 0.9, 0.25, 0.95],
   post: [1, 0.35, 0.85, 0.9],
 };
 
@@ -59,76 +49,13 @@ const WIRE_COLOR: Record<'sky' | 'band' | 'body' | 'tree' | 'crown' | 'strip' | 
 export const VIEW_H = 720;
 /** where the forest floor sits when the camera is at rest: this share of the view from the top */
 const FLOOR_AT = 0.38;
-/**
- * One strip width covers this much of the curve: 0.243 units per texel, so the strip's 589 rows are about 38 cm
- * (3.75 units per cm). Measured off the picture: its clover leaves (2–3 cm, 35–49 px) and oak and beech leaves
- * (7–12 and 5–10 cm, 120 and 78 px) give about 0.65 mm per pixel. The soils take the same scale.
- */
-const STRIP_TILE = 335;
-/** columns of the ground mesh, this far apart */
-const COL = 8;
-/** the mesh reaches this far past the world's sides: the strip's bottom leans with the slope, so where the columns end
- * the soil below them would stop short of the view's edge */
-const MARGIN = 320;
-/** the strip's top edge sits this share of its height above the curve: its clear rows above the moss */
-const LIFT = 0.1;
-/** where the moss ends in the strip picture (v, measured off assets/tex-ground.webp: below it, no green) */
-const MOSS = 0.57;
-/** where the moss ends in the hill's strip picture (assets/tex-ground-c.webp: green down to about here, then stones) */
-const RIDGE_MOSS = 0.38;
-/** how far below the floor's top the hill's moss body reaches: behind the floor's opaque moss, where it is hidden */
-const RIDGE_BURY = 30;
-/** the hill is a little darker: further back, more shaded */
-const RIDGE_SHADE = 0.82;
-/** the hill's strip cells are seeded apart from the floor's, so their seams don't line up */
-const RIDGE_SEED = 17;
-/** floats per ground vertex: position, uv, depth, where the moss ends in its column */
-const STRIDE = 6;
-/** the strip gives way to the soil from v FADE[0] to FADE[1], the line rising and dipping by up to FADE[2] / 2 */
-const FADE: RGB = [0.6, 0.98, 0.5];
 /** seconds a ground needs to settle into an edited one */
 const MORPH = 0.6;
 /** a desktop starts at the top of the pixel ladder (src/ui/budget.ts), a touch screen this many steps down */
 const TOUCH = 3;
 /** how far out and in the camera zooms (1: VIEW_H tall) */
 const ZOOM = [0.5, 4] as const;
-/** a buried thing's quad reaches this many texels past its picture: room for its blurred shadow (the atlases leave
- * 16 texels between pictures, and the shadow's mip level reads about 4 further, so no neighbour bleeds in) */
-const PAD = 6;
-/** floats per buried vertex: position, uv, depth, the picture's rect in its atlas, the halo's reach, gem or not */
-const BURIED_STRIDE = 11;
-/** how much soil stains a gem's picture (other things: fully), and how bright it is (other things: BURIED_DIM): its
- * colour is the find, so it stands out of the soil a little, deep down too */
-const GEM_STAIN = 0.25;
-const GEM_LIGHT = 0.9;
-/** how dark a buried thing's shadow is, and how far below it it falls (view units: light comes from above) */
-const SHADOW = 0.55;
-const SHADOW_DROP = 3;
-/** the darkened soil around a treasure follows its outline: its silhouette spread by this share of its narrow side
- * plus this many view units (so a ring gets one too), this dark where it is thickest; it fades out toward the
- * floor, never over the moss */
-const HALO_REACH = 0.3;
-const HALO_PAD = 14;
-const HALO_DARK = 0.5;
-/** buried things lie out of the sun, in the soil's shade */
-const BURIED_DIM = 0.8;
-/** the passes of buried.frag (scripts/perf names its draws by them) */
-export const PASS = { picture: 0, shadow: 1, halo: 2, glint: 3 } as const;
 
-/** a tree's mesh: this many columns; the rows below KNEE (a share of the picture from the top) bend with the floor */
-const TREE_COLS = 16;
-const KNEE = 0.82;
-/** the mesh's rows, down the picture: its top, the knee, its foot */
-const TREE_ROWS = [0, KNEE, 1] as const;
-/** vertices per tree */
-const TREE_VERTS = (TREE_COLS + 1) * TREE_ROWS.length;
-/** how far a tree's foot is sunk under the floor's curve: the strip's dense moss starts about 17 units under it (its
- * top rows are clear, then tufts), so this is the foot about 7 cm into the moss */
-const SINK = 45;
-/** floats per tree vertex: position, uv in the picture */
-const TREE_STRIDE = 4;
-/** floats per column of the ground lookup (shaders/groundat.glsl): the curve's y, u, the strip's height, its moss */
-const AT_STRIDE = 4;
 /** each canopy piece's outline: its underside in this many segments, between two straight sides */
 const CROWN_COLS = 40;
 /** columns per piece (the sides' tops, the underside's points) and vertices (three per column: the ribbon's inner
@@ -148,8 +75,6 @@ const PIECE_U = 2.37;
 const WOBBLE = 0.07;
 /** how light each layer of a crown's pieces is, back to front (crown.ts, LAYERS): further in, more shaded */
 const LAYER_SHADE = [0.6, 0.72, 0.86, 1];
-/** how far a tree furthest back (Tree.depth 1) has faded into the air */
-const HAZE = 0.3;
 /** the crown's strip cells are seeded apart from the ground's and the hill's */
 const CROWN_SEED = 29;
 /** how dark the crown's shade gets right under a piece: on its crown's other pieces and the trunks, and on the hill
@@ -157,12 +82,11 @@ const CROWN_SEED = 29;
 const CROWN_SHADOW = 0.6;
 const FLOOR_SHADOW = 0.4;
 /** the canopy's shade map (shaders/shademap.glsl, baked by bakeShade): view units per texel over the whole world (the
- * shade is soft: its narrowest edges are 60 units), and its layers: the floor's, one per tree's trunk, one per piece;
- * tiles of one texture, SHADE_COLS across, so a bake is one render pass */
+ * shade is soft: its narrowest edges are 60 units), and its layers: the floor's, one per tree's trunk (from
+ * SHADE_TRUNK), one per piece; tiles of one texture, SHADE_COLS across, so a bake is one render pass */
 const SHADE_TEXEL = 16;
 const SHADE_W = Math.ceil((WORLD.x1 - WORLD.x0) / SHADE_TEXEL);
 const SHADE_H = Math.ceil((WORLD.top - WORLD.bottom) / SHADE_TEXEL);
-const SHADE_TRUNK = 1;
 const SHADE_PIECE = SHADE_TRUNK + TREES_MAX;
 const SHADE_COLS = 9;
 const SHADE_ROWS = Math.ceil((SHADE_PIECE + CROWN_PIECES) / SHADE_COLS);
@@ -170,40 +94,6 @@ const SHADE_ROWS = Math.ceil((SHADE_PIECE + CROWN_PIECES) / SHADE_COLS);
  * of a tile across and down (shaders/shademap.glsl) */
 const SHADE_RECT = [WORLD.x0, WORLD.bottom, 1 / (SHADE_W * SHADE_TEXEL), 1 / (SHADE_H * SHADE_TEXEL)];
 const SHADE_GRID = [SHADE_COLS, SHADE_ROWS, 0.5 / SHADE_W, 0.5 / SHADE_H];
-
-/** The air. Neutral daylight for now; the assets carry no mood of their own, so this is where it will change. */
-const AIR = {
-  skyHigh: [0.33, 0.37, 0.3] as RGB,
-  skyLow: [0.7, 0.71, 0.6] as RGB,
-  light: [1, 0.93, 0.78] as RGB,
-  tint: [1, 0.98, 0.94] as RGB,
-  deep: [0.035, 0.03, 0.025] as RGB,
-};
-
-/** the normal into the ground under curve `f` at x, blended with straight down so steep bits don't fold over */
-function inward(f: (x: number) => number, x: number): [number, number] {
-  const ty = f(x + COL) - f(x - COL);
-  const tl = Math.hypot(2 * COL, ty);
-  const nx = (ty / tl) * 0.6;
-  const ny = ((-2 * COL) / tl) * 0.6 - 0.4;
-  const nl = Math.hypot(nx, ny);
-  return [nx / nl, ny / nl];
-}
-
-/**
- * The colour of a band of rows (0 … 1 from the top) between its bright bits: a geometric mean, so a few light pebbles
- * or leaves don't pull it up. Straight colour, 0 … 1.
- */
-function soilColor(b: ImageBitmap, y0: number, y1: number): RGB {
-  const N = 64;
-  const c = new OffscreenCanvas(N, N);
-  const g = c.getContext('2d')!;
-  g.drawImage(b, 0, b.height * y0, b.width, b.height * (y1 - y0), 0, 0, N, N);
-  const px = g.getImageData(0, 0, N, N).data;
-  const sum: RGB = [0, 0, 0];
-  for (let i = 0; i < px.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += Math.log((px[i + k]! + 1) / 256);
-  return sum.map((v) => Math.exp(v / (N * N))) as RGB;
-}
 
 /** where a hanging strip stops being solid: the first row (0 … 1 from the top) less than 97 % opaque */
 function solidRows(b: ImageBitmap): number {
@@ -221,12 +111,8 @@ function solidRows(b: ImageBitmap): number {
   return 1;
 }
 
-/** each layer's place in painter's order, its depth (the later, the nearer): the forest's draws take one each from
- * `forest` on, what lies buried the last */
-const SLOT = { sky: 0, ridge: 1, ground: 2, forest: 3 } as const;
-
 /** one of the forest's draws: a tree's trunk (piece -1; under its crown's pieces from `first` on) or a canopy piece;
- * its tree's pieces are start … end - 1 */
+ * its tree's pieces are start … end - 1; its depth slot (assignSlots) */
 interface Step {
   tree: number;
   piece: number;
@@ -252,7 +138,6 @@ function forestOrder(pieces: readonly { tree: number; behind: boolean }[]): Step
     if (!behind && (first || pieces[p - 1]!.behind)) steps.push({ ...step, piece: -1 });
     steps.push(step);
   });
-  steps.forEach((s, i) => (s.slot = SLOT.forest + i));
   return steps;
 }
 
@@ -282,7 +167,13 @@ export class ForestRenderer {
   /** settles once the programs are compiled (they compile in the background, frame() draws nothing before);
    * rejects with the ShaderError of one that doesn't */
   ready: Promise<void> = Promise.resolve();
-  gentle = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** the one clock: the layers and post take time from it */
+  readonly clock: Clock = {
+    time: 0,
+    dt: 0,
+    age: 0,
+    gentle: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
+  };
   /** where the camera looks, in view units; clamped to the world each frame */
   cam = { x: 0, y: 0 };
   /** 1: VIEW_H units tall; pinch or ctrl + wheel changes it */
@@ -294,9 +185,10 @@ export class ForestRenderer {
   private gl: GL | null;
   private lost = false;
   private assets: Assets | null = null;
+  /** the pictures are textures (upload with a live context) */
+  private uploaded = false;
   private W = 1;
   private H = 1;
-  private time = 0;
   private budget: PixelBudget;
   private scene: Target | null = null;
 
@@ -304,76 +196,57 @@ export class ForestRenderer {
    * while they compiled keeps the newer ones */
   private p: Programs | null = null;
   private setups = 0;
-  /** what the frame's programs share, each taking what it declares (frame() refreshes it) */
-  private common = {
+  /** the climate's air, refreshed in place each frame (airOf): the shared uniforms hold its arrays */
+  private air: Air = {
+    skyHigh: [...AIR.skyHigh],
+    skyLow: [...AIR.skyLow],
+    light: [...AIR.light],
+    tint: [...AIR.tint],
+    deep: [...AIR.deep],
+  };
+  /** what the frame's programs share, each taking what it declares (layer.ts, Shared: who fills which) */
+  private common: Shared = {
     uCam: new Float32Array(4),
-    uTint: AIR.tint,
-    uSkyHigh: AIR.skyHigh,
-    uSkyLow: AIR.skyLow,
-    uDeep: AIR.deep,
-    uDrift: [0, 0] as number[],
-    uShadeMap: null as WebGLTexture | null,
+    uSkyHigh: this.air.skyHigh,
+    uSkyLow: this.air.skyLow,
+    uLight: this.air.light,
+    uTint: this.air.tint,
+    uDeep: this.air.deep,
+    uDrift: [0, 0],
+    uBands: [0, 0, 0],
+    uShadeMap: null,
     uShadeRect: SHADE_RECT,
     uShadeGrid: SHADE_GRID,
+    uStrip: null,
+    uCellSeed: 0,
+    uGroundAt: null,
+    uGroundCols: [0, 1],
+    uLift: 0,
+    uMossV: 0,
+    uSoil: null,
+    uSoilTile: 1,
+    uSoilGain: [1, 1, 1],
+    uEarth: [0.3, 0.22, 0.15],
+    uMossFill: null,
+    uMossTile: 1,
   };
+  /** the climate as it is now, stepped toward the goal's each frame */
+  private climate: ClimateNow | null = null;
+
+  /** the layers; at one anchor they draw in this order */
+  private trunks = new TrunkLayer();
+  private layers: Layer[] = [new SkyLayer(), new RidgeLayer(), new GroundLayer(this.common), this.trunks, new BuriedLayer()];
+  /** who draws at each anchor; the layers and the canopy in painter's order, for the wireframe and its legend */
+  private placed = new Map<Anchor, Layer[]>();
+  private painted: (Layer | 'canopy')[] = [];
+  /** the anchors' depth slots (assignSlots): an anchor with a layer at it, and each tree's trunk */
+  private slot = new Map<Anchor, number>();
+  private trunkSlot: number[] = [];
+  /** what a layer draws with (frame() makes it once there is something to draw) */
+  private ctx: DrawCtx | null = null;
+
   private empty: WebGLVertexArrayObject | null = null;
-  private mesh: WebGLVertexArrayObject | null = null;
-  private vbo: WebGLBuffer | null = null;
-  private count = 0;
-  private ridgeVao: WebGLVertexArrayObject | null = null;
-  private ridgeVbo: WebGLBuffer | null = null;
-  private ridgeCount = 0;
-  private wireRidgeVao: WebGLVertexArrayObject | null = null;
-  /** line indices: the band rows' edges first, then the body rows' */
-  private wireBand = 0;
-  private wireBody = 0;
-  private wireVao: WebGLVertexArrayObject | null = null;
-  /** line indices: the strip rows' edges first, then the soil rows' */
-  private wireStrip = 0;
-  private wireSoil = 0;
-  private strip: WebGLTexture | null = null;
-  private soils: WebGLTexture | null = null;
-  private stripW = 1;
-  private stripH = 1;
-  private soilTile = 1;
-  private soilGain: RGB = [1, 1, 1];
-  private ridgeTex: WebGLTexture | null = null;
-  /** the hill strip's height in view units, as photographed */
-  private ridgeH = 1;
-  private mossFill: WebGLTexture | null = null;
-  private mossTile = 1;
-  private mossGain: RGB = [1, 1, 1];
-  /** the atlases of what lies buried, in ATLASES order */
-  private atlasTex: WebGLTexture[] = [];
-  private buriedVao: WebGLVertexArrayObject | null = null;
-  private buriedVbo: WebGLBuffer | null = null;
-  private wireBuriedVao: WebGLVertexArrayObject | null = null;
-  /** quads per atlas (ATLASES order), one after the other in the buffer */
-  private buriedCount: number[] = ATLASES.map(() => 0);
-  /** treasures' halos per atlas: quads after every thing's own, grouped the same way */
-  private haloCount: number[] = ATLASES.map(() => 0);
-  /** the soil's colour (straight), what buried things are stained toward */
-  private earth: RGB = [0.3, 0.22, 0.15];
-  /** the trees: the trunks the forest stands (and the one easing in) and their pictures and reliefs as textures (by
-   * TRUNKS index; dropTrunks frees the others), their meshes one after the other (TREE_COLS + 1 columns of TREE_ROWS
-   * each), indices per tree (triangles, and edges for the wireframe) */
-  private trunks = new Map<number, Trunk>();
-  private trunkTex = new Map<number, { picture: WebGLTexture; relief: WebGLTexture }>();
-  private treeVao: WebGLVertexArrayObject | null = null;
-  private treeVbo: WebGLBuffer | null = null;
-  private treeIdx = 0;
-  /** how many trees the forest has */
-  private treeCount = 0;
-  private wireTreeVao: WebGLVertexArrayObject | null = null;
-  private wireTreeIdx = 0;
-  private treeVerts = new Float32Array(TREES_MAX * TREE_VERTS * TREE_STRIDE);
-  /** the moss carpets' colour matched to the floor strip's moss: what climbs the tree's foot */
-  private floorMossGain: RGB = [1, 1, 1];
-  /** the ground mesh's columns for shaders that need the floor at a point (shaders/groundat.glsl) */
-  private groundAtTex: WebGLTexture | null = null;
-  private groundAt: Float32Array;
-  /** the canopy's shade, baked per forest (bakeShade): its layers, the framebuffer they are drawn into */
-  private shadeTex: WebGLTexture | null = null;
+  /** the canopy's shade, baked per forest (bakeShade): the framebuffer its layers are drawn into */
   private shadeFbo: WebGLFramebuffer | null = null;
   /** the canopy, per kind of leaves (trees.ts: LEAVES): its canopy strip and leaf fill, where the strip stops being
    * solid, the fill's colour matched to the strip's dense top and that top's brightness (what the season's colours
@@ -398,8 +271,9 @@ export class ForestRenderer {
   private pieces = new Float32Array(CROWN_PIECES * 4);
   private pieceShape = new Float32Array(CROWN_PIECES * 2);
   private pieceShade = new Float32Array(CROWN_PIECES);
-  /** the forest's draws in painter's order (forestOrder), and how many depth slots the frame has: sky, hill, floor,
-   * these, what lies buried */
+  /** each tree's season this frame: the climate's, by the tree's pace (treeSeason) */
+  private seasons = new Float32Array(TREES_MAX);
+  /** the forest's draws in painter's order (forestOrder), and how many depth slots the frame has */
   private order: Step[] = [];
   private slots = 1;
 
@@ -407,41 +281,46 @@ export class ForestRenderer {
   private shown: Ground | null = null;
   private goal: Ground | null = null;
   private morph = 0;
-  private verts: Float32Array;
-  /** the hill: per column its top, the bottom of its moss band, the bottom of its body; position, uv */
-  private ridgeVerts: Float32Array;
-  /** what lies buried: four corners per thing, grouped by atlas; position, uv, depth */
-  private buriedVerts = new Float32Array((BURIED_MAX + TREASURE_MAX) * 4 * BURIED_STRIDE);
-  private cols: number;
 
   constructor(cv: HTMLCanvasElement) {
     this.cv = cv;
     this.gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, premultipliedAlpha: true });
     this.ok = !!this.gl;
     this.budget = new PixelBudget(undefined, typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches ? 0 : TOUCH);
-    this.cols = Math.floor((WORLD.x1 - WORLD.x0 + 2 * MARGIN) / COL) + 1;
-    this.verts = new Float32Array(this.cols * 3 * STRIDE);
-    this.ridgeVerts = new Float32Array(this.cols * 3 * 4);
-    this.groundAt = new Float32Array(this.cols * AT_STRIDE);
+    for (const a of ANCHORS) {
+      if (a === 'tree.front') this.painted.push('canopy');
+      for (const l of this.layers) {
+        if (!l.anchors.includes(a)) continue;
+        this.placed.set(a, [...(this.placed.get(a) ?? []), l]);
+        if (!this.painted.includes(l)) this.painted.push(l);
+      }
+    }
     cv.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       this.lost = true;
+      this.uploaded = false;
       this.scene = null;
     });
     cv.addEventListener('webglcontextrestored', () => {
       this.lost = false;
       this.setup();
       if (this.assets) this.upload(this.assets);
-      const trunks = this.trunks;
-      this.trunks = new Map();
-      this.trunkTex.clear();
-      this.addTrunks(trunks);
       if (this.shown) this.build(this.shown);
     });
     this.setup();
   }
 
-  /** programs and buffers; again after a lost context */
+  /** prefers-reduced-motion (read once) */
+  get gentle(): boolean {
+    return this.clock.gentle;
+  }
+
+  /** the context, unless there is none or it is lost */
+  private live(): GL | null {
+    return this.lost ? null : this.gl;
+  }
+
+  /** programs, the layers' GL objects, the canopy's buffers and the shade map; again after a lost context */
   private setup(): void {
     const gl = this.gl;
     if (!gl) return;
@@ -454,87 +333,7 @@ export class ForestRenderer {
       this.bakeShade();
     });
     this.empty = gl.createVertexArray();
-    // the ground: pos xy, uv, depth, where the moss ends; two quads per column pair: strip (rows 0–1) and soil below
-    // it (rows 1–2). Its wireframe: row 1's horizontals count as strip
-    this.vbo = vertexBuffer(gl, this.verts.byteLength);
-    const idx = new Uint16Array((this.cols - 1) * 12);
-    const strip: number[] = [];
-    const soil: number[] = [];
-    for (let i = 0; i < this.cols; i++) {
-      const a = i * 3;
-      const b = a + 3;
-      strip.push(a, a + 1);
-      soil.push(a + 1, a + 2);
-      if (i + 1 < this.cols) {
-        for (const r of [0, 1]) idx.set([a + r, a + r + 1, b + r, b + r, a + r + 1, b + r + 1], i * 12 + r * 6);
-        strip.push(a, b, a + 1, b + 1, a + 1, b);
-        soil.push(a + 2, b + 2, a + 2, b + 1);
-      }
-    }
-    this.count = idx.length;
-    this.mesh = vao(gl, this.vbo, [2, 2, 1, 1], idx);
-    this.wireStrip = strip.length;
-    this.wireSoil = soil.length;
-    this.wireVao = vao(gl, this.vbo, [2, 2, 1, 1], new Uint16Array([...strip, ...soil]));
-    // the hill: pos xy, uv; three rows per column (band, body), two quads per column pair
-    this.ridgeVbo = vertexBuffer(gl, this.ridgeVerts.byteLength);
-    const ridx = new Uint16Array((this.cols - 1) * 12);
-    const band: number[] = [];
-    const body: number[] = [];
-    for (let i = 0; i < this.cols; i++) {
-      const a = i * 3;
-      const b = a + 3;
-      band.push(a, a + 1);
-      body.push(a + 1, a + 2);
-      if (i + 1 < this.cols) {
-        for (const r of [0, 1]) ridx.set([a + r, a + r + 1, b + r, b + r, a + r + 1, b + r + 1], i * 12 + r * 6);
-        band.push(a, b, a + 1, b + 1, a + 1, b);
-        body.push(a + 2, b + 2, a + 2, b + 1);
-      }
-    }
-    this.ridgeCount = ridx.length;
-    this.ridgeVao = vao(gl, this.ridgeVbo, [2, 2], ridx);
-    this.wireBand = band.length;
-    this.wireBody = body.length;
-    this.wireRidgeVao = vao(gl, this.ridgeVbo, [2, 2], new Uint16Array([...band, ...body]));
-    // what lies buried: a quad per thing (two triangles), then one per treasure's halo; pos xy, uv, depth, the
-    // picture's rect in its atlas, how far the halo reaches (texels), 1 for a gem (less stained; glints). Corners:
-    // top left, top right, bottom left, bottom right
-    this.buriedVbo = vertexBuffer(gl, this.buriedVerts.byteLength);
-    const quads = BURIED_MAX + TREASURE_MAX;
-    const bidx = new Uint16Array(quads * 6);
-    const blines = new Uint16Array(quads * 10);
-    for (let i = 0; i < quads; i++) {
-      const a = i * 4;
-      bidx.set([a, a + 2, a + 1, a + 1, a + 2, a + 3], i * 6);
-      blines.set([a, a + 1, a + 1, a + 3, a + 3, a + 2, a + 2, a, a + 1, a + 2], i * 10);
-    }
-    this.buriedVao = vao(gl, this.buriedVbo, [2, 2, 1, 4, 1, 1], bidx);
-    this.wireBuriedVao = vao(gl, this.buriedVbo, [2, 2, 1, 4, 1, 1], blines);
-    // the trees: pos xy, uv in the picture; per tree TREE_ROWS per column, a quad per cell; tree t's vertices and
-    // indices follow tree t - 1's
-    this.treeVbo = vertexBuffer(gl, this.treeVerts.byteLength);
-    const tidx: number[] = [];
-    const tlines: number[] = [];
-    const R = TREE_ROWS.length;
-    for (let t = 0; t < TREES_MAX; t++) {
-      for (let i = 0; i <= TREE_COLS; i++) {
-        const a = t * TREE_VERTS + i * R;
-        const b = a + R;
-        for (let r = 0; r + 1 < R; r++) {
-          tlines.push(a + r, a + r + 1);
-          if (i < TREE_COLS) {
-            tidx.push(a + r, a + r + 1, b + r, b + r, a + r + 1, b + r + 1);
-            tlines.push(a + r, b + r, a + r + 1, b + r);
-          }
-        }
-        if (i < TREE_COLS) tlines.push(a + R - 1, b + R - 1);
-      }
-    }
-    this.treeIdx = tidx.length / TREES_MAX;
-    this.treeVao = vao(gl, this.treeVbo, [2, 2], new Uint16Array(tidx));
-    this.wireTreeIdx = tlines.length / TREES_MAX;
-    this.wireTreeVao = vao(gl, this.treeVbo, [2, 2], new Uint16Array(tlines));
+    for (const l of this.layers) l.setup(gl);
     // the canopy: pos xy, uv, piece; per piece a ribbon (an inner, an opaque edge's and an outer vertex per column)
     // and a fan from high above to the ribbon's inner edge. The topology is fixed, build() moves the vertices; piece
     // p's indices follow piece p - 1's, its body's (fan and inner band) before its fringe's (outer band)
@@ -562,65 +361,27 @@ export class ForestRenderer {
     this.crownVao = vao(gl, this.crownVbo, [2, 2, 1], new Uint16Array(cidx));
     this.wireCrownIdx = clines.length / CROWN_PIECES;
     this.wireCrownVao = vao(gl, this.crownVbo, [2, 2, 1], new Uint16Array(clines));
-    // the floor at a point: a float texel per ground column, read exactly (texelFetch), filled by build()
-    this.groundAtTex = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, this.groundAtTex);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, this.cols, 1);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     // the shade map: two channels per layer (shade, occlusion), filled by bakeShade()
-    this.shadeTex = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, this.shadeTex);
+    const shade = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, shade);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG8, SHADE_W * SHADE_COLS, SHADE_H * SHADE_ROWS);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.common.uShadeMap = shade;
     this.shadeFbo = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadeFbo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.shadeTex, 0);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, shade, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  /** the pictures as textures; the soils' scale and colour follow the strip they meet */
+  /** the pictures as textures: each layer's, and the crowns' leaves */
   upload(a: Assets): void {
     this.assets = a;
-    const gl = this.gl;
-    if (!gl || this.lost) return;
-    // the strip isn't seamless: shaders/strip.glsl cuts it into cells that never read past its edges
-    this.strip = texture(gl, a.ground, 'clamp', 'clamp');
-    this.stripW = STRIP_TILE;
-    this.stripH = (STRIP_TILE * a.ground.height) / a.ground.width;
-    // layer i is soil-i; the shader picks horizons by index
-    const soils = [a['soil-0'], a['soil-1'], a['soil-2'], a['soil-3']];
-    this.soils = textureArray(gl, soils);
-    this.soilTile = (soils[0]!.width * STRIP_TILE) / a.ground.width;
-    // where the strip meets the soil it meets leafy humus (soil-3): match its colour there, the horizons keep their differences
-    const s = soilColor(a.ground, FADE[0], 1);
-    const l = soilColor(a['soil-3'], 0, 1);
-    this.soilGain = s.map((v, k) => Math.max(0.6, Math.min(1.6, v / Math.max(0.01, l[k]!)))) as RGB;
-    this.earth = s;
-    // the hill behind: another strip at the same texel scale, its moss band over a hex-tiled moss carpet, whose
-    // colour is matched to the band's moss (rows 15–34 % of the picture: under the tufts, above the stones)
-    this.ridgeTex = texture(gl, a['ground-c'], 'clamp', 'clamp');
-    this.ridgeH = (STRIP_TILE * a['ground-c'].height) / a['ground-c'].width;
-    const mosses = [a['moss-0'], a['moss-1'], a['moss-2'], a['moss-3']];
-    this.mossFill = textureArray(gl, mosses);
-    this.mossTile = (mosses[0]!.width * STRIP_TILE) / a.ground.width;
-    const band = soilColor(a['ground-c'], 0.15, 0.34);
-    const carpets = mosses.map((m) => soilColor(m, 0, 1));
-    this.mossGain = band.map((v, k) => {
-      const mean = carpets.reduce((s, c) => s + c[k]!, 0) / carpets.length;
-      return Math.max(0.5, Math.min(1.5, v / Math.max(0.01, mean)));
-    }) as RGB;
-    // the moss climbing the tree's foot matches the floor strip's moss (rows 15–50 %: under the tufts, above the soil)
-    const floorMoss = soilColor(a.ground, 0.15, 0.5);
-    this.floorMossGain = floorMoss.map((v, k) => {
-      const mean = carpets.reduce((s, c) => s + c[k]!, 0) / carpets.length;
-      return Math.max(0.5, Math.min(1.5, v / Math.max(0.01, mean)));
-    }) as RGB;
-    // what lies buried: sprites packed 16 texels apart, the quads padded into that gap
-    this.atlasTex = ATLASES.map((k) => texture(gl, a[k], 'clamp', 'clamp'));
+    const gl = this.live();
+    for (const l of this.layers) l.upload?.(gl, a);
+    if (!gl) return;
     // the crowns' leaves, per kind: the canopy strip (cut into cells like the ground strip, so clamped) and its leaf
     // fill (hex-tiled, so repeating); the fill's colour matched to the strip's dense top, whose brightness the
     // season's colours map from
@@ -628,50 +389,31 @@ export class ForestRenderer {
     this.leafTex = LEAF_FILLS.map((k) => texture(gl, a[k], 'repeat', 'repeat'));
     CANOPIES.forEach((k, i) => {
       const solid = solidRows(a[k]);
-      const top = soilColor(a[k], 0, 0.8 * solid);
-      const fill = soilColor(a[LEAF_FILLS[i]!], 0, 1);
+      const top = meanColor(a[k], 0, 0.8 * solid);
       this.canopySolid[i] = solid;
-      this.leafGain[i] = top.map((v, c) => Math.max(0.6, Math.min(1.6, v / Math.max(0.01, fill[c]!)))) as RGB;
+      this.leafGain[i] = gain(top, [meanColor(a[LEAF_FILLS[i]!], 0, 1)], 0.6, 1.6);
       this.leafLuma[i] = 0.299 * top[0] + 0.587 * top[1] + 0.114 * top[2];
     });
+    this.uploaded = true;
   }
 
-  /** trunks as they arrive (assets.ts: fetchTrunks), as textures: their pictures and reliefs (data: mipmapped like a
-   * picture, the normals average out with distance). A ground may only be set once its trunks are here */
+  /** trunks as they arrive (assets.ts: fetchTrunks; layers/trunks.ts). A ground may only be set once its trunks are
+   * here */
   addTrunks(trunks: Map<number, Trunk>): void {
-    const gl = this.gl;
-    for (const [i, t] of trunks) {
-      if (this.trunks.has(i)) continue;
-      this.trunks.set(i, t);
-      if (!gl || this.lost) continue;
-      this.trunkTex.set(i, { picture: texture(gl, t.picture, 'clamp', 'clamp'), relief: texture(gl, t.relief, 'clamp', 'clamp') });
-    }
+    this.trunks.addTrunks(this.live(), trunks);
   }
 
   /** a new ground (its trunks added already): eases in from the one shown, or snaps (`now`, or nothing shown yet) */
   setGround(g: Ground, now = false): void {
     this.goal = g;
+    this.clock.age = 0;
     if (now || !this.shown || this.gentle) {
       this.shown = g;
       this.morph = 0;
+      this.climate = settled(g.climate);
       this.build(g);
-      this.dropTrunks(g);
+      this.trunks.dropTrunks(this.live(), g);
     } else this.morph = MORPH;
-  }
-
-  /**
-   * Frees the textures of the trunks `g` doesn't stand, once it is all that is shown: a trunk is 10 MB or more on the
-   * GPU, and each new text stands others. One that comes back is uploaded again from assets.ts' cache (a few ms).
-   */
-  private dropTrunks(g: Ground): void {
-    const keep = new Set(g.trees.map((t) => t.trunk));
-    for (const [i, tex] of this.trunkTex) {
-      if (keep.has(i)) continue;
-      this.gl?.deleteTexture(tex.picture);
-      this.gl?.deleteTexture(tex.relief);
-      this.trunkTex.delete(i);
-      this.trunks.delete(i);
-    }
   }
 
   /** the camera at rest: the floor under x at FLOOR_AT of the view */
@@ -727,104 +469,13 @@ export class ForestRenderer {
     this.clamp();
   }
 
-  /**
-   * The ribbon along the curve: per column the top of the strip, its bottom along the normal, the world's bottom.
-   * The moss is stretched or squeezed by mossAt (its soil keeps its size, so the strip grows and shrinks with it);
-   * each vertex carries where in its column the moss ends, the shader maps that back onto the picture.
-   */
+  /** a ground's meshes: every layer's, then the canopy's; the slots of its steps, and its shade */
   private build(g: Ground): void {
-    const gl = this.gl;
-    const v = this.verts;
-    const H = this.stripH;
-    const lift = LIFT * H;
-    let arc = 0;
-    let u0 = 0;
-    let px = 0;
-    let py = 0;
-    for (let i = 0; i < this.cols; i++) {
-      const x = WORLD.x0 - MARGIN + i * COL;
-      const y = heightAt(g, x) + lift;
-      if (i > 0) arc += Math.hypot(x - px, y - py);
-      // u counts from x = 0, so an edited ground slides the texture least where the camera starts
-      if (x <= 0) u0 = arc;
-      px = x;
-      py = y;
-      const [nx, ny] = inward((x) => heightAt(g, x), x);
-      const s = mossAt(g, x);
-      const Hc = H * (MOSS * s + 1 - MOSS);
-      const m = (MOSS * s) / (MOSS * s + 1 - MOSS);
-      const bx = x + nx * Hc;
-      const by = y + ny * Hc;
-      const o = i * 3 * STRIDE;
-      v.set([x, y, arc, 0, -lift, m], o);
-      v.set([bx, by, arc, 1, heightAt(g, bx) - by, m], o + STRIDE);
-      v.set([bx, WORLD.bottom, arc, 1 + (by - WORLD.bottom) / Hc, heightAt(g, bx) - WORLD.bottom, m], o + 2 * STRIDE);
-      this.groundAt.set([y - lift, arc, Hc, m], i * AT_STRIDE);
-    }
-    // arc length → strip repeats, from x = 0
-    for (let i = 0; i < this.cols * 3; i++) v[i * STRIDE + 2] = (v[i * STRIDE + 2]! - u0) / this.stripW;
-    for (let i = 0; i < this.cols; i++) this.groundAt[i * AT_STRIDE + 1] = (this.groundAt[i * AT_STRIDE + 1]! - u0) / this.stripW;
-    this.buildRidge(g);
-    this.buildBuried(g);
-    this.buildTrees(g);
-    this.buildCrown(g);
+    const gl = this.live();
+    for (const l of this.layers) l.build(g, gl);
+    this.buildCrown(g, gl);
+    this.assignSlots();
     this.bakeShade();
-    if (!gl || this.lost || !this.vbo) return;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, v);
-    gl.bindTexture(gl.TEXTURE_2D, this.groundAtTex);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.cols, 1, gl.RGBA, gl.FLOAT, this.groundAt);
-  }
-
-  /** tree t's foot (the manifest's anchor, SINK under the floor at its x) and the top of its trunk, leaning with it,
-   * and its view units per tree unit */
-  private treeAt(g: Ground, t: Tree): { foot: number; top: [number, number]; k: number } {
-    const f = trunkFrame(t);
-    const k = TREE_SCALE * t.scale;
-    const foot = heightAt(g, t.x) - SINK;
-    const h = f.ay * f.s * k * t.stretch;
-    return { foot, top: [t.x + h * Math.sin(t.tilt), foot + h * Math.cos(t.tilt)], k };
-  }
-
-  /**
-   * The trees' meshes, one after the other: each its picture at its size, mirrored or not, its foot standing in the
-   * floor (treeAt). Above KNEE it leans by its tilt (a shear: the foot stays on the floor); below, each column bends
-   * toward the floor under it, so the foot follows a slope instead of floating over one side of it.
-   */
-  private buildTrees(g: Ground): void {
-    const gl = this.gl;
-    const v = this.treeVerts;
-    this.treeCount = g.trees.length;
-    g.trees.forEach((t, n) => {
-      const f = trunkFrame(t);
-      const page = TREE_PAGES[t.trunk]!;
-      const { foot: base, k } = this.treeAt(g, t);
-      const w = f.w * f.s * k;
-      const h = f.h * f.s * k * t.stretch;
-      const foot = f.ay / f.h;
-      // the anchor's share of the width, from the left as drawn
-      const ax = t.flip ? 1 - f.ax / f.w : f.ax / f.w;
-      const lean = Math.sin(t.tilt);
-      const up = Math.cos(t.tilt);
-      for (let i = 0; i <= TREE_COLS; i++) {
-        const s = i / TREE_COLS;
-        const u = t.flip ? 1 - s : s;
-        const x = t.x + (s - ax) * w;
-        const bend = heightAt(g, x) - heightAt(g, t.x);
-        TREE_ROWS.forEach((r, j) => {
-          const above = (foot - r) * h;
-          const y = base + above * up + bend * Math.min(1, Math.max(0, (r - KNEE) / (foot - KNEE)));
-          // u, v in its page (the picture sits GAP texels in, the relief page has the same layout)
-          v.set(
-            [x + above * lean, y, (f.x + u * f.w) / page.w, (f.y + r * f.h) / page.h],
-            (n * TREE_VERTS + i * TREE_ROWS.length + j) * TREE_STRIDE,
-          );
-        });
-      }
-    });
-    if (!gl || this.lost || !this.treeVbo) return;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.treeVbo);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, v, 0, g.trees.length * TREE_VERTS * TREE_STRIDE);
   }
 
   /**
@@ -835,9 +486,8 @@ export class ForestRenderer {
    * vertices where crown.frag turns translucent cuts it into the body and the fringe. The fan's centre sits high
    * above, on the U's open top.
    */
-  private buildCrown(g: Ground): void {
-    const gl = this.gl;
-    const tops = g.trees.map((t) => this.treeAt(g, t));
+  private buildCrown(g: Ground, gl: GL | null): void {
+    const tops = g.trees.map((t) => treeAt(g, t));
     const v = this.crownVerts;
     // per column of the outline: x, y, the outward normal, arc length from the first
     const e: number[][] = [];
@@ -914,113 +564,28 @@ export class ForestRenderer {
       v.set([cx, high, p * PIECE_U, -(high - (cy - ry) - din) / sh, p], o);
     });
     this.order = forestOrder(g.crown.pieces);
-    this.slots = SLOT.forest + this.order.length + 1;
-    if (!gl || this.lost || !this.crownVbo) return;
+    if (!gl || !this.crownVbo) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.crownVbo);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, v, 0, this.pieceCount * CROWN_VERTS * CROWN_STRIDE);
   }
 
   /**
-   * What lies buried: a quad per thing, its depth below the floor right above it (so it rides along while an edited
-   * floor eases), turned by its tilt, padded by PAD texels; grouped by atlas, so each atlas is one draw. Then a halo
-   * quad per treasure, padded by as far as its halo reaches, grouped the same way.
+   * The depth slots, from the anchors in order: one per anchor a layer draws at, and in the forest one per step (each
+   * canopy piece, each trunk; a tree's three anchors share its trunk's). An anchor nobody draws at takes none, so
+   * adding anchors never moves a depth, and no two layers ever pick numbers of their own.
    */
-  private buildBuried(g: Ground): void {
-    const gl = this.gl;
-    let o = 0;
-    ATLASES.forEach((atlas, a) => {
-      let n = 0;
-      for (const b of g.buried) {
-        if (frames[b.frame].atlas !== atlas) continue;
-        o = this.buriedQuad(g, b, PAD, 0, o);
-        n++;
-      }
-      this.buriedCount[a] = n;
-    });
-    ATLASES.forEach((atlas, a) => {
-      let n = 0;
-      for (const b of g.buried) {
-        const f = frames[b.frame];
-        if (f.atlas !== atlas || !isTreasure(b.frame)) continue;
-        const k = f.s * b.scale;
-        const reach = HALO_REACH * Math.min(f.w, f.h) + HALO_PAD / k;
-        o = this.buriedQuad(g, b, reach, reach, o);
-        n++;
-      }
-      this.haloCount[a] = n;
-    });
-    if (!gl || this.lost || !this.buriedVbo) return;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buriedVbo);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.buriedVerts, 0, o);
-  }
-
-  /** one quad over thing b's picture, `pad` texels past it, turned with it, at offset o; `reach` as the halo's.
-   * Each corner carries its own depth below the floor. Returns the next offset. */
-  private buriedQuad(g: Ground, b: Buried, pad: number, reach: number, o: number): number {
-    const v = this.buriedVerts;
-    const f = frames[b.frame];
-    const A = atlases[f.atlas as AtlasKey];
-    const k = f.s * b.scale;
-    const hx = (f.w / 2 + pad) * k;
-    const hy = (f.h / 2 + pad) * k;
-    const cy = heightAt(g, b.x) - b.depth;
-    const cos = Math.cos(b.tilt);
-    const sin = Math.sin(b.tilt);
-    const u0 = (b.flip ? f.x + f.w + pad : f.x - pad) / A.w;
-    const u1 = (b.flip ? f.x - pad : f.x + f.w + pad) / A.w;
-    const vt = (f.y - pad) / A.h;
-    const vb = (f.y + f.h + pad) / A.h;
-    for (let c = 0; c < 4; c++) {
-      const px = c & 1 ? hx : -hx;
-      const py = c < 2 ? hy : -hy;
-      const x = b.x + px * cos - py * sin;
-      const y = cy + px * sin + py * cos;
-      v[o++] = x;
-      v[o++] = y;
-      v[o++] = c & 1 ? u1 : u0;
-      v[o++] = c < 2 ? vt : vb;
-      v[o++] = heightAt(g, x) - y;
-      v[o++] = f.x / A.w;
-      v[o++] = f.y / A.h;
-      v[o++] = (f.x + f.w) / A.w;
-      v[o++] = (f.y + f.h) / A.h;
-      v[o++] = reach;
-      v[o++] = isGem(b.frame) ? 1 : 0;
+  private assignSlots(): void {
+    let n = 0;
+    this.slot.clear();
+    for (const a of ANCHORS) {
+      if (a === 'tree.behind') {
+        for (const s of this.order) {
+          s.slot = n++;
+          if (s.piece < 0) this.trunkSlot[s.tree] = s.slot;
+        }
+      } else if (!isTreeAnchor(a) && this.placed.has(a)) this.slot.set(a, n++);
     }
-    return o;
-  }
-
-  /**
-   * The hill behind: per column the top of its strip on ridgeAt, the bottom of its moss band along the normal, and
-   * straight below that the bottom of its body, RIDGE_BURY under the floor's top (or the band's bottom, if that is
-   * lower already: then the floor hides it all and the body is empty).
-   */
-  private buildRidge(g: Ground): void {
-    const gl = this.gl;
-    const v = this.ridgeVerts;
-    const lift = LIFT * this.ridgeH;
-    const band = RIDGE_MOSS * this.ridgeH;
-    let arc = 0;
-    let u0 = 0;
-    let px = 0;
-    let py = 0;
-    for (let i = 0; i < this.cols; i++) {
-      const x = WORLD.x0 - MARGIN + i * COL;
-      const y = ridgeAt(g, x) + lift;
-      if (i > 0) arc += Math.hypot(x - px, y - py);
-      if (x <= 0) u0 = arc;
-      px = x;
-      py = y;
-      const [nx, ny] = inward((x) => ridgeAt(g, x), x);
-      const bx = x + nx * band;
-      const by = y + ny * band;
-      const fy = Math.min(by, heightAt(g, bx) - RIDGE_BURY);
-      v.set([x, y, arc, 0, bx, by, arc, 1, bx, fy, arc, 1 + (by - fy) / band], i * 12);
-    }
-    for (let i = 0; i < this.cols * 3; i++) v[i * 4 + 2] = (v[i * 4 + 2]! - u0) / STRIP_TILE;
-    if (!gl || this.lost || !this.ridgeVbo) return;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.ridgeVbo);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, v);
+    this.slots = n;
   }
 
   /** the scene target for the canvas as it is now and the current budget */
@@ -1037,46 +602,60 @@ export class ForestRenderer {
 
   frame(dt: number): void {
     const gl = this.gl;
-    if (
-      !gl ||
-      this.lost ||
-      !this.p ||
-      !this.shown ||
-      !this.strip ||
-      !this.soils ||
-      !this.ridgeTex ||
-      !this.mossFill ||
-      !this.atlasTex.length ||
-      !this.canopyTex.length
-    )
-      return;
-    this.time += dt;
+    if (!gl || this.lost || !this.p || !this.shown || !this.goal || !this.climate || !this.uploaded) return;
+    const clock = this.clock;
+    clock.dt = dt;
+    clock.time += dt;
+    clock.age += dt;
     this.budget.frame(dt);
-    if (this.morph > 0 && this.goal) {
+    if (this.morph > 0) {
       this.morph = Math.max(0, this.morph - dt);
       this.shown = this.morph > 0 ? mixGround(this.shown, this.goal, 1 - Math.exp(-dt * 7)) : this.goal;
       this.build(this.shown);
-      if (this.morph === 0) this.dropTrunks(this.goal);
+      if (this.morph === 0) this.trunks.dropTrunks(gl, this.goal);
     }
+    // the climate goes on, the air every program shares follows it
+    const climate = this.climate;
+    stepClimate(climate, this.goal.climate, dt, clock.gentle);
+    airOf(climate, this.air);
     this.clamp();
     const g = this.shown;
-    const hh = this.viewH / 2;
-    const hw = (hh * this.W) / this.H;
-    const aspect = this.W / this.H;
+    for (const l of this.layers) l.frame?.(clock, climate, g);
+    g.trees.forEach((t, i) => (this.seasons[i] = treeSeason(climate.season, t)));
 
     const t = this.ensureTarget(gl);
     gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
     gl.viewport(0, 0, t.w, t.h);
-    const p = this.p!;
+    const p = this.p;
     const c = this.common;
-    c.uCam[0] = this.cam.x;
-    c.uCam[1] = this.cam.y;
-    c.uCam[2] = hw;
-    c.uCam[3] = hh;
+    const ctx = (this.ctx ??= {
+      gl,
+      p,
+      common: c,
+      clock,
+      climate,
+      ground: g,
+      view: { x: 0, y: 0, hw: 1, hh: 1, aspect: 1 },
+      empty: this.empty!,
+      tree: -1,
+      follows: false,
+      at: (a, tree = -1) => this.depth(isTreeAnchor(a) ? this.trunkSlot[tree]! : this.slot.get(a)!),
+    });
+    ctx.p = p;
+    ctx.climate = climate;
+    ctx.ground = g;
+    ctx.empty = this.empty!;
+    const view = ctx.view;
+    view.x = c.uCam[0] = this.cam.x;
+    view.y = c.uCam[1] = this.cam.y;
+    view.hh = c.uCam[3] = this.viewH / 2;
+    view.hw = c.uCam[2] = (view.hh * this.W) / this.H;
+    view.aspect = this.W / this.H;
     c.uDrift = g.drift;
-    c.uShadeMap = this.shadeTex;
+    c.uBands = g.bands;
     // painter's order as depth: first the canopy, opaque, front to back, writing it, unblended (a tiled GPU then
-    // removes hidden pixels itself); then everything else back to front, tested against it but not writing it
+    // removes hidden pixels itself); then the layers back to front, premultiplied over what lies behind, tested
+    // against it but not writing it
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LESS);
     gl.depthMask(true);
@@ -1084,70 +663,14 @@ export class ForestRenderer {
     gl.disable(gl.BLEND);
     this.drawCanopy(g);
     gl.depthMask(false);
-
-    // sky
-    this.at(SLOT.sky);
-    p.sky.use(c, { uLight: AIR.light, uTime: this.gentle ? 0 : this.time, uAspect: [aspect, 1] });
-    gl.bindVertexArray(this.empty);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-    // the hill behind, then the floor in front of it: premultiplied over the sky
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    p.ridge.use(c, {
-      uStrip: this.ridgeTex,
-      uCellSeed: RIDGE_SEED,
-      uMossEnd: RIDGE_MOSS,
-      uShade: RIDGE_SHADE,
-      uMossFill: this.mossFill,
-      uMossTile: this.mossTile,
-      uMossGain: this.mossGain,
-    });
-    gl.bindVertexArray(this.ridgeVao);
-    this.at(SLOT.ridge);
-    gl.drawElements(gl.TRIANGLES, this.ridgeCount, gl.UNSIGNED_SHORT, 0);
-
-    p.ground.use(c, {
-      uStrip: this.strip,
-      uCellSeed: 0,
-      uSoil: this.soils,
-      uSoilTile: this.soilTile,
-      uBands: g.bands,
-      uSoilGain: this.soilGain,
-      uFade: FADE,
-      uMoss: MOSS,
-    });
-    gl.bindVertexArray(this.mesh);
-    this.at(SLOT.ground);
-    gl.drawElements(gl.TRIANGLES, this.count, gl.UNSIGNED_SHORT, 0);
-
-    // the trunks, after the ground (their feet take the ground over in height blends), between their crowns' pieces
-    this.drawTrunks(g);
-
-    // what lies buried, over the soil: the treasures' halos, every shadow (dropped a little, blurred), then the
-    // pictures; an atlas a draw
-    const bu = p.buried;
-    bu.use(c, { uDim: BURIED_DIM, uEarth: this.earth, uGemStain: GEM_STAIN, uGemLight: GEM_LIGHT, uTime: this.time });
-    gl.bindVertexArray(this.buriedVao);
-    this.at(this.slots - 1);
-    // halos first, then every shadow, then the pictures, then the gems' glints (on the halo quads, room for their
-    // rays; none with reduced motion): the things' quads per atlas, then the halos' per atlas
-    const things = this.buriedCount.reduce((s, n) => s + n, 0);
-    const passes: [number, number, number[], number][] = [
-      [PASS.halo, HALO_DARK, this.haloCount, things],
-      [PASS.shadow, SHADOW, this.buriedCount, 0],
-      [PASS.picture, 0, this.buriedCount, 0],
-    ];
-    if (!this.gentle) passes.push([PASS.glint, 0, this.haloCount, things]);
-    for (const [pass, dark, counts, start] of passes) {
-      bu.set({ uPass: pass, uDark: dark, uOffset: [0, pass === PASS.shadow ? -SHADOW_DROP : 0] });
-      let first = start;
-      counts.forEach((n, a) => {
-        if (!n) return;
-        bu.set({ uAtlas: this.atlasTex[a]! });
-        gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_SHORT, first * 12);
-        first += n;
-      });
+    let last: Layer | null = null;
+    for (const a of ANCHORS) {
+      // the tree anchors, per tree in the forest's order, where its trunk stands among its crown's pieces
+      if (a === 'tree.behind') {
+        for (const s of this.order) if (s.piece < 0) for (const ta of TREE_ANCHORS) last = this.drawAt(ctx, ta, s.tree, last);
+      } else if (!isTreeAnchor(a)) last = this.drawAt(ctx, a, -1, last);
     }
 
     // post: onto the canvas
@@ -1156,11 +679,25 @@ export class ForestRenderer {
     gl.depthRange(0, 1);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.cv.width, this.cv.height);
-    p.post.use(null, { uScene: t.tex, uAspect: [aspect, 1], uSeed: this.gentle ? 0 : (this.time * 97.13) % 1000 });
+    p.post.use(null, { uScene: t.tex, uAspect: [view.aspect, 1], uSeed: clock.gentle ? 0 : (clock.time * 97.13) % 1000 });
     gl.bindVertexArray(this.empty);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (this.wire) this.drawWire();
+    if (this.wire) this.drawWire(ctx);
     gl.bindVertexArray(null);
+  }
+
+  /** the layers at anchor `a` (for `tree`, at a tree anchor), each at its depth; returns the last one drawn */
+  private drawAt(ctx: DrawCtx, a: Anchor, tree: number, last: Layer | null): Layer | null {
+    const ls = this.placed.get(a);
+    if (!ls) return last;
+    for (const l of ls) {
+      ctx.tree = tree;
+      ctx.follows = l === last;
+      ctx.at(a, tree);
+      l.draw(a, ctx);
+      last = l;
+    }
+    return last;
   }
 
   /**
@@ -1190,51 +727,13 @@ export class ForestRenderer {
         if (s.piece < 0) continue;
         if (s.tree !== tree) this.leaves(g, s, cr);
         tree = s.tree;
-        this.at(s.slot);
+        this.depth(s.slot);
         gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, (s.piece * this.crownIdx + first) * 2);
       }
     }
   }
 
-  /**
-   * The trunks, tree by tree from the back (forestOrder), each at its depth between its crown's pieces: the ground
-   * projected onto its foot, its picture and its grade, blended over what lies behind, hidden where leaves in front
-   * cover it. A tree further back fades into the air.
-   */
-  private drawTrunks(g: Ground): void {
-    const gl = this.gl!;
-    const tr = this.p!.tree;
-    tr.use(this.common, {
-      uSink: SINK,
-      uStrip: this.strip,
-      uCellSeed: 0,
-      uMossFill: this.mossFill,
-      uMossTile: this.mossTile,
-      uMossGain: this.floorMossGain,
-      uGroundAt: this.groundAtTex,
-      uGroundCols: [WORLD.x0 - MARGIN, COL],
-      uLift: LIFT * this.stripH,
-      uMossV: MOSS,
-    });
-    gl.bindVertexArray(this.treeVao);
-    for (const s of this.order) {
-      if (s.piece >= 0) continue;
-      const t = g.trees[s.tree]!;
-      this.at(s.slot);
-      tr.set({
-        uTree: this.trunkTex.get(t.trunk)!.picture,
-        uRelief: this.trunkTex.get(t.trunk)!.relief,
-        uSeed: t.seed,
-        uGrade: [...t.tint, t.saturation],
-        uClimb: t.climb,
-        uShadeLayer: SHADE_TRUNK + s.tree,
-        uHaze: HAZE * t.depth,
-      });
-      gl.drawElements(gl.TRIANGLES, this.treeIdx, gl.UNSIGNED_SHORT, s.tree * this.treeIdx * 2);
-    }
-  }
-
-  /** step s's crown in program p (in use): its kind of leaves, its season and its shade of it */
+  /** step s's crown in program p (in use): its kind of leaves, its season now and its shade of it */
   private leaves(g: Ground, s: Step, p: Program): void {
     const t = g.trees[s.tree]!;
     const kind = t.leaves;
@@ -1246,14 +745,15 @@ export class ForestRenderer {
       uLeafGain: this.leafGain[kind]!,
       uLeafLuma: this.leafLuma[kind]!,
       uLeafKind: kind,
-      uSeason: g.crown.seasons[s.tree]!,
+      uSeason: this.seasons[s.tree]!,
       uFoliage: t.foliage,
       uHaze: HAZE * t.depth,
     });
   }
 
-  /** draws from here on lie at this slot's depth (SLOT; every vertex shader puts z at 0, so the range is the depth) */
-  private at(slot: number): void {
+  /** draws from here on lie at this slot's depth (assignSlots; every vertex shader puts z at 0, so the range is the
+   * depth) */
+  private depth(slot: number): void {
     const d = 1 - (slot + 1) / (this.slots + 1);
     this.gl!.depthRange(d, d);
   }
@@ -1296,7 +796,7 @@ export class ForestRenderer {
           CROWN_SHADOW,
           [0, n, -1],
           s.first,
-          shadeBox(this.treeVerts, s.tree * TREE_VERTS, TREE_VERTS, TREE_STRIDE),
+          shadeBox(this.trunks.verts, s.tree * TREE_VERTS, TREE_VERTS, TREE_STRIDE),
         );
       else
         layer(
@@ -1311,69 +811,34 @@ export class ForestRenderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  /** the materials the wireframe colours, with their triangles: what the legend lists */
+  /** the materials the wireframe colours, with their triangles, back to front: what the legend lists */
   wireLegend(): WireMaterial[] {
-    const quads = this.cols - 1;
     return [
-      { name: 'sky.frag · full-screen', color: WIRE_COLOR.sky, tris: 1 },
-      { name: 'ridge.frag · moss band', color: WIRE_COLOR.band, tris: quads * 2 },
-      { name: 'ridge.frag · moss body', color: WIRE_COLOR.body, tris: quads * 2 },
-      { name: 'ground.frag · strip', color: WIRE_COLOR.strip, tris: quads * 2 },
-      { name: 'ground.frag · soil', color: WIRE_COLOR.soil, tris: quads * 2 },
-      { name: 'tree.frag · trees', color: WIRE_COLOR.tree, tris: (this.treeCount * this.treeIdx) / 3 },
-      { name: 'crown.frag · canopy pieces', color: WIRE_COLOR.crown, tris: (this.pieceCount * this.crownIdx) / 3 },
-      // drawn twice unless motion is reduced: halo, then the gems' glints
-      {
-        name: 'buried.frag · halos, glints',
-        color: WIRE_COLOR.halo,
-        tris: this.haloCount.reduce((s, n) => s + n, 0) * (this.gentle ? 2 : 4),
-      },
-      // drawn twice: shadow, then picture
-      { name: 'buried.frag · treasure, stones', color: WIRE_COLOR.buried, tris: this.buriedCount.reduce((s, n) => s + n, 0) * 4 },
+      ...this.painted.flatMap((l) =>
+        l === 'canopy'
+          ? [{ name: 'crown.frag · canopy pieces', color: WIRE_COLOR.crown, tris: (this.pieceCount * this.crownIdx) / 3 }]
+          : l.legend(this.clock),
+      ),
       { name: 'post.frag · full-screen', color: WIRE_COLOR.post, tris: 1 },
     ];
   }
 
   /**
-   * Every draw's edges, on the canvas over the finished picture, in its layer's colour. The full-screen
-   * triangles of sky and post are the same one (corners -1,-1 / 3,-1 / -1,3): its edges run along the screen's
-   * left and bottom borders and off screen, so at most a line on the border shows; the legend lists them anyway.
+   * Every draw's edges, on the canvas over the finished picture, in its layer's colour. The full-screen triangle of
+   * post (and the sky's, the same one: corners -1,-1 / 3,-1 / -1,3) has its edges along the screen's left and bottom
+   * borders and off screen, so at most a line on the border shows; the legend lists it anyway.
    */
-  private drawWire(): void {
-    const gl = this.gl!;
+  private drawWire(ctx: DrawCtx): void {
+    const gl = ctx.gl;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const s = this.p!.wireScreen;
-    s.use(null);
+    ctx.p.wireScreen.use(null, { uColor: WIRE_COLOR.post });
     gl.bindVertexArray(this.empty);
-    for (const c of [WIRE_COLOR.post, WIRE_COLOR.sky]) {
-      s.set({ uColor: c });
-      gl.drawArrays(gl.LINE_LOOP, 0, 3);
+    gl.drawArrays(gl.LINE_LOOP, 0, 3);
+    for (const l of this.painted) {
+      if (l === 'canopy') edges(ctx, this.wireCrownVao, WIRE_COLOR.crown, 0, this.pieceCount * this.wireCrownIdx);
+      else l.wire(ctx);
     }
-    const w = this.p!.wire;
-    w.use(this.common);
-    gl.bindVertexArray(this.wireRidgeVao);
-    w.set({ uColor: WIRE_COLOR.body });
-    gl.drawElements(gl.LINES, this.wireBody, gl.UNSIGNED_SHORT, this.wireBand * 2);
-    w.set({ uColor: WIRE_COLOR.band });
-    gl.drawElements(gl.LINES, this.wireBand, gl.UNSIGNED_SHORT, 0);
-    gl.bindVertexArray(this.wireVao);
-    w.set({ uColor: WIRE_COLOR.strip });
-    gl.drawElements(gl.LINES, this.wireStrip, gl.UNSIGNED_SHORT, 0);
-    w.set({ uColor: WIRE_COLOR.soil });
-    gl.drawElements(gl.LINES, this.wireSoil, gl.UNSIGNED_SHORT, this.wireStrip * 2);
-    gl.bindVertexArray(this.wireTreeVao);
-    w.set({ uColor: WIRE_COLOR.tree });
-    gl.drawElements(gl.LINES, this.treeCount * this.wireTreeIdx, gl.UNSIGNED_SHORT, 0);
-    gl.bindVertexArray(this.wireCrownVao);
-    w.set({ uColor: WIRE_COLOR.crown });
-    gl.drawElements(gl.LINES, this.pieceCount * this.wireCrownIdx, gl.UNSIGNED_SHORT, 0);
-    gl.bindVertexArray(this.wireBuriedVao);
-    w.set({ uColor: WIRE_COLOR.buried });
-    const things = this.buriedCount.reduce((s, n) => s + n, 0);
-    gl.drawElements(gl.LINES, things * 10, gl.UNSIGNED_SHORT, 0);
-    w.set({ uColor: WIRE_COLOR.halo });
-    gl.drawElements(gl.LINES, this.haloCount.reduce((s, n) => s + n, 0) * 10, gl.UNSIGNED_SHORT, things * 20);
     gl.disable(gl.BLEND);
   }
 }

@@ -7,6 +7,7 @@
 // patches, its moss read at a place of its own), so the same picture twice doesn't look twice the same.
 
 #include "noise.glsl"
+#include "env.glsl"
 #include "blend.glsl"
 #include "air.glsl"
 #include "mossfill.glsl"
@@ -19,7 +20,6 @@ in vec2 vUV;
 uniform sampler2D uTree;   // premultiplied
 uniform sampler2D uRelief; // opaque: normal x, y (0.5 flat, y up), height (nearness)
 uniform float uSink;       // how far the foot's bottom lies under the floor (view units)
-uniform vec3 uTint;        // the key light
 uniform vec2 uDrift;       // where the noise is read: each program its own
 uniform vec2 uSeed;        // and each tree its own place in it
 uniform vec4 uGrade;       // this tree's bark: a gain per channel, its saturation (1: as photographed)
