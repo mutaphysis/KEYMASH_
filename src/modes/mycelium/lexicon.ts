@@ -4,7 +4,7 @@
 // any text (emoji, lone surrogates, NUL).
 //
 // The lexicon only says what is named. Which effect wins when a text names two that pull apart is readClimate's job.
-// Proposed rules for it (Phase 1), each with its reason:
+// Its rules (climate.ts implements them; keep the two in step), each with its reason:
 // - Time of day: the effect named most often wins, a tie goes to the darker one (night, dusk, morning, noon). A text
 //   naming the night means it as a mood; "from morning to night" ends in the dark.
 // - Night beats sun: by night the sun words only keep the sky clear (no clouds, no fog), the moon gives the light.
