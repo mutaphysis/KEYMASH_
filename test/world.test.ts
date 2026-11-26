@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { hash, mulberry32 } from '../src/lang/rng';
 import { readGround, WORLD } from '../src/modes/mycelium/ground';
 import { treeSeason } from '../src/modes/mycelium/crown';
-import { FAR_MAX, FAR_REACH, FAR_ROWS, readFar } from '../src/modes/mycelium/far';
+import { FAR_MAX, FAR_RAG, FAR_REACH, FAR_ROWS, FAR_SWING, farBox, farFloorAt, readFar } from '../src/modes/mycelium/far';
 import { BURIED, CLIMATE, CROWN, FAR, FEATURES, partOf, readWorld, saltOf, TREES } from '../src/modes/mycelium/world';
 import type { Feature, Stage } from '../src/modes/mycelium/world';
 
@@ -243,10 +243,12 @@ test("the far woods: the forest's own trunks, row by row from the back, across a
     ...Array.from({ length: 20 }, (_, i) => `grove ${i}`),
   ]) {
     const w = readWorld(src);
-    const far = w.get(FAR);
+    const woods = w.get(FAR);
+    const far = woods.trees;
     const trees = w.get(TREES);
     // the stream named 'far', none other's
-    expect(far).toEqual(readFar(mulberry32(hash(src) ^ hash('far')), trees, WORLD.x0, WORLD.x1));
+    expect(woods).toEqual(readFar(mulberry32(hash(src) ^ hash('far')), trees, WORLD.x0, WORLD.x1));
+    expect(woods.floors.length).toBe(FAR_ROWS.length);
     expect(far.length).toBeGreaterThan(40);
     expect(far.length).toBeLessThanOrEqual(FAR_MAX);
     const trunks = new Set(trees.map((t) => t.trunk));
@@ -255,7 +257,6 @@ test("the far woods: the forest's own trunks, row by row from the back, across a
       expect(t.scale).toBeGreaterThanOrEqual(0.8);
       expect(t.scale).toBeLessThan(1.2);
       expect(t.stretch).toBeGreaterThanOrEqual(1.2);
-      expect(Math.abs(t.foot)).toBeLessThanOrEqual(25 * FAR_ROWS[t.row]!.depth);
     }
     // back to front; each row from its left end to its right, the gaps open but never wider than its widest
     expect(far.map((t) => t.row)).toEqual(far.map((t) => t.row).sort((a, b) => a - b));
@@ -270,13 +271,34 @@ test("the far woods: the forest's own trunks, row by row from the back, across a
       }
     });
     // the same every time for a text and slice, other woods in another slice
-    expect(readWorld(src).get(FAR)).toEqual(far);
+    expect(readWorld(src).get(FAR)).toEqual(woods);
     const later = [1, 2].map((slice) => readWorld(src, { slice }).get(FAR));
     expect(readWorld(src, { slice: 1 }).get(FAR)).toEqual(later[0]!);
-    expect(later[0]).not.toEqual(far);
-    expect(later[1]).not.toEqual(far);
+    expect(later[0]).not.toEqual(woods);
+    expect(later[1]).not.toEqual(woods);
     expect(later[1]).not.toEqual(later[0]);
   }
-  // a forest without trees stands no far woods
-  expect(readFar(mulberry32(1), [], WORLD.x0, WORLD.x1)).toEqual([]);
+  // a forest without trees stands no far trees, only their floors
+  expect(readFar(mulberry32(1), [], WORLD.x0, WORLD.x1).trees).toEqual([]);
+});
+
+test('the far woods: no tree floats; its foot is under its floor’s ragged top all across its picture', () => {
+  // in a row's own units a tree and its floor move together whatever the camera does (far.vert, farfloor.vert), so
+  // buried here is buried in every view
+  for (const src of ['', 'under the spruces\nneedles and moss', ...Array.from({ length: 40 }, (_, i) => `far ${i}`)]) {
+    for (const slice of [0, 1]) {
+      const { floors, trees } = readWorld(src, { slice }).get(FAR);
+      for (const f of floors) {
+        for (let x = -20000; x <= 20000; x += 97) expect(Math.abs(farFloorAt(f, x))).toBeLessThanOrEqual(FAR_SWING);
+      }
+      for (const t of trees) {
+        const { left, right, height } = farBox(t);
+        expect(right - left).toBeGreaterThan(200);
+        expect(height).toBeGreaterThan(1000);
+        for (let x = left; x <= right; x += 4) expect(farFloorAt(floors[t.row]!, x) - FAR_RAG - t.foot).toBeGreaterThanOrEqual(15);
+        // and not much deeper than that: the trunk's flare still shows above the floor
+        expect(farFloorAt(floors[t.row]!, t.x) - t.foot).toBeLessThan(FAR_RAG + 220);
+      }
+    }
+  }
 });

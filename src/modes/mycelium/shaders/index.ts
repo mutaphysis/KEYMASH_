@@ -1,19 +1,25 @@
 // MYCELIUM_'s shaders, one GLSL piece per file, put together by src/engine/shaders.ts (#include, #line, parallel
 // compile, hot relink in dev). PROGRAMS pairs the stages.
 import { CROWN_OPAQUE, CROWN_PIECES } from '../crown';
+import { FAR_RAG, FAR_ROWS, FAR_SOFT, FAR_SWING } from '../far';
 import { WIND_DEFINES } from '../wind';
 import { shaders } from '../../../engine/shaders';
 import type { ProgramTable } from '../../../engine/shaders';
 import type { Program } from '../../../engine/gl';
 
-/** ahead of every stage: crown.ts's array length, the share render.ts cuts the canopy's meshes at, and the wind's
- * tuning (wind.ts), so wind.glsl and wind.ts blow the same wind */
+/** ahead of every stage: crown.ts's array length, the share render.ts cuts the canopy's meshes at, the far floors'
+ * shape (far.ts: how far their tops swing, dip and soften, and the furthest row's depth, where the sky's mist lies),
+ * and the wind's tuning (wind.ts), so wind.glsl and wind.ts blow the same wind */
 const HEAD = [
   '#version 300 es',
   'precision highp float;',
   'precision highp int;',
   `#define CROWN_PIECES ${CROWN_PIECES}`,
   `#define CROWN_OPAQUE ${CROWN_OPAQUE.toFixed(4)}`,
+  `#define FAR_SWING ${FAR_SWING.toFixed(1)}`,
+  `#define FAR_RAG ${FAR_RAG.toFixed(1)}`,
+  `#define FAR_SOFT ${FAR_SOFT.toFixed(1)}`,
+  `#define FAR_BACK ${FAR_ROWS[0]!.depth.toFixed(2)}`,
   ...WIND_DEFINES,
 ];
 
@@ -44,10 +50,11 @@ for (const k of Object.keys(LIT) as Lit[]) {
 const PROGRAMS = {
   // layers
   // the sky, worked out small, then shown full screen; the far woods (the forest's trunk pictures in rows further
-  // back, fogged and blurred by depth) fade into it
+  // back, fogged and blurred by depth, each row on a floor of its own) fade into it
   sky: ['screen.vert', 'sky.frag'],
   skyShow: ['screen.vert', 'skyshow.frag'],
   far: ['far.vert', 'far.frag'],
+  farFloor: ['farfloor.vert', 'farfloor.frag'],
   ...LIT,
   ...WEATHER,
   // slice.ts: bakes a layer of the shade map (full screen over the world)
@@ -57,10 +64,11 @@ const PROGRAMS = {
   fade: ['screen.vert', 'fade.frag'],
   // render.ts
   post: ['screen.vert', 'post.frag'],
-  // debug: mesh edges, the far trees' edges (placed by their rows' depth), and the full-screen triangle's edges,
-  // flat colour
+  // debug: mesh edges, the far trees' and floors' edges (placed by their rows' depth), and the full-screen triangle's
+  // edges, flat colour
   wire: ['wire.vert', 'wire.frag'],
   wireFar: ['far.vert', 'wire.frag'],
+  wireFarFloor: ['farfloor.vert', 'wire.frag'],
   wireScreen: ['screen.vert', 'wire.frag'],
 } satisfies ProgramTable;
 

@@ -1,31 +1,36 @@
 // A far tree in the fog (far.vert places it): the forest's own trunk pictures, blurred by depth (a mip bias: a cheap
 // depth of field, as the prototype's backdrop), darkened and greyed like anything seen against bright air, then
-// mixed toward the sky right behind it (uSky: the texels the sky itself shows there, layers/sky.ts), more so toward
-// its feet, where the ground mist lies and drifts with the wind. Its top fades out (nothing hides a far trunk's cut
-// top), its foot sinks into the mist.
+// mixed toward the sky right behind it (far.glsl): by its row's depth, all the way up its trunk toward its cut top (it
+// goes up into the haze where its crown would be), and at its foot, where the mist lies on its floor. Its foot stands
+// under its floor's top (far.ts, farfloor.frag), which covers it.
+//
+// Solid: the mip blur spreads the picture's alpha into a wide translucent fringe, through which the rows behind
+// showed, so the blurred alpha is drawn tighter again: the body opaque, only the silhouette's edge soft. Depth shows
+// as fog toward the sky, never as what stands behind showing through.
 
-#include "sky.glsl"
+#include "far.glsl"
 
 in vec2 vWorld;
 in vec2 vScreen;
+in vec2 vRow;
 in vec2 vUV;
-in vec2 vLocal;
+in float vDown;
+flat in float vGround;
 flat in vec3 vLook;
 
 uniform sampler2D uTree; // premultiplied
-uniform sampler2D uSky;
 
 out vec4 o;
 
 void main() {
   vec4 c = texture(uTree, vUV, vLook.y);
-  float fade = smoothstep(0.0, 0.4, vLocal.y) * smoothstep(1.04, 0.86, vLocal.y);
-  if (c.a * fade < 0.004) discard;
+  float a = smoothstep(0.2, 0.8, c.a) * smoothstep(0.0, 0.03, vDown);
+  if (a < 0.004) discard;
   // seen against the light: the bark's colour goes toward the deep air's, its shade stays, darker than the sky
-  vec3 rgb = mix(c.rgb, vec3(luma(c.rgb)), 0.6) * airAt(vWorld.y + 900.0) * 1.5;
-  float fog = clamp(vLook.z * (0.85 + 0.3 * vLocal.y), 0.0, 1.0);
-  float d = vLook.x;
-  float bank = fbm(vec2((uCam.x + (vWorld.x - uCam.x) * d - uWindDrift * FAR_WIND) / 650.0, vLocal.y * 2.5 + d * 3.1));
-  fog = mix(fog, 1.0, smoothstep(0.5, 1.0, vLocal.y) * (0.35 + 0.55 * bank));
-  o = vec4(mix(rgb, texture(uSky, vScreen).rgb * c.a, fog), c.a) * fade;
+  vec3 bark = c.rgb / max(c.a, 1e-4);
+  vec3 rgb = mix(bark, vec3(luma(bark)), 0.6) * airAt(vWorld.y + 900.0) * 1.5;
+  float fog = clamp(vLook.z * (0.85 + 0.3 * vDown), 0.0, 1.0);
+  fog = mix(fog, 1.0, 1.0 - smoothstep(0.0, 0.4, vDown));
+  fog = mix(fog, 1.0, farMist(vRow, vRow.y - vGround, vLook.x));
+  o = vec4(mix(rgb, skyBehind(vScreen), fog) * a, a);
 }

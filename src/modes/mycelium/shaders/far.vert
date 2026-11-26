@@ -5,21 +5,25 @@
 
 #include "camera.glsl"
 
-layout(location = 0) in vec2 aPos;   // in its row's units
-layout(location = 1) in vec2 aUV;    // in the trunk's page
-layout(location = 2) in vec2 aLocal; // across its picture 0 … 1; down it, 0 at the top, 1 at its foot
-layout(location = 3) in vec3 aLook;  // its row's depth, blur (mip bias), fog
+layout(location = 0) in vec2 aPos;    // in its row's units
+layout(location = 1) in vec2 aUV;     // in the trunk's page
+layout(location = 2) in vec2 aGround; // its row's floor line under its foot (row units); down its picture, 0 … 1
+layout(location = 3) in vec3 aLook;   // its row's depth, blur (mip bias), fog
 
 out vec2 vWorld;
 out vec2 vScreen;
+out vec2 vRow;
 out vec2 vUV;
-out vec2 vLocal;
+out float vDown;
+flat out float vGround;
 flat out vec3 vLook;
 
 void main() {
+  vRow = aPos;
   vWorld = uCam.xy + (aPos - uCam.xy) / aLook.x;
   vUV = aUV;
-  vLocal = aLocal;
+  vDown = aGround.y;
+  vGround = aGround.x;
   vLook = aLook;
   gl_Position = toClip(vWorld);
   vScreen = gl_Position.xy * 0.5 + 0.5;

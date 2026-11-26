@@ -17,7 +17,7 @@ import type { Climate } from './climate';
 import { readCrown, treeSeason } from './crown';
 import type { Crown } from './crown';
 import { readFar } from './far';
-import type { FarTree } from './far';
+import type { FarWoods } from './far';
 import { heightAt, readTerrain, TREE_SINK, WORLD } from './ground';
 import type { Terrain } from './ground';
 import { readWords } from './lexicon';
@@ -178,7 +178,7 @@ export const CROWN: Feature<Crown> = {
 };
 
 /** the far woods behind the forest (far.ts): the forest's own trunks, so after the trees */
-export const FAR: Feature<FarTree[]> = {
+export const FAR: Feature<FarWoods> = {
   id: 'far',
   stage: 'flora',
   after: ['trees'],
