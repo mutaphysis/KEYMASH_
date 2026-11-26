@@ -487,8 +487,8 @@ item**. Nothing merges into `main`.
 | # | item | branch | state |
 | --- | --- | --- | --- |
 | 1 | A1 `lit()` in env.glsl | `mycelium/a1-lit` | merged, reviewed (calm pixels identical; weather in `*Weather` program twins; snow on the floor reads as a ribbon until F8) |
-| 2 | A2 one wind | `mycelium/a2-wind` | merged (calm pixels identical; GPU = TS within 7e-6); **awaiting user review** |
-| 3 | A3 floor-relative ribbon builder | – | queued |
+| 2 | A2 one wind | `mycelium/a2-wind` | merged, reviewed (calm pixels identical; GPU = TS within 7e-6) |
+| 3 | A3 floor-relative ribbon builder | `mycelium/a3-ribbon` | in progress |
 | 4 | F3 far woods v2 + season air | – | queued |
 | 5 | F1 roots + hyphae (mycorrhizal net, coverage metric) | – | queued |
 | 6 | A5 director + fog transition to the next slice | – | queued |
