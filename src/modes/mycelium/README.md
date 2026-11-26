@@ -63,6 +63,10 @@ The whole text seeds the ground. The same text always gives the same ground; any
   its own time (birch and maple early, oak late), and each tree a little earlier or later than its kind: in autumn a
   green tree may stand beside a red one, in summer and winter they differ only a little. Within a crown, patches a
   spray of leaves across run a little ahead of or behind the rest.
+- **The far woods**: behind the hill, four rows of the forest's own trunks further and further back, each row panning
+  slower than the one before, blurred and fading into the sky; mist lies on their floors and drifts with the wind.
+  The air they fade into is the season's (summer green-gold, autumn amber to rust, winter a cool grey, spring a
+  paler green), and the sky glows where the light comes from.
 
 Editing while it runs eases the old ground into the new one (about half a second; at once with reduced motion);
 what lies buried, the trees and the canopy are swapped for the new text's halfway through, once the new forest's
@@ -78,10 +82,11 @@ zooms between twice as far and four times as close.
 ## World and space
 
 A text's forest is read in stages (`world.ts`): the terrain first (`ground.ts`), then the features by stage — flora
-(trees, then their crowns), climate, soil (what lies buried), surface, fauna. A feature is a pure reader with an id,
-a stage and the features it reads after (`after`; checked: an unknown, later or cyclic one throws before anything
-is read). It reads what earlier stages placed through the world (`get(feature)`: an earlier stage or one in its
-`after`, else it throws; `climate` once the climate stage has run), and claims the room it takes while it reads:
+(trees, then their crowns and the far woods behind them), climate, soil (what lies buried), surface, fauna. A feature
+is a pure reader with an id, a stage and the features it reads after (`after`; checked: an unknown, later or cyclic
+one throws before anything is read). It reads what earlier stages placed through the world (`get(feature)`: an
+earlier stage or one in its `after`, else it throws; `climate` once the climate stage has run), and claims the room
+it takes while it reads:
 
 - **The soil** (`space.ts` `SoilSpace`): discs, capsule chains and hollows over x and depth under the floor, in a
   hash grid of 16 units; `nearest`, `free`, and `steer`, the one rule for going around things (turn along what is
@@ -119,14 +124,26 @@ A text naming none of these is a calm, dry summer afternoon in the crown's seaso
 
 From there the climate is a simulation, the session's rather than one forest's: the day and the year turn, the
 weather moves from spell to spell (clear, cloudy, foggy, rain or snow, storm), rain wets the surfaces and soaks into
-the soil, snow piles up. Each part moves at its rate in `ClimateRates`; for now every rate is 0 (`RATES`), and the air
-is daylight in any climate (the tables of `airOf`, season → time of day → weather → fog, all hold today's air). The
+the soil, snow piles up. Each part moves at its rate in `ClimateRates`; for now every rate is 0 (`RATES`). The
 surfaces answer the climate already (**Light** below): a text naming night, rain or snow starts the forest moonlit,
-wet or snowed on, under a day sky until the air tables are filled. An edit whose words read a different climate eases
-there in a few seconds (forward in time: from noon to the night goes through dusk; at once with reduced motion, which
-also stops the clocks); an edit that names the same climate leaves it running. A new slice of forest carries the
-climate over, wetness and snow included (`enterSlice`, `climateOf`), and a push (`ClimatePush`) can bend the weather
-for a while, fog while travelling, over the sky's own.
+wet or snowed on. An edit whose words read a different climate eases there in a few seconds (forward in time: from
+noon to the night goes through dusk; at once with reduced motion, which also stops the clocks); an edit that names
+the same climate leaves it running. A new slice of forest carries the climate over, wetness and snow included
+(`enterSlice`, `climateOf`), and a push (`ClimatePush`) can bend the weather for a while, fog while travelling, over
+the sky's own.
+
+**Air.** The colours every shader shares (`Air`: the sky high up and at the floor, the light's glow in the sky, the
+key light's tint on everything lit, the soil's darkness deep down) are composed in one place, `airOf`, every frame
+from the climate as it is then, in stages (`AIR_STAGES`): the season's air, mixed toward the time of day's, toward
+the weather's (overcast, rain, snow), paler by fog. So a snowy night or a rainy autumn dusk is one sum, and the air
+follows the year as it turns; nothing of it is baked into a forest. The season's air (`SEASON_AIR`, keyed around the
+year like `Climate.year`, mixed between neighbours, spring into summer across the turn of the year) comes from the
+far woods branch, after the research prototype's themes: summer green-gold, the turn amber, autumn's peak rust,
+winter a cool grey. Spring had none there (its seasons were the crown's, which has none): late spring, where the
+crown is fresh green again, is summer's air a third of the way back toward winter's (`SPRING_CHILL`), the green
+coming in under a light still cool and pale. The other stages have no air yet (`DAY[].air`, `WEATHER_AIR`, `FOG_AIR`
+are null until the night, rain, snow and fog ports fill them): a stage without one leaves the air as the season made
+it, rather than pulling it back toward a neutral daylight.
 
 **Wind.** One field over the whole forest (`wind.ts`, and the same formula in `shaders/wind.glsl`), so the gust that
 shakes leaves loose is the one that sways the crowns, bends the plants, quickens the sun flecks and slants the rain.
@@ -183,8 +200,9 @@ toward 0), then `dropSlice(old)`.
 
 **Layers and anchors.** A layer (`layer.ts`, `layers/*.ts`) comes in two halves: its kind, once per renderer
 (`LayerKind`: where it draws, and what every slice's layer of it shares: its pictures as textures), and its layer
-per slice (`Layer`: `setup` its GL objects, `build` for a ground, `frame` its CPU work and metrics, `draw` at its
-anchors, `legend` and `wire` for the wireframe, `dispose`). Where it draws are named anchors, in painter's order:
+per slice (`Layer`: `setup` its GL objects, `build` for a ground, `frame` its CPU work and metrics, `prepare` what it
+draws into targets of its own before the slice's pass starts (the sky, worked out small), `draw` at its anchors,
+`legend` and `wire` for the wireframe, `dispose`). Where it draws are named anchors, in painter's order:
 `sky`, `far`, `ridge`, `floor.back` (rooted in the floor behind its moss, which covers their feet), `ground`,
 `soil.voids`, `soil.roots`, `soil.fungi`, `air.back` (in the air behind every tree and every canopy piece), the
 forest — per tree from the back: its crown's pieces behind the trunk, `tree.behind`, `tree.trunk`, `tree.front`
@@ -201,9 +219,12 @@ shade map, the floor's lookups), each group with one owner.
 crown, buried) builds a `Surface` (its colour; its kind, leaves, bark, soil or stone, under how much moss; where it is
 and how deep under the floor; how much it faces up and its normal, where it has one; its bright tips) and multiplies
 the shade it lies in afterwards. The climate reaches it through uniforms filled once a frame (`litOf`: `uNight`,
-`uWet`, `uSoak`, `uPack`, `uSunStrength`; `uMoon`; the wind's clock `uWindTime` from `windOf`):
+`uWet`, `uSoak`, `uPack`, `uSunStrength`; `uMoon`; the wind's clock `uWindTime` from `windOf`). `litOf` also fills
+what the sky reads besides the air: `uSunDir` (where the key light comes from, a unit vector toward it from the sun's
+slant: up and to the left in the afternoon, from the right in the morning, low at dusk; `sunDir`), the one sun every
+later light takes (the shade map, rays, flecks, glints), and `uFog`. What `lit()` makes of the climate:
 
-- **key light**: the air's tint (`uTint`) on the colour, as before;
+- **key light**: the air's tint (`uTint`, the season's: **Air** above) on the colour;
 - **night**: the colours drain toward grey, the key light turns to the moon's (`MOON`, dim blue-grey), and below
   the floor the soil's cut face falls into shadow (the trunks' feet with it, so they match the floor);
 - **wet**: one darkening for every surface (water fills the pores: dark parts darken most, colours deepen), moss wet
@@ -268,7 +289,8 @@ shaded each pixel up to 20 times, each looping over every piece (`bun scripts/pe
 
 | layer | what | shaders |
 | --- | --- | --- |
-| sky | the air behind everything (`air.glsl`): haze toward the floor, a soft light, slow mist; a placeholder until the backdrop comes | `screen.vert`, `sky.frag` with `air.glsl` |
+| sky | the sky behind everything (`sky.glsl`, from the far woods branch, after the research prototype's themes): the climate's air (`air.glsl`, **Air** above), toward the light's colour near a glow and deep away from it, the glow where the key light comes from (`uSunDir`: at the afternoon's slant up at the left, where the branch had it; the lower the sun, the further across and the lower, kept on screen), as strong as `uSunStrength` lets it (overcast it is all but gone and the air even; by night it is the moon's, dim and blue-grey); a band of mist where the far floors meet the eye's height, in banks drifting with the wind (`uWindDrift`, out in the open `FAR_WIND` times the forest's breeze), thicker and taller in fog and the morning's mist (`uFog`). Nothing in it is sharp, so it is worked out once a frame per slice at 1/6 of the canvas across and down (`SKY_DOWN`, in its `prepare`, before the slice's pass) into a target of its own (`uSky`) and shown full screen from there. Nothing of its own moves: reduced motion, which stops the climate's clocks, stills it | `screen.vert`, `sky.frag` (small) with `sky.glsl`, `air.glsl`; `skyshow.frag` |
+| far woods | at the `far` anchor, per slice: four rows (depths 1.7, 2.6, 4, 6.5: `FAR_ROWS` in `far.ts`) of the forest's own trunk pictures, the trunks its trees stand (no download; held in the trunks' kind like the trees', so their textures go with the last holder), at uneven gaps that stay open, mirrored, sized and stretched per tree, placed once per slice from the world's own `'far'` stream (`FAR`, a flora feature after the trees: the same woods for a text and slice, others in the next slice). No perspective in the camera, so a row at depth d sees d times the world around the camera's centre: its trees 1/d the size, panning 1/d as fast, its floor sinking toward the eye's height. Each blurred by its row's depth (a mip bias), greyed and darkened against the light, then faded into exactly the sky behind it (the sky's own texels, `uSky`), more toward its feet, where the mist lies and drifts with the wind; its top fades out. A draw per trunk per row | `far.vert`, `far.frag` with `sky.glsl` |
 | ridge | a mossy hill behind the floor, same distance (no parallax), on its own waves: the moss band of a second strip (`tex-ground-c.webp`: star moss, lichen, clover) for its outline, a hex-tiled moss carpet (`tex-moss-*.webp`) for its body, a little darker | `ridge.vert`, `ridge.frag` with `strip.glsl`, `mossfill.glsl`, `shademap.glsl` |
 | ground | one mesh: per column the strip's top on the curve, its bottom along the curve's normal (blended with straight down, so steep bits don't fold), the bottom of the world | `ground.vert`, `ground.frag` with `strip.glsl`, `soil.glsl`, `shademap.glsl` |
 | trees | the row of trees (`trees.ts`), tree by tree from the back, each drawn between its crown's pieces: those behind it, the trunk, then the rest; drawn 20 % larger than their library size (one looked small beside the moss and the hill: 2.9 m of trunk; crowns grow with them, though not with a tree's own size, and the leaves don't) and stretched taller, after the ground, each foot 45 units (12 cm) under the floor's curve, about 7 cm into the dense moss, mirrored and leaning by a shear (the foot stays on the floor). Its mesh's foot rows bend with the floor under them. The ground is projected onto each foot in world space: the moss carpet climbs it (thick at the floor, in cushions, most on what faces up), and below the floor the ground strip takes over. Each hands over in a height blend rather than a cross-fade, the tree's height being its local relief (its depth against the depth around it): every texel is bark, moss or strip whole, the hollows between roots mossed first, so nothing ghosts. The same relief shades the hollows (moss down to 40 %, bark to 75 %). Its relief page (normal, depth) and the floor at any point (`groundat.glsl`: the ground mesh's columns as a float texture) feed it. Per tree: its bark's gain and saturation, patches taller than wide (±14 %) and its own place in the noise for moss and patches, its moss climbing 0.7–1.35× as high. Higher up the trunks lie in the canopy's shade, and behind the pieces of their crown drawn after them and the crowns of the trees in front they show only through the leaves' gaps, dark (both from the shade map). A tree further back fades into the air (`air.glsl`, the sky's colour at that height), the fade gone by the floor so its foot matches the ground around it. The world reaches 4.5 m up (1700 units), a little into the tallest trees' canopy | `tree.vert`, `tree.frag` with `air.glsl`, `strip.glsl`, `mossfill.glsl`, `groundat.glsl`, `shademap.glsl` |

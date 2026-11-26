@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
 import { hash, mulberry32 } from '../src/lang/rng';
-import { readGround } from '../src/modes/mycelium/ground';
+import { readGround, WORLD } from '../src/modes/mycelium/ground';
 import { treeSeason } from '../src/modes/mycelium/crown';
-import { BURIED, CLIMATE, CROWN, FEATURES, partOf, readWorld, saltOf, TREES } from '../src/modes/mycelium/world';
+import { FAR_MAX, FAR_REACH, FAR_ROWS, readFar } from '../src/modes/mycelium/far';
+import { BURIED, CLIMATE, CROWN, FAR, FEATURES, partOf, readWorld, saltOf, TREES } from '../src/modes/mycelium/world';
 import type { Feature, Stage } from '../src/modes/mycelium/world';
 
 const feature = (id: string, stage: Stage, read: Feature['read'] = () => id, after?: string[]): Feature => ({ id, stage, after, read });
@@ -230,4 +231,52 @@ test('two slices read side by side are what each is alone', () => {
   }
   expect(a.surface.walks()).toEqual(alone[0]!.surface.walks());
   expect(b.surface.walks()).toEqual(alone[1]!.surface.walks());
+});
+
+test("the far woods: the forest's own trunks, row by row from the back, across all a row shows, from their own stream", () => {
+  for (const src of [
+    '',
+    'a',
+    'under the spruces\nneedles and moss',
+    '🍄🐌🪲',
+    '\ud800 lone \udfff',
+    ...Array.from({ length: 20 }, (_, i) => `grove ${i}`),
+  ]) {
+    const w = readWorld(src);
+    const far = w.get(FAR);
+    const trees = w.get(TREES);
+    // the stream named 'far', none other's
+    expect(far).toEqual(readFar(mulberry32(hash(src) ^ hash('far')), trees, WORLD.x0, WORLD.x1));
+    expect(far.length).toBeGreaterThan(40);
+    expect(far.length).toBeLessThanOrEqual(FAR_MAX);
+    const trunks = new Set(trees.map((t) => t.trunk));
+    for (const t of far) {
+      expect(trunks.has(t.trunk)).toBe(true);
+      expect(t.scale).toBeGreaterThanOrEqual(0.8);
+      expect(t.scale).toBeLessThan(1.2);
+      expect(t.stretch).toBeGreaterThanOrEqual(1.2);
+      expect(Math.abs(t.foot)).toBeLessThanOrEqual(25 * FAR_ROWS[t.row]!.depth);
+    }
+    // back to front; each row from its left end to its right, the gaps open but never wider than its widest
+    expect(far.map((t) => t.row)).toEqual(far.map((t) => t.row).sort((a, b) => a - b));
+    FAR_ROWS.forEach((row, r) => {
+      const xs = far.filter((t) => t.row === r).map((t) => t.x);
+      const d = row.depth;
+      expect(xs[0]!).toBeLessThanOrEqual(WORLD.x0 - FAR_REACH * d + row.gap[1] * d);
+      expect(xs[xs.length - 1]!).toBeGreaterThanOrEqual(WORLD.x1 + FAR_REACH * d - row.gap[1] * d);
+      for (let i = 1; i < xs.length; i++) {
+        expect(xs[i]! - xs[i - 1]!).toBeGreaterThanOrEqual(row.gap[0] * d);
+        expect(xs[i]! - xs[i - 1]!).toBeLessThanOrEqual(row.gap[1] * d);
+      }
+    });
+    // the same every time for a text and slice, other woods in another slice
+    expect(readWorld(src).get(FAR)).toEqual(far);
+    const later = [1, 2].map((slice) => readWorld(src, { slice }).get(FAR));
+    expect(readWorld(src, { slice: 1 }).get(FAR)).toEqual(later[0]!);
+    expect(later[0]).not.toEqual(far);
+    expect(later[1]).not.toEqual(far);
+    expect(later[1]).not.toEqual(later[0]);
+  }
+  // a forest without trees stands no far woods
+  expect(readFar(mulberry32(1), [], WORLD.x0, WORLD.x1)).toEqual([]);
 });

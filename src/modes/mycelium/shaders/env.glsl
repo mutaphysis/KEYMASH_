@@ -17,11 +17,11 @@ uniform float uNight;           // 0 day … 1 night
 uniform float uWet;             // how wet the surfaces are, 0 dry … 1 wet through
 uniform float uSoak;            // how far under the floor the rain has soaked (view units)
 uniform float uPack;            // how deep snow lies, 0 none … 1 a full pack
-uniform float uSunStrength;     // 0 overcast … 1 a clear day: how bright sun flecks get (flecks())
-
-// Planned, each with the feature that first needs it (integration.md, 5.3), so none is declared before it is set:
-//   uniform float uFog;           ground fog, 0 none … 1 thick
-//   uniform vec2 uSunDir;         where the light comes from: the shade map, rays, flecks and glints all take it
+uniform float uSunStrength;     // 0 overcast … 1 a clear day: how bright sun flecks get (flecks()), the sky's glow
+uniform vec2 uSunDir;           // where the key light comes from, a unit vector toward it (up and left in the
+                                // afternoon): the sky's glow sits there (sky.glsl). The shade map, rays, flecks and
+                                // glints take it too once they come (integration.md, 5.3: one sun)
+uniform float uFog;             // ground fog, 0 none … 1 thick (the morning's mist too): the far floors' mist
 
 // What a surface is under whatever moss grows on it: each takes the weather its own way
 const int LEAVES = 0; // waxy: wet, they darken less; their bright ones hold drops

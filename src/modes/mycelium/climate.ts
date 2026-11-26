@@ -177,7 +177,11 @@ export interface Air {
   deep: RGB;
 }
 
-/** neutral daylight; the assets carry no mood of their own, so this is where it changes */
+/** an Air's colours, by name: what lerpAir and mixAir step through (here, before the tables read with them) */
+const AIR_PARTS = ['skyHigh', 'skyLow', 'light', 'tint', 'deep'] as const;
+
+/** neutral daylight, the air before the climate had seasons: what the renderer's air holds before its first frame,
+ * and the soil's darkness deep down, which every season keeps (the assets carry no mood of their own) */
 export const AIR: Air = {
   skyHigh: [0.33, 0.37, 0.3],
   skyLow: [0.7, 0.71, 0.6],
@@ -190,24 +194,37 @@ export const AIR: Air = {
  * light to it, dim and blue-grey */
 export const MOON: RGB = [0.34, 0.42, 0.6];
 
-/** what lit() (env.glsl) takes from the climate besides the air and the wind, by the shared uniforms' names */
+/** what env.glsl takes from the climate besides the air and the wind, by the shared uniforms' names: lit()'s, and
+ * where the key light comes from and the fog, which the sky's glow and mist read (shaders/sky.glsl) */
 export interface LitUniforms {
   uNight: number;
   uWet: number;
   uSoak: number;
   uPack: number;
   uSunStrength: number;
+  uSunDir: [number, number];
+  uFog: number;
 }
 
-/** lit()'s uniforms for `now`, into `out` (the renderer's shared uniforms). Calm, they leave every surface as it
- * always was: no night, dry, bare. The wind's clock, which its drops and sheen move on, comes with the wind's (wind.ts
- * windOf) */
+/** env.glsl's uniforms for `now`, into `out` (the renderer's shared uniforms; uSunDir in place). Calm, they leave
+ * every surface as it always was: no night, dry, bare. The wind's clock, which its drops and sheen move on, comes with
+ * the wind's (wind.ts windOf) */
 export function litOf(now: ClimateNow, out: LitUniforms): void {
   out.uNight = now.night;
   out.uWet = now.wet;
   out.uSoak = now.soak;
   out.uPack = now.pack;
   out.uSunStrength = now.sun.strength;
+  sunDir(now.sun.slant, out.uSunDir);
+  out.uFog = now.fog;
+}
+
+/** where the key light comes from, a unit vector toward it, into `out`: light leaning right by `slant` per unit down
+ * comes from up and to the left (the afternoon's), a negative slant from the right (the morning's) */
+export function sunDir(slant: number, out: [number, number]): void {
+  const l = Math.hypot(slant, 1);
+  out[0] = -slant / l;
+  out[1] = 1 / l;
 }
 
 /** whether `now` brings any weather to the surfaces (night, wet, snow): the frame then draws with the lit programs'
@@ -216,7 +233,8 @@ export function weathered(now: ClimateNow): boolean {
   return now.night > 0 || now.wet > 0 || now.pack > 0;
 }
 
-/** a moment of the day: how dark, the key light, the morning's mist, and the air it mixes in (by `mix`) */
+/** a moment of the day: how dark, the key light, the morning's mist, and the air it mixes in (by `mix`; none until
+ * the night's port fills it: the air stays the season's) */
 export interface DayKey {
   at: number;
   night: number;
@@ -224,39 +242,85 @@ export interface DayKey {
   slant: number;
   warmth: number;
   mist: number;
-  air: Air;
+  air: Air | null;
   mix: number;
 }
 
-/** the day, keyed around from midnight; between keys it mixes neighbours. At night the light is the moon's. Phase 0:
- * every air is AIR. The afternoon is today's calm day exactly (CALM) */
+/** the day, keyed around from midnight; between keys it mixes neighbours. At night the light is the moon's. No air
+ * yet (11's night fills it): a mix toward a neutral daylight would pull the season's air back to it all night. The
+ * afternoon is today's calm day exactly (CALM) */
 export const DAY: readonly DayKey[] = [
-  { at: 0, night: 1, strength: 0.25, slant: 0.2, warmth: 0, mist: 0, air: AIR, mix: 1 },
-  { at: 0.21, night: 0.75, strength: 0.2, slant: -1.2, warmth: 0.6, mist: 0.5, air: AIR, mix: 0.9 },
-  { at: TIMES.morning, night: 0.12, strength: 0.7, slant: -0.8, warmth: 0.15, mist: 0.6, air: AIR, mix: 0.4 },
-  { at: 0.4, night: 0, strength: 0.95, slant: -0.35, warmth: 0.1, mist: 0, air: AIR, mix: 0.1 },
-  { at: TIMES.noon, night: 0, strength: 1, slant: 0.1, warmth: 0, mist: 0, air: AIR, mix: 0 },
-  { at: AFTERNOON, night: 0, strength: 1, slant: 0.35, warmth: 0.3, mist: 0, air: AIR, mix: 0 },
-  { at: 0.7, night: 0.1, strength: 0.85, slant: 0.8, warmth: 0.6, mist: 0, air: AIR, mix: 0.3 },
-  { at: TIMES.dusk, night: 0.55, strength: 0.5, slant: 1.2, warmth: 1, mist: 0, air: AIR, mix: 0.8 },
-  { at: 0.86, night: 0.9, strength: 0.3, slant: 0.6, warmth: 0.3, mist: 0, air: AIR, mix: 1 },
+  { at: 0, night: 1, strength: 0.25, slant: 0.2, warmth: 0, mist: 0, air: null, mix: 1 },
+  { at: 0.21, night: 0.75, strength: 0.2, slant: -1.2, warmth: 0.6, mist: 0.5, air: null, mix: 0.9 },
+  { at: TIMES.morning, night: 0.12, strength: 0.7, slant: -0.8, warmth: 0.15, mist: 0.6, air: null, mix: 0.4 },
+  { at: 0.4, night: 0, strength: 0.95, slant: -0.35, warmth: 0.1, mist: 0, air: null, mix: 0.1 },
+  { at: TIMES.noon, night: 0, strength: 1, slant: 0.1, warmth: 0, mist: 0, air: null, mix: 0 },
+  { at: AFTERNOON, night: 0, strength: 1, slant: 0.35, warmth: 0.3, mist: 0, air: null, mix: 0 },
+  { at: 0.7, night: 0.1, strength: 0.85, slant: 0.8, warmth: 0.6, mist: 0, air: null, mix: 0.3 },
+  { at: TIMES.dusk, night: 0.55, strength: 0.5, slant: 1.2, warmth: 1, mist: 0, air: null, mix: 0.8 },
+  { at: 0.86, night: 0.9, strength: 0.3, slant: 0.6, warmth: 0.3, mist: 0, air: null, mix: 1 },
 ];
 
-/** the season's air, keyed around the year (Climate.year). Phase 0: every entry is AIR */
+/** the season's air (mycelium/09-farwoods-v2, after the research prototype's themes): summer green-gold, the turn
+ * amber, autumn's peak rust, winter a cool grey. The sky, the far woods and the haze of every tree further back fade
+ * into it; its tint is the key light on everything lit. The soil's darkness stays AIR's */
+const SUMMER_AIR: Air = {
+  skyHigh: [0.2, 0.26, 0.14],
+  skyLow: [0.62, 0.69, 0.43],
+  light: [0.92, 0.95, 0.64],
+  tint: [1, 1, 0.9],
+  deep: AIR.deep,
+};
+const TURNING_AIR: Air = {
+  skyHigh: [0.32, 0.29, 0.15],
+  skyLow: [0.78, 0.68, 0.41],
+  light: [0.98, 0.86, 0.54],
+  tint: [1.03, 0.97, 0.84],
+  deep: AIR.deep,
+};
+const AUTUMN_AIR: Air = {
+  skyHigh: [0.4, 0.28, 0.16],
+  skyLow: [0.8, 0.6, 0.37],
+  light: [0.97, 0.76, 0.47],
+  tint: [1.05, 0.95, 0.8],
+  deep: AIR.deep,
+};
+const WINTER_AIR: Air = {
+  skyHigh: [0.23, 0.25, 0.29],
+  skyLow: [0.64, 0.67, 0.7],
+  light: [0.92, 0.91, 0.86],
+  tint: [0.96, 0.98, 1.02],
+  deep: AIR.deep,
+};
+/** 09 had no spring (its seasons were the crown's, which has none). Late spring, where the crown is fresh green
+ * again: summer's air a third of the way back toward winter's, so the green comes in under a light still cool and
+ * pale, and the year runs winter → spring → summer without a jump */
+const SPRING_CHILL = 1 / 3;
+
+/** a from a to b, f of the way, as a new Air */
+function between(a: Air, b: Air, f: number): Air {
+  const out: Air = { skyHigh: [0, 0, 0], skyLow: [0, 0, 0], light: [0, 0, 0], tint: [0, 0, 0], deep: [0, 0, 0] };
+  lerpAir(out, a, b, f);
+  return out;
+}
+
+/** the season's air, keyed around the year (Climate.year): between keys it mixes neighbours, spring back into summer
+ * across the turn of the year. The year turns while a forest stands, so the air is read every frame (airOf), never
+ * baked into a forest */
 export const SEASON_AIR: readonly { at: number; air: Air }[] = [
-  { at: YEAR.summer, air: AIR },
-  { at: 1, air: AIR },
-  { at: YEAR.autumn, air: AIR },
-  { at: YEAR.winter, air: AIR },
-  { at: YEAR.spring, air: AIR },
+  { at: YEAR.summer, air: SUMMER_AIR },
+  { at: 1, air: TURNING_AIR },
+  { at: YEAR.autumn, air: AUTUMN_AIR },
+  { at: YEAR.winter, air: WINTER_AIR },
+  { at: YEAR.spring, air: between(SUMMER_AIR, WINTER_AIR, SPRING_CHILL) },
 ];
 
 /** the air the weather mixes in: toward overcast by cloud cover, then toward rain's or snow's by how hard it falls.
- * Phase 0: AIR */
-export const WEATHER_AIR: { cloud: Air; rain: Air; snow: Air } = { cloud: AIR, rain: AIR, snow: AIR };
+ * None yet (12's rain, 17's snow fill them): until then the weather leaves the season's air alone */
+export const WEATHER_AIR: { cloud: Air | null; rain: Air | null; snow: Air | null } = { cloud: null, rain: null, snow: null };
 
-/** the air fog mixes in, by how thick. Phase 0: AIR */
-export const FOG_AIR: Air = AIR;
+/** the air fog mixes in, by how thick. None yet (20's ground fog fills it) */
+export const FOG_AIR: Air | null = null;
 
 /** the kinds of weather the simulation moves between */
 export type Spell = 'clear' | 'cloud' | 'fog' | 'fall' | 'storm';
@@ -667,7 +731,6 @@ function wrap(x: number, period: number): number {
   return x - Math.floor(x / period) * period;
 }
 
-const AIR_PARTS = ['skyHigh', 'skyLow', 'light', 'tint', 'deep'] as const;
 /** the day's air between two keys; scratch */
 const DAY_AIR: Air = { skyHigh: [0, 0, 0], skyLow: [0, 0, 0], light: [0, 0, 0], tint: [0, 0, 0], deep: [0, 0, 0] };
 
@@ -676,14 +739,16 @@ function lerpAir(out: Air, a: Air, b: Air, f: number): void {
   for (const k of AIR_PARTS) for (let i = 0; i < 3; i++) out[k][i] = lerp(a[k][i]!, b[k][i]!, f);
 }
 
-/** `out` a share w on toward `to` */
-function mixAir(out: Air, to: Air, w: number): void {
+/** `out` a share w on toward `to`; none: as it is (a table its port hasn't filled yet) */
+function mixAir(out: Air, to: Air | null, w: number): void {
+  if (!to) return;
   for (const k of AIR_PARTS) for (let i = 0; i < 3; i++) out[k][i] += (to[k][i]! - out[k][i]!) * w;
 }
 
 /** the air's stages in order, each moving the air so far toward what its part of the climate makes of it: the
  * season's air, mixed toward the time of day's, toward the weather's (overcast, rain, snow), paler by fog. A Phase 1
- * port fills its table; a stage that needs more than a mix is a new function here */
+ * port fills its table (until then its stage leaves the air alone); a stage that needs more than a mix is a new
+ * function here */
 export const AIR_STAGES: readonly ((air: Air, now: ClimateNow) => void)[] = [
   (air, now) => {
     seek(SEASON_AIR, 4, now.year);
@@ -693,6 +758,7 @@ export const AIR_STAGES: readonly ((air: Air, now: ClimateNow) => void)[] = [
     seek(DAY, 1, now.day);
     const a = DAY[SEG.i]!;
     const b = DAY[SEG.j]!;
+    if (!a.air || !b.air) return;
     lerpAir(DAY_AIR, a.air, b.air, SEG.f);
     mixAir(air, DAY_AIR, lerp(a.mix, b.mix, SEG.f));
   },
@@ -704,8 +770,8 @@ export const AIR_STAGES: readonly ((air: Air, now: ClimateNow) => void)[] = [
   (air, now) => mixAir(air, FOG_AIR, now.fog),
 ];
 
-/** the air for `now`, copied into `out`'s arrays in place (the renderer's shared uniforms hold them). Phase 0: every
- * table holds AIR, so it is daylight whatever the climate */
+/** the air for `now`, copied into `out`'s arrays in place (the renderer's shared uniforms hold them): the season's,
+ * until the time of day, the weather and fog fill their tables */
 export function airOf(now: ClimateNow, out: Air): void {
   for (const stage of AIR_STAGES) stage(out, now);
 }

@@ -1,23 +1,14 @@
-// Behind everything: the air of the forest (air.glsl), a soft light from the upper left and slow mist. Placeholder
-// depth until the backdrop layers come.
+// The sky (sky.glsl): the climate's air lit by a soft glow where the light comes from, mist on the far floors. Worked
+// out once a frame into a small target (layers/sky.ts), which skyshow.frag shows behind everything and the far woods
+// (far.frag) fade into.
 
-#include "noise.glsl"
-#include "env.glsl"
-#include "air.glsl"
+#include "sky.glsl"
 
 in vec2 vScreen;
 in vec2 vWorld;
 
-uniform float uTime;
-uniform vec2 uAspect;           // screen width / height, 1
-
 out vec4 o;
 
 void main() {
-  vec3 c = airAt(vWorld.y);
-  float d = length((vScreen - vec2(0.22, 0.95)) * uAspect);
-  c += uLight * 0.35 * exp(-d * d * 3.0);
-  float mist = fbm(vec2(vWorld.x / 300.0 + uTime * 0.01, vWorld.y / 120.0));
-  c *= 0.92 + 0.16 * mist;
-  o = vec4(c, 1.0);
+  o = vec4(skyAt(vScreen, vWorld), 1.0);
 }

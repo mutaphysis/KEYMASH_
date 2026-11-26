@@ -41,15 +41,16 @@ export function treeAt(g: Ground, t: Tree): { foot: number; top: [number, number
 
 /**
  * What every slice's trunks share: the trunks' pictures as they arrive, and as textures those of the trunks some slice
- * stands, counted: a trunk is 10 MB or more on the GPU and each new forest stands others, so its textures go once the
- * last slice standing it lets go. One that comes back is uploaded again from the pictures (a few ms).
+ * stands, counted per holder (each slice's trunks, and its far woods, which stand the same pictures further back,
+ * layers/far.ts): a trunk is 10 MB or more on the GPU and each new forest stands others, so its textures go once the
+ * last holder lets go. One that comes back is uploaded again from the pictures (a few ms).
  */
 export class TrunkKind implements LayerKind {
   readonly id = 'trunks';
   readonly anchors: readonly Anchor[] = ['tree.trunk'];
   /** the moss carpets' colour matched to the floor strip's moss: what climbs the foot */
   mossGain: RGB = [1, 1, 1];
-  /** by TRUNKS index: the pictures (assets.ts keeps them anyway), the textures, how many slices stand each */
+  /** by TRUNKS index: the pictures (assets.ts keeps them anyway), the textures, how many holders stand each */
   private pictures = new Map<number, Trunk>();
   private tex = new Map<number, { picture: WebGLTexture; relief: WebGLTexture }>();
   private held = new Map<number, number>();
@@ -75,14 +76,14 @@ export class TrunkKind implements LayerKind {
     for (const [i, t] of trunks) this.pictures.set(i, t);
   }
 
-  /** a slice stands trunk i: its textures, made when the first does (gl null: when the context comes back) */
+  /** a holder stands trunk i: its textures, made when the first does (gl null: when the context comes back) */
   hold(gl: GL | null, i: number): void {
     const n = this.held.get(i) ?? 0;
     this.held.set(i, n + 1);
     if (!n && gl) this.upload1(gl, i);
   }
 
-  /** a slice lets go of trunk i: its textures go with the last */
+  /** a holder lets go of trunk i: its textures go with the last */
   release(gl: GL | null, i: number): void {
     const n = this.held.get(i)! - 1;
     if (n) return void this.held.set(i, n);
