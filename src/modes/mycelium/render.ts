@@ -4,7 +4,9 @@
 // post finishes it onto the canvas. Within a slice painter's order is also each draw's depth: its canopy, all opaque,
 // is drawn first, front to back, writing it, so each pixel is shaded by the nearest leaves only and everything behind
 // them is skipped before it is shaded; its layers follow back to front, tested against it:
-//   sky      the air behind everything (full screen)                                            layers/sky.ts
+//   sky      the air behind everything (full screen): the climate's air, a glow where the light comes from, mist
+//            on the far floors                                                                 layers/sky.ts
+//   far      the far woods: the forest's own trunks in rows further back, fading into the sky  layers/far.ts
 //   ridge    a mossy hill behind the floor                                                      layers/ridge.ts
 //   ground   the moss-and-soil strip along the curve over the soil horizons (one mesh)          layers/ground.ts
 //   forest   tree by tree from the back (trees.ts, crown.ts): its crown's pieces behind its trunk, the trunk
@@ -32,6 +34,7 @@ import { programs, withWeather } from './shaders';
 import { PixelBudget } from '../../ui/budget';
 import type { LayerKind, RGBA, Shared, View, WireMaterial } from './layer';
 import { SkyKind } from './layers/sky';
+import { FarKind } from './layers/far';
 import { RidgeKind } from './layers/ridge';
 import { GroundKind } from './layers/ground';
 import { TrunkKind } from './layers/trunks';
@@ -116,6 +119,7 @@ export class ForestRenderer {
     uDrift: [0, 0],
     uBands: [0, 0, 0],
     uShadeMap: null,
+    uSky: null,
     uShadeRect: SHADE_RECT,
     uShadeGrid: SHADE_GRID,
     uStrip: null,
@@ -133,9 +137,17 @@ export class ForestRenderer {
   };
   /** the climate as it is now, one for every slice, stepped toward the current slice's text each frame */
   private climate: ClimateNow | null = null;
-  /** the kinds of layers, in the order they draw at one anchor; the trunks' also keep their textures */
+  /** the kinds of layers, in the order they draw at one anchor; the trunks' also keep their textures, which the far
+   * woods use too */
   private trunks = new TrunkKind();
-  private kinds: LayerKind[] = [new SkyKind(), new RidgeKind(), new GroundKind(this.common), this.trunks, new BuriedKind()];
+  private kinds: LayerKind[] = [
+    new SkyKind(),
+    new FarKind(this.trunks),
+    new RidgeKind(),
+    new GroundKind(this.common),
+    this.trunks,
+    new BuriedKind(),
+  ];
   /** what the slices share (null without WebGL2) */
   private stage: Stage | null;
   /** the camera as the slices see it before their views */
@@ -336,9 +348,7 @@ export class ForestRenderer {
       // one laid over the others with an opacity is drawn on its own first
       const into = sl.view.opacity < 1 ? (this.aside = this.sized(gl, this.aside)) : t;
       aside ||= into !== t;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, into.fbo);
-      gl.viewport(0, 0, t.w, t.h);
-      sl.draw(b, climate);
+      sl.draw(b, climate, into);
       if (into === t) continue;
       gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
       gl.disable(gl.DEPTH_TEST);

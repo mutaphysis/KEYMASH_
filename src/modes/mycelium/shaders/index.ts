@@ -43,7 +43,11 @@ for (const k of Object.keys(LIT) as Lit[]) {
  * it; a new layer adds its own. A lit fragment stage includes env.glsl for the climate, and goes into LIT */
 const PROGRAMS = {
   // layers
+  // the sky, worked out small, then shown full screen; the far woods (the forest's trunk pictures in rows further
+  // back, fogged and blurred by depth) fade into it
   sky: ['screen.vert', 'sky.frag'],
+  skyShow: ['screen.vert', 'skyshow.frag'],
+  far: ['far.vert', 'far.frag'],
   ...LIT,
   ...WEATHER,
   // slice.ts: bakes a layer of the shade map (full screen over the world)
@@ -53,8 +57,10 @@ const PROGRAMS = {
   fade: ['screen.vert', 'fade.frag'],
   // render.ts
   post: ['screen.vert', 'post.frag'],
-  // debug: mesh edges, and the full-screen triangle's edges, flat colour
+  // debug: mesh edges, the far trees' edges (placed by their rows' depth), and the full-screen triangle's edges,
+  // flat colour
   wire: ['wire.vert', 'wire.frag'],
+  wireFar: ['far.vert', 'wire.frag'],
   wireScreen: ['screen.vert', 'wire.frag'],
 } satisfies ProgramTable;
 

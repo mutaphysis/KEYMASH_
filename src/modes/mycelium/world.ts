@@ -3,9 +3,10 @@
 // (through the soil and the surface registries, or another feature's data), so features build on each other instead
 // of each being handed a few arrays and ignoring the rest. Pure and DOM-free.
 //
-// Contract (integration.md, section 5.1). Phase 0 implements it with the features main has (buried, trees, crown,
-// climate); every later feature is one more Feature in FEATURES. A world is one slice of the text's forest: the
-// session moves on to further slices, each another forest, while the climate goes on across them.
+// Contract (integration.md, section 5.1). Phase 0 implemented it with the features main has (buried, trees, crown,
+// climate); every later feature is one more Feature in FEATURES (the far woods were the first). A world is one slice
+// of the text's forest: the session moves on to further slices, each another forest, while the climate goes on
+// across them.
 //
 // Nothing here reads ground.ts's values at the top level: ground.ts reads the world through readWorld.
 import { hash, mulberry32 } from '../../lang/rng';
@@ -15,6 +16,8 @@ import { CALM, readClimate } from './climate';
 import type { Climate } from './climate';
 import { readCrown, treeSeason } from './crown';
 import type { Crown } from './crown';
+import { readFar } from './far';
+import type { FarTree } from './far';
 import { heightAt, readTerrain, TREE_SINK, WORLD } from './ground';
 import type { Terrain } from './ground';
 import { readWords } from './lexicon';
@@ -174,6 +177,14 @@ export const CROWN: Feature<Crown> = {
   },
 };
 
+/** the far woods behind the forest (far.ts): the forest's own trunks, so after the trees */
+export const FAR: Feature<FarTree[]> = {
+  id: 'far',
+  stage: 'flora',
+  after: ['trees'],
+  read: (w) => readFar(w.stream('far'), w.get(TREES), WORLD.x0, WORLD.x1),
+};
+
 /** a climate of its own, so the world's isn't the one the session keeps changing */
 const copyClimate = (c: Climate): Climate => ({ ...c, sun: { ...c.sun }, wind: { ...c.wind } });
 
@@ -201,7 +212,7 @@ export const BURIED: Feature<Buried[]> = {
 };
 
 /** every feature of the forest, in the order they run within their stage */
-export const FEATURES: readonly Feature[] = [TREES, CROWN, CLIMATE, BURIED];
+export const FEATURES: readonly Feature[] = [TREES, CROWN, FAR, CLIMATE, BURIED];
 
 /** features in the order they run, checked: ids unique, every `after` known and run earlier */
 function plan(features: readonly Feature[]): Feature[] {

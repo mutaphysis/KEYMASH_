@@ -88,6 +88,8 @@ export interface Clock {
  *                          the climate as it is now (wind.ts windOf)
  *   the ground drawn       uDrift, uBands (noise, soil.glsl): the slice drawn
  *   the shade map          uShadeMap (the slice drawn), uShadeRect, uShadeGrid (shademap.glsl)
+ *   the sky                uSky: the sky as the slice drawn sees it this frame (layers/sky.ts, prepare), what stands
+ *                          in it fades into
  *   the floor              uStrip, uCellSeed (strip.glsl: the floor's strip unless a program sets its own, as the hill
  *                          and the crowns do), uGroundCols, uLift, uMossV (groundat.glsl), uSoil, uSoilTile,
  *                          uSoilGain (soil.glsl), uEarth (the soil's colour), uMossFill, uMossTile (mossfill.glsl):
@@ -116,6 +118,7 @@ export type Shared = {
   uDrift: Value;
   uBands: Value;
   uShadeMap: WebGLTexture | null;
+  uSky: WebGLTexture | null;
   uShadeRect: number[];
   uShadeGrid: number[];
   uStrip: WebGLTexture | null;
@@ -212,6 +215,10 @@ export interface Layer {
   build(g: Ground, gl: GL | null): void;
   /** its slice's values in the shared uniforms, before the slice draws (the ground's floor at a point) */
   bind?(common: Shared): void;
+  /** before its slice's pass starts, what it draws into targets of its own that the slice's draws read (the sky,
+   * worked out at a low resolution): any framebuffer, viewport, blend or depth state; the slice binds its target and
+   * sets its own state after. Before the canopy, so the slice's target isn't left and taken up again mid-pass */
+  prepare?(ctx: DrawCtx): void;
   frame?(f: FrameCtx): void;
   draw(at: Anchor, ctx: DrawCtx): void;
   /** its materials in the wireframe's legend, and their edges (the wire program, over the finished picture) */

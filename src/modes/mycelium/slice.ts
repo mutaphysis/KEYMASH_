@@ -17,6 +17,7 @@ import type { Ground } from './ground';
 import { weathered } from './climate';
 import type { ClimateNow, RGB } from './climate';
 import { texture, vao, vertexBuffer } from './gl';
+import type { Target } from './gl';
 import type { GL, Program } from '../../engine/gl';
 import type { Programs } from './shaders';
 import { ANCHORS, TREE_ANCHORS, edges, freeMesh, isTreeAnchor } from './layer';
@@ -563,13 +564,17 @@ export class Slice {
   }
 
   /**
-   * Draws the slice into the target bound, through its view of the camera `base`: first the canopy, opaque, front to
-   * back, writing depth, unblended (a tiled GPU then removes hidden pixels itself); then the layers back to front,
-   * premultiplied over what lies behind, tested against it but not writing it; then its veil.
+   * Draws the slice into target `into`, through its view of the camera `base`: first what its layers prepare in
+   * targets of their own (the sky), then in `into` the canopy, opaque, front to back, writing depth, unblended (a tiled
+   * GPU then removes hidden pixels itself); then the layers back to front, premultiplied over what lies behind, tested
+   * against it but not writing it; then its veil.
    */
-  draw(base: View, climate: ClimateNow): void {
+  draw(base: View, climate: ClimateNow, into: Target): void {
     const gl = this.stage.gl;
     const ctx = this.look(base, climate);
+    for (const l of this.layers) l.prepare?.(ctx);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, into.fbo);
+    gl.viewport(0, 0, into.w, into.h);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LESS);
     gl.depthMask(true);
