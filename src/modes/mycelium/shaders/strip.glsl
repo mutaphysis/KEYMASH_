@@ -40,6 +40,12 @@ float stripHeight(vec4 c) {
   return c.a * (0.4 + 0.6 * luma(c.rgb / max(c.a, 1e-4)));
 }
 
+/** how much the strip faces up at row v of its picture, mossEnd where its moss ends (lit(): where snow settles): the
+ * moss's top faces up, turning toward the eye down its side; the soil's cut face below faces the eye */
+float stripUp(float v, float mossEnd) {
+  return 1.0 - 1.6 * smoothstep(0.0, mossEnd, v);
+}
+
 /** the strip at uv (u along the curve in strip widths, v down it), premultiplied */
 vec4 strip(vec2 uv) {
   vec2 dx = dFdx(uv), dy = dFdy(uv);

@@ -22,12 +22,12 @@ import type { Assets, Trunk } from './assets';
 import { heightAt } from './ground';
 import { WORLD } from './ground';
 import type { Ground } from './ground';
-import { AIR, airOf, settled, stepClimate } from './climate';
+import { AIR, MOON, airOf, litOf, settled, stepClimate } from './climate';
 import type { Air, ClimateNow } from './climate';
 import { freeTarget, target } from './gl';
 import type { Target } from './gl';
 import type { GL } from '../../engine/gl';
-import { programs } from './shaders';
+import { programs, withWeather } from './shaders';
 import { PixelBudget } from '../../ui/budget';
 import type { LayerKind, RGBA, Shared, View, WireMaterial } from './layer';
 import { SkyKind } from './layers/sky';
@@ -99,6 +99,13 @@ export class ForestRenderer {
     uLight: this.air.light,
     uTint: this.air.tint,
     uDeep: this.air.deep,
+    uMoon: MOON,
+    uNight: 0,
+    uWet: 0,
+    uSoak: 0,
+    uPack: 0,
+    uSunStrength: 1,
+    uWindTime: 0,
     uDrift: [0, 0],
     uBands: [0, 0, 0],
     uShadeMap: null,
@@ -140,6 +147,7 @@ export class ForestRenderer {
       common: this.common,
       gentle: this.gentle,
       p: null,
+      pw: null,
       empty: null,
       lost: false,
     };
@@ -169,11 +177,12 @@ export class ForestRenderer {
     const gl = s.gl;
     // a saved shader file (dev) relinks them in place; the baked shade comes from one of them
     const setup = ++this.setups;
-    s.p = null;
+    s.p = s.pw = null;
     const bake = () => this.slices.forEach((sl) => sl.bakeShade());
     this.ready = programs(gl, bake).then((p) => {
       if (setup !== this.setups) return;
       s.p = p;
+      s.pw = withWeather(p);
       bake();
     });
     s.empty = gl.createVertexArray();
@@ -299,10 +308,11 @@ export class ForestRenderer {
     const gl = s.gl;
     this.time += dt;
     this.budget.frame(dt);
-    // the climate goes on, the air every program shares follows it
+    // the climate goes on, the air and the light every program shares follow it
     const climate = this.climate;
     stepClimate(climate, current.goal.climate, dt, this.gentle);
     airOf(climate, this.air);
+    litOf(climate, this.common);
     this.clamp();
     for (const sl of this.slices) sl.frame(this.time, dt, climate);
 
