@@ -75,6 +75,33 @@ stopgap, and seeding texture details by the text is fine even where it jumps).
 Drag (or scroll) to look around, the camera moves left, right, up and down; pinch (or ctrl + scroll, a trackpad pinch)
 zooms between twice as far and four times as close.
 
+## Climate
+
+`climate.ts` holds the season, the time of day, the sun, the wind and the weather in one place; every feature
+reacts to it and none owns a part of it. The words decide where it starts (`lexicon.ts` finds them, English and
+German; `readClimate` settles conflicts):
+
+- **Time of day**: night, dusk, morning or noon, the one named most often (a tie goes to the darker); otherwise an
+  afternoon. By night the light is the moon's, and sun words only keep the sky clear.
+- **Season**: a season word chooses it (the most named, a tie to the later one in the year; spring is fresh summer
+  green); otherwise snow or cold bring winter, else the crown's season stays.
+- **Weather**: rain, snow or a storm fall, one kind at a time: snow when snow or cold is named or it is winter, so a
+  winter storm snows. A storm falls harder and blows strong gusts. Any weather word clouds the sky until the sun is
+  all but out ("sunny with showers" is a showery day). Fog words lie fog, even with "clear" named. The morning brings
+  mist unless clear, sun or noon is named.
+
+A text naming none of these is a calm, dry summer afternoon in the crown's season, as every forest was before.
+
+From there the climate is a simulation, the session's rather than one forest's: the day and the year turn, the
+weather moves from spell to spell (clear, cloudy, foggy, rain or snow, storm), rain wets the surfaces and soaks into
+the soil, snow piles up. Each part moves at its rate in `ClimateRates`; for now every rate is 0 (`RATES`), and the air
+is daylight in any climate (the tables of `airOf`, season → time of day → weather → fog, all hold today's air), so the
+forest looks as it did. An edit whose words read a different climate eases there in a few seconds (forward in time:
+from noon to the night goes through dusk; at once with reduced motion, which also stops the clocks); an edit that
+names the same climate leaves it running. A new slice of forest carries the climate over, wetness and snow included
+(`enterSlice`, `climateOf`), and a push (`ClimatePush`) can bend the weather for a while, fog while travelling, over
+the sky's own.
+
 ## How it is drawn
 
 WebGL2 on its own canvas, in 2D: a camera panned over the world, no perspective. Depth comes from layers.
