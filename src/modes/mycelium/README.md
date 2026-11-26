@@ -222,6 +222,42 @@ slice draws with the twins (`withWeather`) only while the climate brings any. So
 its pictures stay byte-identical: the weather's code, even behind a branch never taken, changed how the compiler fused
 the products beside it, and moved a last bit at a pixel here and there.
 
+**Ribbons.** Roots, hyphae, a mole's tunnel and worm burrows are lines through the soil, and one builder
+(`ribbon.ts`, `Ribbons`) turns them all into meshes. A line is points of x, depth below the floor and radius, then
+floats of the layer's own (a seed, a birth time, a kind), floor-relative like everything in the soil; the soil space's
+capsule chains (`space.ts`) are the same with none, so one array can claim the room and be drawn. Per point the
+builder lays a pair of vertices across the line, the radius times `widen` plus `pad` out (the margin its look needs:
+a glow, stained or pressed earth, a shadow), and a quad between neighbouring pairs; many lines share one buffer, one
+triangle list and one edge list for the wireframe. It lays them in the world itself: each centre at the floor's height
+minus its depth (`heightAt`, sampled every 2 units once per ground), the pair along the line's normal as it lies in
+the world, so a ribbon is as wide as it says on a slope too. At a bend the pair is mitred (no further out than
+`MITER_LIMIT` half widths); on the inside of a bend tighter than the ribbon is wide it is held short of the turn's
+centre so the ribbon doesn't fold, though never inside the line's radius (the margin narrows there, the line
+doesn't; only a line bent tighter than its own radius folds), and each quad is split along the diagonal that keeps
+it unfolded. Each vertex carries its own depth below the floor. Nothing is clamped to the floor: where a line may run
+is its reader's (under `SoilSpace.mossDepth`), how its look fades toward the floor its shader's (a mole's shaft opens
+into its hill, a worm's head pokes out of its mouth). Duplicate points, a lone point, a radius or place that is not a
+number never break it.
+
+A layer keeps a `Ribbons` per look, sized once for the points and lines it can hold (at most 32,768 pairs: 16-bit
+indices), and its GL side, `ribbonMesh(gl, ribbons, extra)` (gl.ts): a vertex buffer, a vertex array for the
+triangles and one for the edges. In `build(g)` it `clear()`s and `add()`s its lines (a growing line reserves the room
+it will reach; a fork passes its parent's path length there as `along0`); while an edit eases the floor, the same
+lines on the eased one are `refloor(g)`; a line that moves (a crawling worm, a tunnel being dug) is written again in
+place each frame with `set()`, nothing allocated, the others untouched. `uploadRibbons` sends what changed. It draws
+the triangles' vertex array, `triCount` indices (a group of lines with something of its own, a tree's roots in its
+bark: `trisOf(first, end)`), and in `wire()` the edges' with `edgeCount`. A vertex is `pos` (2: in the world, at full
+width, what the wire program reads), `offset` (2: from the centre line to it), `across` (how far from the line it
+stands, signed), `along` (path length), `radius`, `depth`; with `caps` (a pair half a width past each end, for round
+ends) also `ends` (2: the path length at the first and last point); then the layer's own floats, each point's on both
+its vertices. Its vertex array's sizes are `ribbons.sizes` and its own after them. Its shaders include `ribbon.glsl`:
+`ribbonTip(along, grow, tip)` grows a line in by path length with a tapered tip (the vertex stage scales by it and
+moves the vertex in with `ribbonPos`, so what hasn't grown has no area), `ribbonDist(along, across, start, end)` how
+far a fragment is from the stretch grown or dug, round past its ends, `ribbonCover(dist, r, fwidth(dist))` the line
+antialiased (thinner than a pixel, a fainter pixel), `ribbonMargin(dist, r, reach)` what lies around it, fading out.
+Laying out the mycorrhiza branch's whole net (12,000 root and 30,000 hyphae points) takes about 2.5 ms once per
+forest; the earthworms branch's burrows and worms, all written every frame, about 0.08 ms a frame.
+
 The canopy and its shade stay in the slice rather than a layer: the canopy goes first, all opaque, front to back,
 writing depth: each piece's mesh is cut where `crown.frag` would turn translucent (`CROWN_OPAQUE` of the strip's
 dense band, `crown.ts`) into its body (the fan and the inner band of its ribbon), drawn first, and its fringe of

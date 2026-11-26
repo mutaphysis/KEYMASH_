@@ -1,6 +1,7 @@
 // The rest of the little WebGL2 that MYCELIUM_ needs (programs: src/engine/gl.ts): meshes, an offscreen target,
 // textures from decoded pictures. Everything is 2D (a side view panned in x and y), so no matrices.
 import type { GL } from '../../engine/gl';
+import type { Ribbons } from './ribbon';
 /** a float vertex buffer of `bytes`, refilled with bufferSubData as the meshes change */
 export function vertexBuffer(gl: GL, bytes: number): WebGLBuffer {
   const vbo = gl.createBuffer()!;
@@ -29,6 +30,41 @@ export function vao(gl: GL, vbo: WebGLBuffer, sizes: readonly number[], indices:
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
   gl.bindVertexArray(null);
   return v;
+}
+
+/** a Ribbons' GL side (ribbon.ts): its vertex buffer, a vertex array over it for its triangles and one for its edges
+ * (the wireframe), and which of its index lists they hold */
+export interface RibbonMesh {
+  vbo: WebGLBuffer;
+  tris: WebGLVertexArrayObject;
+  edges: WebGLVertexArrayObject;
+  topology: number;
+}
+
+/** the GL side of `r`, sized for all of it; `extra` how its own floats split into attributes (after r.sizes: from
+ * location 6, or 7 with caps) */
+export function ribbonMesh(gl: GL, r: Ribbons, extra: readonly number[] = []): RibbonMesh {
+  const sizes = [...r.sizes, ...extra];
+  if (sizes.reduce((s, n) => s + n, 0) !== r.stride) throw new Error(`ribbonMesh: attributes for ${r.stride} floats a vertex`);
+  const vbo = vertexBuffer(gl, r.verts.byteLength);
+  return { vbo, tris: vao(gl, vbo, sizes, new Uint16Array(0)), edges: vao(gl, vbo, sizes, new Uint16Array(0)), topology: -1 };
+}
+
+/** what changed in `r` since the last upload: the vertices it wrote, its index lists if lines were added or cleared
+ * (a length of 0 uploads the whole list: harmless, nothing of it is drawn) */
+export function uploadRibbons(gl: GL, m: RibbonMesh, r: Ribbons): void {
+  if (r.dirtyHi > r.dirtyLo) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.vbo);
+    gl.bufferSubData(gl.ARRAY_BUFFER, r.dirtyLo * 4, r.verts, r.dirtyLo, r.dirtyHi - r.dirtyLo);
+    r.clean();
+  }
+  if (m.topology === r.topology) return;
+  m.topology = r.topology;
+  gl.bindVertexArray(m.tris);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, r.tris, gl.DYNAMIC_DRAW, 0, r.triCount);
+  gl.bindVertexArray(m.edges);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, r.edges, gl.DYNAMIC_DRAW, 0, r.edgeCount);
+  gl.bindVertexArray(null);
 }
 
 export interface Target {
