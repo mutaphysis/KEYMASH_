@@ -1,17 +1,20 @@
 // MYCELIUM_'s shaders, one GLSL piece per file, put together by src/engine/shaders.ts (#include, #line, parallel
 // compile, hot relink in dev). PROGRAMS pairs the stages.
 import { CROWN_OPAQUE, CROWN_PIECES } from '../crown';
+import { WIND_DEFINES } from '../wind';
 import { shaders } from '../../../engine/shaders';
 import type { ProgramTable } from '../../../engine/shaders';
 import type { Program } from '../../../engine/gl';
 
-/** ahead of every stage: crown.ts's array length, and the share render.ts cuts the canopy's meshes at */
+/** ahead of every stage: crown.ts's array length, the share render.ts cuts the canopy's meshes at, and the wind's
+ * tuning (wind.ts), so wind.glsl and wind.ts blow the same wind */
 const HEAD = [
   '#version 300 es',
   'precision highp float;',
   'precision highp int;',
   `#define CROWN_PIECES ${CROWN_PIECES}`,
   `#define CROWN_OPAQUE ${CROWN_OPAQUE.toFixed(4)}`,
+  ...WIND_DEFINES,
 ];
 
 /** the programs that light surfaces: their fragment stage builds a Surface and calls lit() (env.glsl) */

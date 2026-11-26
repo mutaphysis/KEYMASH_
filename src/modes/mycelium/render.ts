@@ -24,6 +24,7 @@ import { WORLD } from './ground';
 import type { Ground } from './ground';
 import { AIR, MOON, airOf, litOf, settled, stepClimate } from './climate';
 import type { Air, ClimateNow } from './climate';
+import { windOf } from './wind';
 import { freeTarget, target } from './gl';
 import type { Target } from './gl';
 import type { GL } from '../../engine/gl';
@@ -106,6 +107,10 @@ export class ForestRenderer {
     uPack: 0,
     uSunStrength: 1,
     uWindTime: 0,
+    uWindDir: 1,
+    uWindBreeze: 0,
+    uWindGust: 0,
+    uWindDrift: 0,
     uDrift: [0, 0],
     uBands: [0, 0, 0],
     uShadeMap: null,
@@ -308,11 +313,12 @@ export class ForestRenderer {
     const gl = s.gl;
     this.time += dt;
     this.budget.frame(dt);
-    // the climate goes on, the air and the light every program shares follow it
+    // the climate goes on, the air, the light and the wind every program shares follow it
     const climate = this.climate;
     stepClimate(climate, current.goal.climate, dt, this.gentle);
     airOf(climate, this.air);
     litOf(climate, this.common);
+    windOf(climate, this.common);
     this.clamp();
     for (const sl of this.slices) sl.frame(this.time, dt, climate);
 

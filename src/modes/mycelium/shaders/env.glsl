@@ -1,11 +1,12 @@
 // The climate every lit shader shares, and the light it puts on things. One set of uniforms, filled once a frame by
 // the renderer from the climate as it is now (render.ts: the air from climate.ts airOf, the rest straight from
-// ClimateNow), and lit(): the one place a surface gets its light. A shader that lights anything builds a Surface and
-// calls lit() instead of multiplying by the key light itself, so a snowy night or a wet dusk reaches all of them at
-// once, and a feature that changes the light changes it here. The air's colours are composed in climate.ts, never
-// here: season, then time of day, then rain or snow, then fog.
+// ClimateNow, the wind from wind.ts windOf), and lit(): the one place a surface gets its light. A shader that lights
+// anything builds a Surface and calls lit() instead of multiplying by the key light itself, so a snowy night or a wet
+// dusk reaches all of them at once, and a feature that changes the light changes it here. The air's colours are
+// composed in climate.ts, never here: season, then time of day, then rain or snow, then fog.
 
 #include "noise.glsl"
+#include "wind.glsl"
 
 uniform vec3 uSkyHigh, uSkyLow; // the air high up, and at the floor (air.glsl)
 uniform vec3 uLight;            // the light's glow in the sky
@@ -17,12 +18,10 @@ uniform float uWet;             // how wet the surfaces are, 0 dry … 1 wet thr
 uniform float uSoak;            // how far under the floor the rain has soaked (view units)
 uniform float uPack;            // how deep snow lies, 0 none … 1 a full pack
 uniform float uSunStrength;     // 0 overcast … 1 a clear day: how bright sun flecks get (flecks())
-uniform float uWindTime;        // the wind's clock (seconds, faster in a stronger wind; still with reduced motion)
 
 // Planned, each with the feature that first needs it (integration.md, 5.3), so none is declared before it is set:
 //   uniform float uFog;           ground fog, 0 none … 1 thick
 //   uniform vec2 uSunDir;         where the light comes from: the shade map, rays, flecks and glints all take it
-//   float gustAt(float x);        the one gust field on uWindTime: crowns, falling leaves, plants, flecks, fog, rain
 
 // What a surface is under whatever moss grows on it: each takes the weather its own way
 const int LEAVES = 0; // waxy: wet, they darken less; their bright ones hold drops

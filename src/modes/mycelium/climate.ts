@@ -22,6 +22,7 @@
 // Deterministic: the same goal, start state and steps give the same climate, from the text's own seed.
 import { mulberry32 } from '../../lang/rng';
 import type { Effect } from './lexicon';
+import { CALM_WIND, stepWind } from './wind';
 import type { World } from './world';
 
 export type RGB = [number, number, number];
@@ -39,6 +40,9 @@ export interface Weather {
   fog: number;
   /** how much of the morning's mist (DAY) this weather lets form, 0 … 1: under a sky named clear or sunny none */
   mist: number;
+  /** where the wind blows: 1 to the right (from the left) … -1 to the left. The text's own, like its seed, and kept
+   * from spell to spell; a turn eases through 0: the wind dies down and comes back from the other side */
+  dir: number;
 }
 
 /** a climate: its state, what the simulation moves, and its values, what features read (derived from the state) */
@@ -62,8 +66,9 @@ export interface Climate {
   /** the key light (the moon's at night): how strong (0 none … 1 a clear day), how far it leans right per unit down
    * (negative: left, the morning's), how warm (0 a white noon … 1 a golden evening) */
   sun: { strength: number; slant: number; warmth: number };
-  /** the wind: a steady breeze and how strong its gusts get, 0 … 1 */
-  wind: { breeze: number; gust: number };
+  /** the wind: a steady breeze and how strong its gusts get, 0 … 1, and where it blows (Weather.dir). wind.ts makes
+   * the one field of it every feature reads */
+  wind: { breeze: number; gust: number; dir: number };
   /** what falls, 0 … 1 each; at most one of the two is above 0 */
   rain: number;
   snow: number;
@@ -80,8 +85,10 @@ export interface ClimateNow extends Climate {
   wet: number;
   soak: number;
   pack: number;
-  /** the wind's clock (seconds): gusts roll through the forest on it, faster in a stronger wind (env.glsl gustAt) */
+  /** the wind's clock (seconds): gusts roll through the forest on it, faster in a stronger wind; and how far its
+   * breeze has carried what floats in the air (view units, + right). wind.ts steps both (stepWind) and reads them */
   windTime: number;
+  windDrift: number;
   /** the goal's state it last set out for, a copy: a goal that differs is an edit's, and re-targets */
   aim: { year: number; day: number; cold: number; weather: Weather };
   /** on its way to `aim` after a re-target; the clocks wait until it is there */
@@ -146,8 +153,8 @@ const CLOUDED = 0.8;
 const OVERCAST = 0.9;
 /** a storm falls at least this hard */
 const STORM_FALL = 0.85;
-/** the calm wind, and what a full storm adds */
-const WIND = { breeze: 0.3, gust: 0.5 };
+/** the calm wind (wind.ts tunes its field at it), and what a full storm adds */
+const WIND = CALM_WIND;
 const STORM_WIND = { breeze: 0.6, gust: 0.5 };
 /** how deep full rain soaks into the soil, in view units (about a quarter metre) */
 const SOAK_DEPTH = 240;
@@ -183,25 +190,24 @@ export const AIR: Air = {
  * light to it, dim and blue-grey */
 export const MOON: RGB = [0.34, 0.42, 0.6];
 
-/** what lit() (env.glsl) takes from the climate besides the air, by the shared uniforms' names */
+/** what lit() (env.glsl) takes from the climate besides the air and the wind, by the shared uniforms' names */
 export interface LitUniforms {
   uNight: number;
   uWet: number;
   uSoak: number;
   uPack: number;
   uSunStrength: number;
-  uWindTime: number;
 }
 
 /** lit()'s uniforms for `now`, into `out` (the renderer's shared uniforms). Calm, they leave every surface as it
- * always was: no night, dry, bare */
+ * always was: no night, dry, bare. The wind's clock, which its drops and sheen move on, comes with the wind's (wind.ts
+ * windOf) */
 export function litOf(now: ClimateNow, out: LitUniforms): void {
   out.uNight = now.night;
   out.uWet = now.wet;
   out.uSoak = now.soak;
   out.uPack = now.pack;
   out.uSunStrength = now.sun.strength;
-  out.uWindTime = now.windTime;
 }
 
 /** whether `now` brings any weather to the surfaces (night, wet, snow): the frame then draws with the lit programs'
@@ -255,8 +261,9 @@ export const FOG_AIR: Air = AIR;
 /** the kinds of weather the simulation moves between */
 export type Spell = 'clear' | 'cloud' | 'fog' | 'fall' | 'storm';
 
-/** what each spell brings; whether a fall is snow is decided when it starts (cold or winter) */
-export const SPELLS: Record<Spell, Weather> = {
+/** what each spell brings; whether a fall is snow is decided when it starts (cold or winter). The wind keeps blowing
+ * where it blew: a spell brings no direction of its own */
+export const SPELLS: Record<Spell, Omit<Weather, 'dir'>> = {
   clear: { cloud: 0, fall: 0, snows: false, storm: 0, fog: 0, mist: 1 },
   cloud: { cloud: 0.85, fall: 0, snows: false, storm: 0, fog: 0, mist: 0.5 },
   fog: { cloud: 0.8, fall: 0, snows: false, storm: 0, fog: 0.75, mist: 1 },
@@ -300,7 +307,7 @@ function climate(year: number, day: number, weather: Weather, cold: number, seed
     season: 0,
     night: 0,
     sun: { strength: 0, slant: 0, warmth: 0 },
-    wind: { breeze: 0, gust: 0 },
+    wind: { breeze: 0, gust: 0, dir: 0 },
     rain: 0,
     snow: 0,
     fog: 0,
@@ -311,7 +318,7 @@ function climate(year: number, day: number, weather: Weather, cold: number, seed
 }
 
 /** a still, dry summer afternoon: the climate every forest had before the climate existed */
-export const CALM: Climate = climate(YEAR.summer, AFTERNOON, { ...SPELLS.clear }, 0, 0);
+export const CALM: Climate = climate(YEAR.summer, AFTERNOON, { ...SPELLS.clear, dir: 1 }, 0, 0);
 
 const TIME_WORDS = ['night', 'dusk', 'morning', 'noon'] as const;
 const SEASON_WORDS = ['spring', 'summer', 'autumn', 'winter'] as const;
@@ -359,6 +366,7 @@ export function readClimate(w: Pick<World, 'words' | 'stream'>, season: number):
   const fall = Math.max(level('rain'), level('snow'), storm && STORM_FALL + (1 - STORM_FALL) * words.strength('storm'));
   let named = -1;
   for (const e of WEATHER_WORDS) if (words.has(e)) named = Math.max(named, words.strength(e));
+  const seed = Math.floor(w.stream('climate')() * 2 ** 32);
   const weather: Weather = {
     cloud: named < 0 ? 0 : CLOUDED + (1 - CLOUDED) * named,
     fall,
@@ -366,8 +374,10 @@ export function readClimate(w: Pick<World, 'words' | 'stream'>, season: number):
     storm,
     fog: level('fog'),
     mist: words.has('clear') || words.has('sun') || words.has('noon') ? 0 : 1,
+    // no word names a direction: half the texts blow from the right
+    dir: seed & 1 ? -1 : 1,
   };
-  return climate(year, day, weather, cold, Math.floor(w.stream('climate')() * 2 ** 32));
+  return climate(year, day, weather, cold, seed);
 }
 
 /** the values of `c` from its state, the weather `w` (its own, or as a push bends it) */
@@ -383,6 +393,7 @@ function derive(c: Climate, w: Weather): void {
   c.sun.warmth = lerp(a.warmth, b.warmth, f) * (1 - w.cloud);
   c.wind.breeze = WIND.breeze + STORM_WIND.breeze * w.storm;
   c.wind.gust = Math.min(1, WIND.gust + STORM_WIND.gust * w.storm);
+  c.wind.dir = w.dir;
   c.rain = w.snows ? 0 : w.fall;
   c.snow = w.snows ? w.fall : 0;
   c.fog = Math.max(w.fog, lerp(a.mist, b.mist, f) * w.mist);
@@ -413,6 +424,7 @@ export function settled(c: Climate): ClimateNow {
     soak: c.rain * SOAK_DEPTH,
     pack: c.snow > 0 ? 0.5 + 0.5 * c.snow : 0,
     windTime: 0,
+    windDrift: 0,
     aim: { year: c.year, day: c.day, cold: c.cold, weather: { ...c.weather } },
     easing: false,
     spell: { ...c.weather },
@@ -427,9 +439,9 @@ export function settled(c: Climate): ClimateNow {
 }
 
 /** `now` dt seconds on: toward `goal` if it is a new one (an edit's), else the simulation runs on at `rates`; then
- * the push (if any) is eased, the values derived, the accumulations and the wind's clock stepped. With reduced
- * motion a new goal and a push are there at once, the clocks (day, year, weather, wind) stand still and the
- * accumulations that move at all lie as the weather leaves them */
+ * the push (if any) is eased, the values derived, the accumulations and the wind's clocks stepped (wind.ts stepWind).
+ * With reduced motion a new goal and a push are there at once, the clocks (day, year, weather, wind) stand still and
+ * the accumulations that move at all lie as the weather leaves them */
 export function stepClimate(
   now: ClimateNow,
   goal: Climate,
@@ -460,7 +472,7 @@ export function stepClimate(
   now.wet += (wetLevel(now) - now.wet) * (1 - Math.exp(-rates.wet * dt));
   now.soak += (now.rain * SOAK_DEPTH - now.soak) * (1 - Math.exp(-rates.soak * dt));
   now.pack += (packLevel(now) - now.pack) * (1 - Math.exp(-rates.pack * dt));
-  now.windTime += (dt * now.wind.breeze) / WIND.breeze;
+  stepWind(now, dt);
 }
 
 /** on to a new slice of forest: the climate is the session's, so it all carries over. The day, the year and the
@@ -480,7 +492,8 @@ export function climateOf(now: ClimateNow): Climate {
   return climate(now.year, now.day, { ...now.weather }, now.cold, now.seed);
 }
 
-/** whether `aim` is the state `goal` starts in */
+/** whether `aim` is the state `goal` starts in. The wind's direction is the text's own, like its seed: taken on a
+ * re-target, never a reason for one */
 function sameAim(aim: ClimateNow['aim'], goal: Climate): boolean {
   const a = aim.weather;
   const b = goal.weather;
@@ -590,6 +603,7 @@ function turn(w: Weather, to: Weather, k: number): number {
   w.storm = approach(w.storm, to.storm, k);
   w.fog = approach(w.fog, to.fog, k);
   w.mist = approach(w.mist, to.mist, k);
+  w.dir = approach(w.dir, to.dir, k);
   return Math.max(
     left,
     Math.abs(to.fall - w.fall),
@@ -597,6 +611,7 @@ function turn(w: Weather, to: Weather, k: number): number {
     Math.abs(to.storm - w.storm),
     Math.abs(to.fog - w.fog),
     Math.abs(to.mist - w.mist),
+    Math.abs(to.dir - w.dir),
   );
 }
 
@@ -607,7 +622,7 @@ function approach(x: number, y: number, k: number): number {
 }
 
 /** the weather a push bends the sky's into; scratch, read by derive at once */
-const FELT: Weather = { ...SPELLS.clear };
+const FELT: Weather = { ...SPELLS.clear, dir: 1 };
 
 /** the values from the state, bent by the push while it is in */
 function felt(now: ClimateNow): void {
@@ -622,6 +637,7 @@ function felt(now: ClimateNow): void {
   FELT.storm = lerp(w.storm, to.storm ?? w.storm, p);
   FELT.fog = lerp(w.fog, to.fog ?? w.fog, p);
   FELT.mist = lerp(w.mist, to.mist ?? w.mist, p);
+  FELT.dir = lerp(w.dir, to.dir ?? w.dir, p);
   const fall = to.fall ?? w.fall;
   const snows = to.snows ?? w.snows;
   // the other kind of fall: the sky's stops over the first half of the push, the push's starts over the second

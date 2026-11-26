@@ -128,6 +128,38 @@ also stops the clocks); an edit that names the same climate leaves it running. A
 climate over, wetness and snow included (`enterSlice`, `climateOf`), and a push (`ClimatePush`) can bend the weather
 for a while, fog while travelling, over the sky's own.
 
+**Wind.** One field over the whole forest (`wind.ts`, and the same formula in `shaders/wind.glsl`), so the gust that
+shakes leaves loose is the one that sways the crowns, bends the plants, quickens the sun flecks and slants the rain.
+The climate says how hard it blows (`wind.breeze`: 0.3 calm; `wind.gust`: 0.5 calm, 1 a full storm; storm words raise
+both) and where (`wind.dir`: 1 to the right, -1 to the left; no word names it, so it is the text's own, from its seed,
+kept from spell to spell; an edit that re-targets to a text blowing the other way eases it through a lull). Gusts
+roll through from upwind at `GUST_SPEED` on the wind's clock, a few seconds of sharp peak every so often (the gusts
+of the falling-leaves branch, made to look right with falling leaves and swaying crowns), riding a slow swell that
+also lifts and lulls the breeze. The clock (`ClimateNow.windTime`) is the climate's, stepped with its other clocks:
+`stepClimate` calls `stepWind`, which runs it at real time in a calm breeze and faster in a stronger one (in a storm
+the gusts come more often and roll through faster), and adds up `windDrift`, how far the breeze has carried what
+floats in the air. With reduced motion the clock stops: the field stands still, what it bends stays bent. A new
+slice carries it over, so gusts roll on through a transition.
+
+A layer takes the wind from there, never one of its own:
+
+- **on the CPU** (a simulation, e.g. falling leaves), from its `FrameCtx.climate`: `windAt(now, x)` carries things
+  (view units a second, + right: 9 in a calm breeze, up to about 65 in a calm gust, 140 in a storm's); `gustAt(now,
+  x)` is how hard it gusts there, 0 … `wind.gust` (more leaves let go); `swayAt(now, x, phase)` a lean of about
+  -1 … 1 (calm within about ±0.5), pushed downwind and rocking at its own `phase`, wider and quicker in a gust;
+  `slantAt(now, x, fall)` the slant of something falling at `fall` view units a second (sideways per unit down:
+  rain falls fast and slants little, a flake drifts); `gustSpeed(now)` how fast gusts roll through;
+- **on the GPU** (sway in a vertex stage, flecks, fog): `#include "wind.glsl"` (env.glsl includes it, so every lit
+  fragment stage has it) and call `gustAt(x)`, `windAt(x)`, `swayAt(x, phase)`, `slantAt(x, fall)`; `uWindTime` for
+  what moves on the wind's clock, `uWindDrift` for what drifts with the air (fog banks, rain curtains). The renderer
+  fills `uWindTime`, `uWindDir`, `uWindBreeze`, `uWindGust`, `uWindDrift` once a frame (`windOf`), and the tuning is
+  `#define`d from `wind.ts` (`WIND_DEFINES`), so the two sides can't be tuned apart; `test/wind.test.ts` reads
+  `wind.glsl`'s functions and holds them to `wind.ts`'s (keep them plain floats).
+
+A clock that runs faster in a gust is integrated on the CPU (`clock += dt * (1 + k * gustAt(now, x))`), never
+`time * (1 + gust)` in a shader: that phase jumps whenever the gust changes. Nothing moves with the wind yet but the
+drops and the bark's sheen in the rain (**Light**), on its clock.
+
 ## How it is drawn
 
 WebGL2 on its own canvas, in 2D: a camera panned over the world, no perspective. Depth comes from layers.
@@ -162,14 +194,14 @@ and sun shafts can fall in front of the lowest leaves). Depth slots come from th
 draws at and one per canopy piece and trunk, so no layer picks a number and an anchor nobody uses moves nothing.
 Every layer takes time from its slice's clock (reduced motion read once), the season and the weather from the
 climate as it is now (never from the ground), and the uniforms every program shares from one object (`Shared`: the
-camera, the climate's air and light from `env.glsl`, the ground's drift and horizons, the shade map, the floor's
-lookups), each group with one owner.
+camera, the climate's air and light from `env.glsl`, the wind from `wind.glsl`, the ground's drift and horizons, the
+shade map, the floor's lookups), each group with one owner.
 
 **Light.** Every surface gets its light in one place, `lit()` in `env.glsl`: a lit shader (ridge, ground, tree,
 crown, buried) builds a `Surface` (its colour; its kind, leaves, bark, soil or stone, under how much moss; where it is
 and how deep under the floor; how much it faces up and its normal, where it has one; its bright tips) and multiplies
 the shade it lies in afterwards. The climate reaches it through uniforms filled once a frame (`litOf`: `uNight`,
-`uWet`, `uSoak`, `uPack`, `uSunStrength`, `uWindTime`; `uMoon`):
+`uWet`, `uSoak`, `uPack`, `uSunStrength`; `uMoon`; the wind's clock `uWindTime` from `windOf`):
 
 - **key light**: the air's tint (`uTint`) on the colour, as before;
 - **night**: the colours drain toward grey, the key light turns to the moon's (`MOON`, dim blue-grey), and below
