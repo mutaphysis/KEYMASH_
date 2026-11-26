@@ -1,0 +1,313 @@
+import { expect, test } from 'bun:test';
+import {
+  AIR,
+  airOf,
+  CALM,
+  climateOf,
+  enterSlice,
+  readClimate,
+  settled,
+  stepClimate,
+  TIMES,
+  YEAR,
+  type Air,
+  type Climate,
+  type ClimateNow,
+  type ClimateRates,
+} from '../src/modes/mycelium/climate';
+import { readWords } from '../src/modes/mycelium/lexicon';
+import { hash, mulberry32 } from '../src/lang/rng';
+
+/** what readClimate reads of a world */
+const world = (src: string) => ({ words: readWords(src), stream: (name: string) => mulberry32(hash(src) ^ hash(name)) });
+const read = (src: string, season = 0) => readClimate(world(src), season);
+
+const LIVELY: ClimateRates = { day: 1 / 600, year: 1 / 900, weather: 1 / 40, wet: 0.2, soak: 0.05, pack: 0.1 };
+
+const air = (): Air => ({ skyHigh: [0, 0, 0], skyLow: [0, 0, 0], light: [0, 0, 0], tint: [0, 0, 0], deep: [0, 0, 0] });
+
+/** the values every feature reads, finite and in range; never rain and snow together */
+function sane(c: Climate | ClimateNow) {
+  for (const v of [c.year, c.day, c.season, c.night, c.rain, c.snow, c.fog, c.cloud, c.sun.strength, c.sun.slant, c.sun.warmth]) {
+    expect(Number.isFinite(v)).toBe(true);
+  }
+  expect(c.year).toBeGreaterThanOrEqual(0);
+  expect(c.year).toBeLessThan(4);
+  expect(c.day).toBeGreaterThanOrEqual(0);
+  expect(c.day).toBeLessThan(1);
+  for (const v of [c.night, c.rain, c.snow, c.fog, c.cloud, c.sun.strength, c.sun.warmth, c.wind.breeze, c.wind.gust]) {
+    expect(v).toBeGreaterThanOrEqual(0);
+    expect(v).toBeLessThanOrEqual(1);
+  }
+  expect(c.rain * c.snow).toBe(0);
+}
+
+test('CALM is the still, dry summer day every forest had before the climate', () => {
+  expect(CALM.season).toBe(0);
+  expect(CALM.night).toBe(0);
+  expect(CALM.sun).toEqual({ strength: 1, slant: 0.35, warmth: 0.3 });
+  expect(CALM.wind).toEqual({ breeze: 0.3, gust: 0.5 });
+  expect([CALM.rain, CALM.snow, CALM.fog, CALM.cloud]).toEqual([0, 0, 0, 0]);
+});
+
+test('a text naming no climate word is CALM in the crown season, exactly, and settles dry', () => {
+  const texts = [
+    '',
+    'a',
+    'under the spruces\nneedles and moss',
+    '🍄🐌🪲',
+    '\ud800 lone \udfff',
+    '\0\0\0',
+    'x'.repeat(5000),
+    'hello sunday',
+  ];
+  for (const src of texts) {
+    expect(readWords(src).named.size).toBe(0);
+    for (const season of [0, 0.13, 0.25, 0.8, 1.7, 2.3, 2.75, 2.9, 3]) {
+      const c = read(src, season);
+      expect(c).toEqual({ ...CALM, year: season, season, seed: c.seed });
+      const now = settled(c);
+      expect([now.wet, now.soak, now.pack]).toEqual([0, 0, 0]);
+    }
+  }
+});
+
+test('the time of day: the most named, a tie to the darker; night beats the sun', () => {
+  expect(read('night').day).toBe(TIMES.night);
+  expect(read('night').night).toBe(1);
+  expect(read('at dusk').night).toBe(0.55);
+  expect(read('noon').day).toBe(TIMES.noon);
+  expect(read('from morning to night').day).toBe(TIMES.night);
+  expect(read('morning, morning, and the night').day).toBe(TIMES.morning);
+  const sunny = read('a sunny night');
+  expect(sunny.night).toBe(1);
+  expect(sunny.cloud).toBe(0);
+  expect(sunny.fog).toBe(0);
+  // the moon's light, not the sun's
+  expect(sunny.sun.strength).toBeLessThan(0.3);
+});
+
+test('the morning brings mist unless clear, sun or noon is named; a fog word beats clear', () => {
+  expect(read('morning').fog).toBeCloseTo(0.6);
+  expect(read('a clear morning').fog).toBe(0);
+  expect(read('a sunny morning').fog).toBe(0);
+  expect(read('morning till noon').fog).toBe(0);
+  const foggy = read('foggy clear morning');
+  expect(foggy.day).toBe(TIMES.morning);
+  expect(foggy.fog).toBeGreaterThanOrEqual(0.7);
+  expect(foggy.cloud).toBeGreaterThanOrEqual(0.8);
+  expect(read('clear').fog).toBe(0);
+});
+
+test('weather beats sun: named weather clouds the sky until the sun is all but out', () => {
+  for (const src of ['sunny with showers', 'clouds and sunshine', 'fog in the sun', 'snow', 'a storm']) {
+    const c = read(src);
+    expect(c.cloud).toBeGreaterThanOrEqual(0.8);
+    expect(c.sun.strength).toBeLessThan(0.3);
+  }
+  expect(read('sunny with showers').rain).toBeGreaterThan(0);
+});
+
+test('rain or snow: snow when snow, cold or winter is named or the season is winter, never both', () => {
+  const rain = read('rain');
+  expect(rain.rain).toBeGreaterThan(0);
+  expect(rain.snow).toBe(0);
+  expect(rain.season).toBe(0);
+  const winterRain = read('rain', 3);
+  expect(winterRain.snow).toBeGreaterThan(0);
+  expect(winterRain.rain).toBe(0);
+  const cold = read('a cold rain');
+  expect(cold.snow).toBeGreaterThan(0);
+  expect(cold.rain).toBe(0);
+  expect(cold.season).toBe(3);
+  const storm = read('winter storm');
+  expect(storm.snow).toBeGreaterThanOrEqual(0.85);
+  expect(storm.rain).toBe(0);
+  expect(storm.wind.breeze).toBeGreaterThan(CALM.wind.breeze);
+  expect(storm.wind.gust).toBeGreaterThan(CALM.wind.gust);
+  const summerStorm = read('thunderstorm');
+  expect(summerStorm.rain).toBeGreaterThanOrEqual(0.85);
+  expect(summerStorm.snow).toBe(0);
+  // named more often, it falls harder
+  expect(read('rain rain rain').rain).toBeGreaterThan(rain.rain);
+});
+
+test('seasons: a season word sets it, a tie to the later one; snow and cold bring winter unless one is named', () => {
+  expect(read('autumn', 0).season).toBe(2);
+  expect(read('winter', 0).season).toBe(3);
+  expect(read('winter', 0).snow).toBe(0);
+  expect(read('summer', 3).season).toBe(0);
+  const spring = read('spring', 2);
+  expect(spring.year).toBe(YEAR.spring);
+  expect(spring.season).toBe(0);
+  expect(read('summer and winter').season).toBe(3);
+  expect(read('summer, summer and winter').season).toBe(0);
+  expect(read('snow', 1.2).season).toBe(3);
+  expect(read('frost', 1.2).season).toBe(3);
+  const autumnSnow = read('autumn snow');
+  expect(autumnSnow.season).toBe(2);
+  expect(autumnSnow.snow).toBeGreaterThan(0);
+});
+
+test('with every rate 0 nothing evolves but the wind clock, over many frames', () => {
+  for (const src of ['', 'rain at dusk', 'winter storm', 'foggy morning', 'snow at night', 'spring']) {
+    const goal = read(src, 1.4);
+    const now = settled(goal);
+    const before = structuredClone(now);
+    let time = 0;
+    for (let i = 0; i < 3000; i++) {
+      stepClimate(now, goal, 1 / 60, false);
+      time += 1 / 60;
+    }
+    expect({ ...now, windTime: 0 }).toEqual({ ...before, windTime: 0 });
+    expect(now.windTime).toBeCloseTo(src === 'winter storm' ? time * (now.wind.breeze / CALM.wind.breeze) : time, 6);
+  }
+});
+
+/** runs `now` through `n` seeded frames: rates on, an edit halfway, a push in and out */
+function simulate(src: string, n: number) {
+  const a = read(src, 0.5);
+  const b = read(`${src} rain at night`, 0.5);
+  const r = mulberry32(7);
+  const now = settled(a);
+  let fell = 0;
+  let spells = 0;
+  let last = now.spellLeft;
+  for (let i = 0; i < n; i++) {
+    const goal = i < n / 2 ? a : b;
+    const push = i > n / 4 && i < n / 3 ? { weather: { fog: 1 }, weight: 1 } : undefined;
+    stepClimate(now, goal, 0.005 + r() * 0.06, false, { ...LIVELY, weather: 1 / 5 }, push);
+    if (now.spellLeft > last) spells++;
+    last = now.spellLeft;
+    if (now.rain + now.snow > 0) fell++;
+    expect(now.rain * now.snow).toBe(0);
+  }
+  return { now, fell, spells };
+}
+
+test('the simulation is deterministic: the same goal, start and steps give the same climate', () => {
+  const one = simulate('a summer day', 10000);
+  const two = simulate('a summer day', 10000);
+  expect(one.now).toEqual(two.now);
+  // and it did move: spells came and went, something fell, the clocks ran
+  expect(one.spells).toBeGreaterThan(5);
+  expect(one.fell).toBeGreaterThan(0);
+  sane(one.now);
+  expect(simulate('another text', 10000).now).not.toEqual(one.now);
+});
+
+test('an edit re-targets: the state eases forward to the new goal, then is there exactly', () => {
+  const a = read('noon');
+  const b = read('night');
+  const now = settled(a);
+  let day = now.day;
+  let forward = 0;
+  for (let i = 0; i < 600; i++) {
+    stepClimate(now, b, 1 / 60, false);
+    forward += (now.day - day + 1) % 1;
+    day = now.day;
+    sane(now);
+  }
+  // noon to midnight goes on through dusk
+  expect(forward).toBeCloseTo(0.5, 6);
+  expect(now.easing).toBe(false);
+  expect(climateOf(now)).toEqual(b);
+  // an edit naming the same climate changes nothing
+  const before = structuredClone(now);
+  stepClimate(now, read('and the night'), 1 / 60, false);
+  expect({ ...now, windTime: 0 }).toEqual({ ...before, windTime: 0 });
+});
+
+test('rain turning to snow: the rain stops before the snow starts', () => {
+  const now = settled(read('rain'));
+  const goal = read('snow');
+  for (let i = 0; i < 600; i++) {
+    stepClimate(now, goal, 1 / 60, false);
+    expect(now.rain * now.snow).toBe(0);
+  }
+  expect(now.snow).toBe(goal.snow);
+});
+
+test('reduced motion: a new goal and a push are there at once, the clocks stand still', () => {
+  const now = settled(read('noon'));
+  const goal = read('a foggy night');
+  stepClimate(now, goal, 1 / 60, true, LIVELY);
+  expect(climateOf(now)).toEqual(goal);
+  expect(now.windTime).toBe(0);
+  for (let i = 0; i < 1000; i++) stepClimate(now, goal, 1 / 60, true, LIVELY);
+  expect(climateOf(now)).toEqual(goal);
+  expect(now.windTime).toBe(0);
+  stepClimate(now, goal, 1 / 60, true, LIVELY, { weather: { fog: 1 }, weight: 1 });
+  expect(now.fog).toBe(1);
+  stepClimate(now, goal, 1 / 60, true, LIVELY);
+  expect(now.fog).toBe(goal.fog);
+});
+
+test('a push bends the weather a while and leaves the goal and the sky underneath alone', () => {
+  const goal = read('rain');
+  const now = settled(goal);
+  for (let i = 0; i < 900; i++)
+    stepClimate(now, goal, 1 / 60, false, undefined, { weather: { fog: 1, fall: 0.9, snows: true }, weight: 1 });
+  expect(now.fog).toBe(1);
+  expect(now.snow).toBeCloseTo(0.9);
+  expect(now.rain).toBe(0);
+  expect(now.weather).toEqual(goal.weather);
+  for (let i = 0; i < 900; i++) {
+    stepClimate(now, goal, 1 / 60, false);
+    expect(now.rain * now.snow).toBe(0);
+  }
+  expect(now.pushed).toBe(0);
+  expect({ ...climateOf(now) }).toEqual(goal);
+  expect(now.fog).toBe(goal.fog);
+  expect(now.rain).toBe(goal.rain);
+});
+
+test('a new slice: the climate carries over, a re-target under way arrives', () => {
+  const goal = read('snow at dusk');
+  const now = settled(read('rain'));
+  for (let i = 0; i < 300; i++) stepClimate(now, read('rain'), 1 / 60, false, LIVELY);
+  const { wet, soak, pack } = now;
+  stepClimate(now, goal, 1 / 60, false);
+  expect(now.easing).toBe(true);
+  enterSlice(now);
+  expect(now.easing).toBe(false);
+  expect([now.wet, now.soak, now.pack]).toEqual([wet, soak, pack]);
+  expect(climateOf(now)).toEqual(goal);
+});
+
+test('the air is daylight in Phase 0, whatever the state, written in place', () => {
+  const out = air();
+  const arrays = Object.values(out);
+  const r = mulberry32(3);
+  for (let i = 0; i < 500; i++) {
+    const now = settled(read(['', 'night', 'winter storm at dusk', 'foggy morning', 'spring rain'][i % 5]!, r() * 3));
+    now.year = r() * 4;
+    now.day = r();
+    stepClimate(now, now, 0, true, undefined, { weather: { fog: r(), cloud: r() }, weight: r() });
+    airOf(now, out);
+    expect(out).toEqual(AIR);
+    expect(Object.values(out)).toEqual(arrays);
+    expect(Object.values(out).every((a, k) => a === arrays[k])).toBe(true);
+  }
+});
+
+test('any text reads and runs to a sane climate', () => {
+  const rnd = (n: number) => String.fromCharCode(...Array.from({ length: n }, () => Math.floor(Math.random() * 0xffff)));
+  const texts = [
+    '',
+    '\0',
+    '\ud800',
+    '❄️🌧️⛈️🌙🌅',
+    'Schneesturm im Herbst',
+    'NACHT, Nebel, Nässe',
+    ...Array.from({ length: 200 }, (_, i) => rnd(i % 60)),
+  ];
+  for (const src of texts) {
+    const goal = read(src, Math.random() * 3);
+    sane(goal);
+    const now = settled(goal);
+    for (let i = 0; i < 200; i++) stepClimate(now, goal, 0.1, false, { ...LIVELY, weather: 1 });
+    sane(now);
+    for (const v of [now.wet, now.soak, now.pack, now.windTime]) expect(Number.isFinite(v)).toBe(true);
+  }
+});

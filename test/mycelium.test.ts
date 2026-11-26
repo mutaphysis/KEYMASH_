@@ -114,3 +114,29 @@ test('trees fill the world, neighbours differ, and the canopy fits the shaders: 
     expect(crown.pieces.some((p) => p.tree === trees.length - 1 && last.x + (p.dx + p.right) * TREE_SCALE > WORLD.x1 + 100)).toBe(true);
   }
 });
+
+test("an edit swaps the world's parts and space halfway, with what lies buried and the trees", () => {
+  const a = readGround('under the spruces');
+  const b = readGround('under the spruces!');
+  for (const k of [0, 0.3, 0.49] as const) {
+    const m = mixGround(a, b, k);
+    expect(m.parts).toBe(a.parts);
+    expect(m.soil).toBe(a.soil);
+    expect(m.surface).toBe(a.surface);
+  }
+  for (const k of [0.5, 0.8, 1] as const) {
+    const m = mixGround(a, b, k);
+    expect(m.parts).toBe(b.parts);
+    expect(m.soil).toBe(b.soil);
+    expect(m.surface).toBe(b.surface);
+  }
+});
+
+test('readGround stays cheap: well under a few milliseconds a text', () => {
+  const texts = Array.from({ length: 100 }, (_, i) => `grove ${i} ${'y'.repeat(i % 50)}`);
+  for (const t of texts) readGround(t);
+  const t0 = performance.now();
+  for (const t of texts) readGround(t);
+  // about 0.1 ms on a laptop (0.2 ms before the soil had its grid); 2 ms more than before is the budget
+  expect((performance.now() - t0) / texts.length).toBeLessThan(2.2);
+});
