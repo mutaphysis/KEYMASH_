@@ -1,14 +1,14 @@
 // The forest floor: the moss-and-soil strip bent along the curve, handing over to the hex-tiled soil horizons (one
-// mesh). It also owns what the others read about the floor (layer.ts, Shared): the strip, the floor at any point
-// (shaders/groundat.glsl), the soils, the soil's colour and the moss carpets.
+// mesh). Its kind also owns what the others read about the floor (layer.ts, Shared): the strip, the soils, the soil's
+// colour and the moss carpets; each slice's layer the floor at any point (shaders/groundat.glsl).
 import { WORLD, heightAt, mossAt } from '../ground';
 import type { Ground } from '../ground';
 import type { Assets } from '../assets';
 import type { RGB } from '../climate';
 import type { GL } from '../../../engine/gl';
 import { texture, textureArray, vao, vertexBuffer } from '../gl';
-import { edges } from '../layer';
-import type { Anchor, DrawCtx, Layer, RGBA, Shared, WireMaterial } from '../layer';
+import { edges, freeMesh } from '../layer';
+import type { Anchor, DrawCtx, Layer, LayerKind, RGBA, Shared, WireMaterial } from '../layer';
 import { COL, COLS, LIFT, MARGIN, STRIP_TILE, inward, rowEdges, rowTriangles } from './curve';
 import { gain, meanColor } from './picture';
 
@@ -22,48 +22,20 @@ const FADE: RGB = [0.6, 0.98, 0.5];
 const AT_STRIDE = 4;
 const WIRE: Record<'strip' | 'soil', RGBA> = { strip: [0.55, 1, 0.35, 0.85], soil: [1, 0.62, 0.2, 0.85] };
 
-export class GroundLayer implements Layer {
+export class GroundKind implements LayerKind {
   readonly id = 'ground';
   readonly anchors: readonly Anchor[] = ['ground'];
-  private verts = new Float32Array(COLS * 3 * STRIDE);
-  /** the mesh's columns for shaders that need the floor at a point */
-  private at = new Float32Array(COLS * AT_STRIDE);
-  private vbo: WebGLBuffer | null = null;
-  private mesh: WebGLVertexArrayObject | null = null;
-  private count = 0;
-  /** line indices: the strip rows' edges first, then the soil rows' */
-  private wireVao: WebGLVertexArrayObject | null = null;
-  private wireStrip = 0;
-  private wireSoil = 0;
   /** the strip's height in view units, as photographed */
-  private stripH = 1;
+  stripH = 1;
 
-  /** `common`: the floor's values in it are this layer's to fill */
+  /** `common`: the floor's values in it are this kind's to fill */
   constructor(private common: Shared) {
     common.uCellSeed = 0;
     common.uGroundCols = [WORLD.x0 - MARGIN, COL];
     common.uMossV = MOSS;
   }
 
-  setup(gl: GL): void {
-    // pos xy, uv, depth, where the moss ends; two quads per column pair: strip (rows 0–1) and soil below it (rows
-    // 1–2). Its wireframe: row 1's horizontals count as strip
-    this.vbo = vertexBuffer(gl, this.verts.byteLength);
-    const idx = rowTriangles();
-    this.count = idx.length;
-    this.mesh = vao(gl, this.vbo, [2, 2, 1, 1], idx);
-    const { upper, lower } = rowEdges();
-    this.wireStrip = upper.length;
-    this.wireSoil = lower.length;
-    this.wireVao = vao(gl, this.vbo, [2, 2, 1, 1], new Uint16Array([...upper, ...lower]));
-    // the floor at a point: a float texel per column, read exactly (texelFetch), filled by build()
-    const at = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, at);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, COLS, 1);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    this.common.uGroundAt = at;
-  }
+  setup(): void {}
 
   /** the strip, the soils (their scale and colour follow the strip they meet), the moss carpets */
   upload(gl: GL | null, a: Assets): void {
@@ -86,6 +58,54 @@ export class GroundLayer implements Layer {
     c.uMossFill = textureArray(gl, mosses);
   }
 
+  slice(): Layer {
+    return new GroundLayer(this);
+  }
+}
+
+class GroundLayer implements Layer {
+  private verts = new Float32Array(COLS * 3 * STRIDE);
+  /** the mesh's columns for shaders that need the floor at a point */
+  private at = new Float32Array(COLS * AT_STRIDE);
+  private atTex: WebGLTexture | null = null;
+  private vbo: WebGLBuffer | null = null;
+  private mesh: WebGLVertexArrayObject | null = null;
+  private count = 0;
+  /** line indices: the strip rows' edges first, then the soil rows' */
+  private wireVao: WebGLVertexArrayObject | null = null;
+  private wireStrip = 0;
+  private wireSoil = 0;
+
+  constructor(private kind: GroundKind) {}
+
+  setup(gl: GL): void {
+    // pos xy, uv, depth, where the moss ends; two quads per column pair: strip (rows 0–1) and soil below it (rows
+    // 1–2). Its wireframe: row 1's horizontals count as strip
+    this.vbo = vertexBuffer(gl, this.verts.byteLength);
+    const idx = rowTriangles();
+    this.count = idx.length;
+    this.mesh = vao(gl, this.vbo, [2, 2, 1, 1], idx);
+    const { upper, lower } = rowEdges();
+    this.wireStrip = upper.length;
+    this.wireSoil = lower.length;
+    this.wireVao = vao(gl, this.vbo, [2, 2, 1, 1], new Uint16Array([...upper, ...lower]));
+    // the floor at a point: a float texel per column, read exactly (texelFetch), filled by build()
+    this.atTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.atTex);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, COLS, 1);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  }
+
+  dispose(gl: GL | null): void {
+    freeMesh(gl, this.vbo, this.mesh, this.wireVao);
+    if (gl && !gl.isContextLost()) gl.deleteTexture(this.atTex);
+  }
+
+  bind(common: Shared): void {
+    common.uGroundAt = this.atTex;
+  }
+
   /**
    * The ribbon along the curve: per column the top of the strip, its bottom along the normal, the world's bottom.
    * The moss is stretched or squeezed by mossAt (its soil keeps its size, so the strip grows and shrinks with it);
@@ -93,7 +113,7 @@ export class GroundLayer implements Layer {
    */
   build(g: Ground, gl: GL | null): void {
     const v = this.verts;
-    const H = this.stripH;
+    const H = this.kind.stripH;
     const lift = LIFT * H;
     let arc = 0;
     let u0 = 0;
@@ -125,7 +145,7 @@ export class GroundLayer implements Layer {
     if (!gl || !this.vbo) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, v);
-    gl.bindTexture(gl.TEXTURE_2D, this.common.uGroundAt);
+    gl.bindTexture(gl.TEXTURE_2D, this.atTex);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, COLS, 1, gl.RGBA, gl.FLOAT, this.at);
   }
 

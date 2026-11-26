@@ -9,8 +9,8 @@ import { heightAt } from '../ground';
 import type { Ground } from '../ground';
 import type { GL } from '../../../engine/gl';
 import { texture, vao, vertexBuffer } from '../gl';
-import { edges } from '../layer';
-import type { Anchor, Clock, DrawCtx, Layer, RGBA, WireMaterial } from '../layer';
+import { edges, freeMesh } from '../layer';
+import type { Anchor, Clock, DrawCtx, Layer, LayerKind, RGBA, WireMaterial } from '../layer';
 
 /** a thing's quad reaches this many texels past its picture: room for its blurred shadow (the atlases leave 16 texels
  * between pictures, and the shadow's mip level reads about 4 further, so no neighbour bleeds in) */
@@ -36,22 +36,39 @@ const DIM = 0.8;
 export const PASS = { picture: 0, shadow: 1, halo: 2, glint: 3 } as const;
 const WIRE: Record<'halo' | 'buried', RGBA> = { halo: [0.75, 0.45, 1, 0.8], buried: [1, 0.9, 0.25, 0.95] };
 
-export class BuriedLayer implements Layer {
+/** the atlases, shared by every slice */
+export class BuriedKind implements LayerKind {
   readonly id = 'buried';
   readonly anchors: readonly Anchor[] = ['soil.front'];
+  /** in ATLASES order */
+  atlasTex: WebGLTexture[] = [];
+
+  setup(): void {}
+
+  /** sprites packed 16 texels apart, the quads padded into that gap */
+  upload(gl: GL | null, a: Assets): void {
+    if (gl) this.atlasTex = ATLASES.map((k) => texture(gl, a[k], 'clamp', 'clamp'));
+  }
+
+  slice(): Layer {
+    return new BuriedLayer(this);
+  }
+}
+
+class BuriedLayer implements Layer {
   /** four corners per thing, grouped by atlas; then the halos' */
   private verts = new Float32Array((BURIED_MAX + TREASURE_MAX) * 4 * STRIDE);
   private vbo: WebGLBuffer | null = null;
   private mesh: WebGLVertexArrayObject | null = null;
   private wireVao: WebGLVertexArrayObject | null = null;
-  /** the atlases, in ATLASES order */
-  private atlasTex: WebGLTexture[] = [];
   /** quads per atlas (ATLASES order), one after the other in the buffer */
   private counts: number[] = ATLASES.map(() => 0);
   /** treasures' halos per atlas: quads after every thing's own, grouped the same way */
   private haloCounts: number[] = ATLASES.map(() => 0);
   private things = 0;
   private halos = 0;
+
+  constructor(private kind: BuriedKind) {}
 
   setup(gl: GL): void {
     // a quad per thing (two triangles), then one per treasure's halo; pos xy, uv, depth, the picture's rect in its
@@ -70,9 +87,8 @@ export class BuriedLayer implements Layer {
     this.wireVao = vao(gl, this.vbo, [2, 2, 1, 4, 1, 1], lines);
   }
 
-  /** sprites packed 16 texels apart, the quads padded into that gap */
-  upload(gl: GL | null, a: Assets): void {
-    if (gl) this.atlasTex = ATLASES.map((k) => texture(gl, a[k], 'clamp', 'clamp'));
+  dispose(gl: GL | null): void {
+    freeMesh(gl, this.vbo, this.mesh, this.wireVao);
   }
 
   /**
@@ -165,7 +181,7 @@ export class BuriedLayer implements Layer {
     bu.set({ uPass: pass, uDark: dark, uOffset: [0, pass === PASS.shadow ? -SHADOW_DROP : 0] });
     counts.forEach((n, a) => {
       if (!n) return;
-      bu.set({ uAtlas: this.atlasTex[a]! });
+      bu.set({ uAtlas: this.kind.atlasTex[a]! });
       ctx.gl.drawElements(ctx.gl.TRIANGLES, n * 6, ctx.gl.UNSIGNED_SHORT, first * 12);
       first += n;
     });

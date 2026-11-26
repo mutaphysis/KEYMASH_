@@ -6,8 +6,8 @@ import type { Assets } from '../assets';
 import type { RGB } from '../climate';
 import type { GL } from '../../../engine/gl';
 import { texture, vao, vertexBuffer } from '../gl';
-import { edges } from '../layer';
-import type { Anchor, DrawCtx, Layer, RGBA, WireMaterial } from '../layer';
+import { edges, freeMesh } from '../layer';
+import type { Anchor, DrawCtx, Layer, LayerKind, RGBA, WireMaterial } from '../layer';
 import { COL, COLS, LIFT, MARGIN, STRIP_TILE, inward, rowEdges, rowTriangles } from './curve';
 import { gain, meanColor } from './picture';
 
@@ -21,9 +21,32 @@ const RIDGE_SHADE = 0.82;
 const RIDGE_SEED = 17;
 const WIRE: Record<'band' | 'body', RGBA> = { band: [0.25, 1, 0.85, 0.85], body: [0.2, 0.55, 1, 0.85] };
 
-export class RidgeLayer implements Layer {
+export class RidgeKind implements LayerKind {
   readonly id = 'ridge';
   readonly anchors: readonly Anchor[] = ['ridge'];
+  tex: WebGLTexture | null = null;
+  /** the strip's height in view units, as photographed */
+  stripH = 1;
+  /** matches the moss carpets' colour to the band's moss */
+  mossGain: RGB = [1, 1, 1];
+
+  setup(): void {}
+
+  /** another strip at the same texel scale, its moss band over the floor's moss carpets (layers/ground.ts), whose
+   * colour is matched to the band's moss (rows 15–34 % of the picture: under the tufts, above the stones) */
+  upload(gl: GL | null, a: Assets): void {
+    this.stripH = (STRIP_TILE * a['ground-c'].height) / a['ground-c'].width;
+    const carpets = [a['moss-0'], a['moss-1'], a['moss-2'], a['moss-3']].map((m) => meanColor(m, 0, 1));
+    this.mossGain = gain(meanColor(a['ground-c'], 0.15, 0.34), carpets, 0.5, 1.5);
+    if (gl) this.tex = texture(gl, a['ground-c'], 'clamp', 'clamp');
+  }
+
+  slice(): Layer {
+    return new RidgeLayer(this);
+  }
+}
+
+class RidgeLayer implements Layer {
   /** per column its top, the bottom of its moss band, the bottom of its body; position, uv */
   private verts = new Float32Array(COLS * 3 * 4);
   private vbo: WebGLBuffer | null = null;
@@ -33,11 +56,8 @@ export class RidgeLayer implements Layer {
   private wireVao: WebGLVertexArrayObject | null = null;
   private wireBand = 0;
   private wireBody = 0;
-  private tex: WebGLTexture | null = null;
-  /** the strip's height in view units, as photographed */
-  private stripH = 1;
-  /** matches the moss carpets' colour to the band's moss */
-  private mossGain: RGB = [1, 1, 1];
+
+  constructor(private kind: RidgeKind) {}
 
   setup(gl: GL): void {
     // pos xy, uv; three rows per column (band, body), two quads per column pair
@@ -51,13 +71,8 @@ export class RidgeLayer implements Layer {
     this.wireVao = vao(gl, this.vbo, [2, 2], new Uint16Array([...upper, ...lower]));
   }
 
-  /** another strip at the same texel scale, its moss band over the floor's moss carpets (layers/ground.ts), whose
-   * colour is matched to the band's moss (rows 15–34 % of the picture: under the tufts, above the stones) */
-  upload(gl: GL | null, a: Assets): void {
-    this.stripH = (STRIP_TILE * a['ground-c'].height) / a['ground-c'].width;
-    const carpets = [a['moss-0'], a['moss-1'], a['moss-2'], a['moss-3']].map((m) => meanColor(m, 0, 1));
-    this.mossGain = gain(meanColor(a['ground-c'], 0.15, 0.34), carpets, 0.5, 1.5);
-    if (gl) this.tex = texture(gl, a['ground-c'], 'clamp', 'clamp');
+  dispose(gl: GL | null): void {
+    freeMesh(gl, this.vbo, this.mesh, this.wireVao);
   }
 
   /**
@@ -67,8 +82,8 @@ export class RidgeLayer implements Layer {
    */
   build(g: Ground, gl: GL | null): void {
     const v = this.verts;
-    const lift = LIFT * this.stripH;
-    const band = RIDGE_MOSS * this.stripH;
+    const lift = LIFT * this.kind.stripH;
+    const band = RIDGE_MOSS * this.kind.stripH;
     let arc = 0;
     let u0 = 0;
     let px = 0;
@@ -94,13 +109,8 @@ export class RidgeLayer implements Layer {
 
   draw(_at: Anchor, ctx: DrawCtx): void {
     const gl = ctx.gl;
-    ctx.p.ridge.use(ctx.common, {
-      uStrip: this.tex,
-      uCellSeed: RIDGE_SEED,
-      uMossEnd: RIDGE_MOSS,
-      uShade: RIDGE_SHADE,
-      uMossGain: this.mossGain,
-    });
+    const k = this.kind;
+    ctx.p.ridge.use(ctx.common, { uStrip: k.tex, uCellSeed: RIDGE_SEED, uMossEnd: RIDGE_MOSS, uShade: RIDGE_SHADE, uMossGain: k.mossGain });
     gl.bindVertexArray(this.mesh);
     gl.drawElements(gl.TRIANGLES, this.count, gl.UNSIGNED_SHORT, 0);
   }

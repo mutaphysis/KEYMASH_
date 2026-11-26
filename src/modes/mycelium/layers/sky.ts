@@ -1,17 +1,25 @@
 // The air behind everything, full screen: the climate's air (env.glsl, air.glsl), a soft light, slow mist.
-import type { GL } from '../../../engine/gl';
-import type { Anchor, DrawCtx, Layer, RGBA, WireMaterial } from '../layer';
+import type { Anchor, DrawCtx, Layer, LayerKind, RGBA, WireMaterial } from '../layer';
 
 const WIRE: RGBA = [0.35, 0.8, 1, 0.9];
 
-export class SkyLayer implements Layer {
+/** nothing to share: the sky is made of the climate */
+export class SkyKind implements LayerKind {
   readonly id = 'sky';
   readonly anchors: readonly Anchor[] = ['sky'];
+  setup(): void {}
+  upload(): void {}
+  slice(): Layer {
+    return new SkyLayer();
+  }
+}
+
+class SkyLayer implements Layer {
   private aspect = [1, 1];
 
-  setup(_gl: GL): void {}
-
+  setup(): void {}
   build(): void {}
+  dispose(): void {}
 
   draw(_at: Anchor, ctx: DrawCtx): void {
     this.aspect[0] = ctx.view.aspect;

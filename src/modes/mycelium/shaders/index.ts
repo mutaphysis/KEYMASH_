@@ -23,11 +23,15 @@ const PROGRAMS = {
   ground: ['ground.vert', 'ground.frag'],
   tree: ['tree.vert', 'tree.frag'],
   buried: ['buried.vert', 'buried.frag'],
-  // render.ts: a canopy piece's body, and its fringe of hanging leaves cut out at their edges
+  // slice.ts: a canopy piece's body, and its fringe of hanging leaves cut out at their edges
   crown: ['crown.vert', 'crown.frag'],
   crownFringe: ['crown.vert', 'crown.frag', 'CUTOUT'],
-  // render.ts: bakes a layer of the shade map (full screen over the world)
+  // slice.ts: bakes a layer of the shade map (full screen over the world)
   shade: ['screen.vert', 'shade.frag'],
+  // slice.ts: a slice thinning out into the air, and one laid over the others with its opacity
+  veil: ['screen.vert', 'veil.frag'],
+  fade: ['screen.vert', 'fade.frag'],
+  // render.ts
   post: ['screen.vert', 'post.frag'],
   // debug: mesh edges, and the full-screen triangle's edges, flat colour
   wire: ['wire.vert', 'wire.frag'],

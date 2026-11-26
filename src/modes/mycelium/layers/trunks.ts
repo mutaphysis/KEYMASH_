@@ -1,6 +1,6 @@
-// The trunks (trees.ts), tree by tree from the back, each between its crown's pieces (render.ts draws those): standing
+// The trunks (trees.ts), tree by tree from the back, each between its crown's pieces (slice.ts draws those): standing
 // in the floor, the foot sunk into the moss, the ground projected onto it and handed over in height blends
-// (shaders/tree.frag). A tree further back fades into the air. Only the trunks a forest stands are on the GPU.
+// (shaders/tree.frag). A tree further back fades into the air. Only the trunks some slice stands are on the GPU.
 import { TREE_PAGES } from '../assets';
 import type { Assets, Trunk } from '../assets';
 import { heightAt } from '../ground';
@@ -10,8 +10,8 @@ import { TREE_SCALE, TREES_MAX, trunkFrame } from '../trees';
 import type { Tree } from '../trees';
 import type { GL } from '../../../engine/gl';
 import { texture, vao, vertexBuffer } from '../gl';
-import { edges } from '../layer';
-import type { Anchor, DrawCtx, Layer, RGBA, WireMaterial } from '../layer';
+import { edges, freeMesh } from '../layer';
+import type { Anchor, DrawCtx, Layer, LayerKind, RGBA, WireMaterial } from '../layer';
 import { gain, meanColor } from './picture';
 
 /** a tree's mesh: this many columns; the rows below KNEE (a share of the picture from the top) bend with the floor */
@@ -28,7 +28,7 @@ export const TREE_STRIDE = 4;
 const SINK = 45;
 /** how far a tree furthest back (Tree.depth 1) has faded into the air: its trunk and its crown */
 export const HAZE = 0.3;
-/** the shade map's layer of tree 0's trunk (render.ts bakes them) */
+/** the shade map's layer of tree 0's trunk (slice.ts bakes them) */
 export const SHADE_TRUNK = 1;
 const WIRE: RGBA = [1, 1, 1, 0.8];
 
@@ -42,9 +42,74 @@ export function treeAt(g: Ground, t: Tree): { foot: number; top: [number, number
   return { foot, top: [t.x + h * Math.sin(t.tilt), foot + h * Math.cos(t.tilt)], k };
 }
 
-export class TrunkLayer implements Layer {
+/**
+ * What every slice's trunks share: the trunks' pictures as they arrive, and as textures those of the trunks some slice
+ * stands, counted: a trunk is 10 MB or more on the GPU and each new forest stands others, so its textures go once the
+ * last slice standing it lets go. One that comes back is uploaded again from the pictures (a few ms).
+ */
+export class TrunkKind implements LayerKind {
   readonly id = 'trunks';
   readonly anchors: readonly Anchor[] = ['tree.trunk'];
+  /** the moss carpets' colour matched to the floor strip's moss: what climbs the foot */
+  mossGain: RGB = [1, 1, 1];
+  /** by TRUNKS index: the pictures (assets.ts keeps them anyway), the textures, how many slices stand each */
+  private pictures = new Map<number, Trunk>();
+  private tex = new Map<number, { picture: WebGLTexture; relief: WebGLTexture }>();
+  private held = new Map<number, number>();
+
+  /** again after a lost context: the textures of every trunk a slice stands */
+  setup(gl: GL): void {
+    this.tex.clear();
+    for (const i of this.held.keys()) this.upload1(gl, i);
+  }
+
+  /** the moss climbing the foot matches the floor strip's moss (rows 15–50 %: under the tufts, above the soil) */
+  upload(_gl: GL | null, a: Assets): void {
+    const carpets = [a['moss-0'], a['moss-1'], a['moss-2'], a['moss-3']].map((m) => meanColor(m, 0, 1));
+    this.mossGain = gain(meanColor(a.ground, 0.15, 0.5), carpets, 0.5, 1.5);
+  }
+
+  slice(): TrunkLayer {
+    return new TrunkLayer(this);
+  }
+
+  /** trunks as they arrive (assets.ts: fetchTrunks). A slice may only stand a forest once its trunks are here */
+  addTrunks(trunks: Map<number, Trunk>): void {
+    for (const [i, t] of trunks) this.pictures.set(i, t);
+  }
+
+  /** a slice stands trunk i: its textures, made when the first does (gl null: when the context comes back) */
+  hold(gl: GL | null, i: number): void {
+    const n = this.held.get(i) ?? 0;
+    this.held.set(i, n + 1);
+    if (!n && gl) this.upload1(gl, i);
+  }
+
+  /** a slice lets go of trunk i: its textures go with the last */
+  release(gl: GL | null, i: number): void {
+    const n = this.held.get(i)! - 1;
+    if (n) return void this.held.set(i, n);
+    this.held.delete(i);
+    const tex = this.tex.get(i);
+    this.tex.delete(i);
+    if (!tex || !gl || gl.isContextLost()) return;
+    gl.deleteTexture(tex.picture);
+    gl.deleteTexture(tex.relief);
+  }
+
+  textures(i: number): { picture: WebGLTexture; relief: WebGLTexture } {
+    return this.tex.get(i)!;
+  }
+
+  /** a trunk's picture and relief as textures (the relief is data: mipmapped like a picture, the normals average out
+   * with distance) */
+  private upload1(gl: GL, i: number): void {
+    const t = this.pictures.get(i)!;
+    this.tex.set(i, { picture: texture(gl, t.picture, 'clamp', 'clamp'), relief: texture(gl, t.relief, 'clamp', 'clamp') });
+  }
+}
+
+export class TrunkLayer implements Layer {
   /** the meshes one after the other (TREE_COLS + 1 columns of TREE_ROWS each); the canopy's shade bake reads their
    * bounds */
   readonly verts = new Float32Array(TREES_MAX * TREE_VERTS * TREE_STRIDE);
@@ -56,14 +121,12 @@ export class TrunkLayer implements Layer {
   private wireIdx = 0;
   /** how many trees the forest has */
   private count = 0;
-  /** the trunks the forest stands (and the one easing in), and their pictures and reliefs as textures (by TRUNKS
-   * index; dropTrunks frees the others) */
-  private trunks = new Map<number, Trunk>();
-  private tex = new Map<number, { picture: WebGLTexture; relief: WebGLTexture }>();
-  /** the moss carpets' colour matched to the floor strip's moss: what climbs the foot */
-  private mossGain: RGB = [1, 1, 1];
+  /** the trunks it stands (TRUNKS indices), held in its kind, and the trees they are for */
+  private stands = new Set<number>();
+  private trees: readonly Tree[] | null = null;
 
-  /** the meshes, and the trunks' textures again after a lost context */
+  constructor(private kind: TrunkKind) {}
+
   setup(gl: GL): void {
     // pos xy, uv in the picture; per tree TREE_ROWS per column, a quad per cell; tree t's vertices and indices follow
     // tree t - 1's
@@ -89,51 +152,28 @@ export class TrunkLayer implements Layer {
     this.mesh = vao(gl, this.vbo, [2, 2], new Uint16Array(tidx));
     this.wireIdx = tlines.length / TREES_MAX;
     this.wireVao = vao(gl, this.vbo, [2, 2], new Uint16Array(tlines));
-    this.tex.clear();
-    for (const [i, t] of this.trunks) this.tex.set(i, this.textures(gl, t));
   }
 
-  /** the moss climbing the foot matches the floor strip's moss (rows 15–50 %: under the tufts, above the soil) */
-  upload(_gl: GL | null, a: Assets): void {
-    const carpets = [a['moss-0'], a['moss-1'], a['moss-2'], a['moss-3']].map((m) => meanColor(m, 0, 1));
-    this.mossGain = gain(meanColor(a.ground, 0.15, 0.5), carpets, 0.5, 1.5);
-  }
-
-  /** trunks as they arrive (assets.ts: fetchTrunks), as textures: their pictures and reliefs (data: mipmapped like a
-   * picture, the normals average out with distance). A ground may only be set once its trunks are here */
-  addTrunks(gl: GL | null, trunks: Map<number, Trunk>): void {
-    for (const [i, t] of trunks) {
-      if (this.trunks.has(i)) continue;
-      this.trunks.set(i, t);
-      if (gl) this.tex.set(i, this.textures(gl, t));
-    }
-  }
-
-  private textures(gl: GL, t: Trunk): { picture: WebGLTexture; relief: WebGLTexture } {
-    return { picture: texture(gl, t.picture, 'clamp', 'clamp'), relief: texture(gl, t.relief, 'clamp', 'clamp') };
-  }
-
-  /**
-   * Frees the textures of the trunks `g` doesn't stand, once it is all that is shown: a trunk is 10 MB or more on the
-   * GPU, and each new text stands others. One that comes back is uploaded again from assets.ts' cache (a few ms).
-   */
-  dropTrunks(gl: GL | null, g: Ground): void {
-    const keep = new Set(g.trees.map((t) => t.trunk));
-    for (const [i, tex] of this.tex) {
-      if (keep.has(i)) continue;
-      gl?.deleteTexture(tex.picture);
-      gl?.deleteTexture(tex.relief);
-      this.tex.delete(i);
-      this.trunks.delete(i);
-    }
+  dispose(gl: GL | null): void {
+    freeMesh(gl, this.vbo, this.mesh, this.wireVao);
+    for (const i of this.stands) this.kind.release(gl, i);
+    this.stands.clear();
   }
 
   /**
    * The meshes, one after the other: each its picture at its size, mirrored or not, its foot standing in the floor
    * (treeAt). Above KNEE it leans by its tilt (a shear: the foot stays on the floor); below, each column bends toward
-   * the floor under it, so the foot follows a slope instead of floating over one side of it.
+   * the floor under it, so the foot follows a slope instead of floating over one side of it. The trunks it stands are
+   * held in its kind (the new ones first, so one standing in both forests stays).
    */
   build(g: Ground, gl: GL | null): void {
+    if (g.trees !== this.trees) {
+      this.trees = g.trees;
+      const want = new Set(g.trees.map((t) => t.trunk));
+      for (const i of want) if (!this.stands.has(i)) this.kind.hold(gl, i);
+      for (const i of this.stands) if (!want.has(i)) this.kind.release(gl, i);
+      this.stands = want;
+    }
     const v = this.verts;
     this.count = g.trees.length;
     g.trees.forEach((t, n) => {
@@ -174,12 +214,12 @@ export class TrunkLayer implements Layer {
     const gl = ctx.gl;
     const tr = ctx.p.tree;
     if (!ctx.follows) {
-      tr.use(ctx.common, { uSink: SINK, uMossGain: this.mossGain });
+      tr.use(ctx.common, { uSink: SINK, uMossGain: this.kind.mossGain });
       gl.bindVertexArray(this.mesh);
     }
     const n = ctx.tree;
     const t = ctx.ground.trees[n]!;
-    const tex = this.tex.get(t.trunk)!;
+    const tex = this.kind.textures(t.trunk);
     tr.set({
       uTree: tex.picture,
       uRelief: tex.relief,

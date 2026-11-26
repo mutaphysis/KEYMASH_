@@ -1,8 +1,10 @@
 // MYCELIUM_'s picture is made of layers: each a part of the forest (the sky, the hill, the floor, the trunks, what lies
-// buried, …) that builds its meshes when a forest is set, may work on the CPU each frame and draws at the places in
-// painter's order it declares. render.ts (ForestRenderer) keeps what they share: the camera, the target, the programs,
-// the canopy and its shade map, the frame loop over the anchors, post and the wireframe. A new feature is a new layer
-// file in layers/ and one line in the renderer's list, instead of fields, a build step and draws spliced into one class.
+// buried, …) that builds its meshes for a forest, may work on the CPU each frame and draws at the places in painter's
+// order it declares. A forest drawn is a slice (slice.ts): one per Ground, with a layer of every kind, the canopy, its
+// shade map and its own clock; two can exist at once (one zooming away into the fog, the next coming out of it).
+// What every slice shares lives once per renderer: each kind's pictures as textures (LayerKind), the programs, the
+// climate, the target. render.ts (ForestRenderer) keeps those, the camera, the frame loop over the slices, post and
+// the wireframe. A new feature is a new file in layers/ and one line in the renderer's list of kinds.
 import type { GL, Value } from '../../engine/gl';
 import type { Assets } from './assets';
 import type { ClimateNow, RGB } from './climate';
@@ -63,12 +65,12 @@ export type TreeAnchor = 'tree.behind' | 'tree.trunk' | 'tree.front';
 export const TREE_ANCHORS: readonly TreeAnchor[] = ['tree.behind', 'tree.trunk', 'tree.front'];
 export const isTreeAnchor = (a: Anchor): a is TreeAnchor => a.startsWith('tree.');
 
-/** the one clock every layer and the renderer take time from */
+/** a slice's clock: every layer and the renderer take time from one (each slice its own, ticking together) */
 export interface Clock {
-  /** seconds drawn so far, and this frame's step */
+  /** seconds drawn so far, and this frame's step: the same in every slice */
   time: number;
   dt: number;
-  /** seconds since the forest drawn was set (setGround): growth starts here */
+  /** seconds since the slice was made: growth starts here, and grows only with it */
   age: number;
   /** prefers-reduced-motion, read once: nothing moves on its own (a layer reads this, never matchMedia) */
   readonly gentle: boolean;
@@ -77,14 +79,14 @@ export interface Clock {
 /**
  * What a frame's programs share: each takes the ones it declares (Program.use). One owner per group, so no two
  * layers write the same value:
- *   camera                 uCam (camera.glsl): the renderer, each frame
+ *   camera                 uCam (camera.glsl): the slice drawn, its view of the camera (slice.ts, SliceView)
  *   climate                uSkyHigh, uSkyLow, uLight, uTint, uDeep (env.glsl): the renderer, from airOf each frame
- *   the ground drawn       uDrift, uBands (noise, soil.glsl): the renderer, each frame
- *   the shade map          uShadeMap, uShadeRect, uShadeGrid (shademap.glsl): the renderer
+ *   the ground drawn       uDrift, uBands (noise, soil.glsl): the slice drawn
+ *   the shade map          uShadeMap (the slice drawn), uShadeRect, uShadeGrid (shademap.glsl)
  *   the floor              uStrip, uCellSeed (strip.glsl: the floor's strip unless a program sets its own, as the hill
- *                          and the crowns do), uGroundAt, uGroundCols, uLift, uMossV (groundat.glsl), uSoil, uSoilTile,
+ *                          and the crowns do), uGroundCols, uLift, uMossV (groundat.glsl), uSoil, uSoilTile,
  *                          uSoilGain (soil.glsl), uEarth (the soil's colour), uMossFill, uMossTile (mossfill.glsl):
- *                          the ground layer (layers/ground.ts)
+ *                          the ground's kind (layers/ground.ts); uGroundAt, the slice's floor: its ground layer
  */
 export type Shared = {
   uCam: Float32Array;
@@ -121,11 +123,12 @@ export interface View {
   aspect: number;
 }
 
-/** what a layer draws with. One object, refreshed each frame; valid during draw() and wire() only */
+/** what a layer draws with: its slice's, refreshed each frame; valid during draw() and wire() only */
 export interface DrawCtx {
   gl: GL;
   p: Programs;
   common: Shared;
+  /** its slice's clock */
   clock: Clock;
   /** the climate as it is now. The season, the time of day and the weather go on while a forest stands (climate.ts
    * steps them), so a layer reads them here, never from the ground (its `climate` and `crown.season` are where the
@@ -133,6 +136,7 @@ export interface DrawCtx {
   climate: ClimateNow;
   /** the ground drawn: during an edit, on its way to the new one (mixGround) */
   ground: Ground;
+  /** the slice's view of the camera: what uCam holds */
   view: View;
   /** a vertex array with nothing in it, for the full-screen triangle (screen.vert) */
   empty: WebGLVertexArrayObject;
@@ -146,6 +150,16 @@ export interface DrawCtx {
   at(anchor: Anchor, tree?: number): void;
 }
 
+/** what a layer's frame() sees: its slice's clock (the source of all growth: age), the climate, the ground, and where
+ * it reports how far the slice has come, by name ('<layer id>.<what>', 0 … 1: e.g. 'hyphae.coverage'), for whoever
+ * decides when to move on to the next slice */
+export interface FrameCtx {
+  clock: Clock;
+  climate: ClimateNow;
+  ground: Ground;
+  metrics: Map<string, number>;
+}
+
 /** debug wireframe: one colour per shader or material (straight RGBA); `tris` per draw, as drawn */
 export interface WireMaterial {
   name: string;
@@ -154,28 +168,38 @@ export interface WireMaterial {
 }
 
 /**
- * A part of the picture. The renderer calls, in this order: setup() (again after a lost context came back: every GL
- * object went with the old one, so it makes them anew; the renderer lives as long as the page, so there is no other
- * teardown), upload() once the pictures are here (again after setup), build() on every ground (a new forest, and each
- * frame while an edit eases it in), then per frame frame() and draw() at each of its anchors. A layer draws
- * premultiplied over what lies behind (the frame turns that blend on), tested against the canopy's depth, writing none.
- * Its programs are entries of PROGRAMS (shaders/index.ts).
+ * A kind of layer, once per renderer: where its layers draw, and what all of them share, made from the mode's
+ * pictures. setup() comes first and again after a lost context came back (every GL object went with the old one: it
+ * makes anew what it held), upload() once the pictures are here (again after setup; gl null while the context is
+ * lost), slice() makes the layer of a new slice. Its programs are entries of PROGRAMS (shaders/index.ts).
  */
-export interface Layer {
+export interface LayerKind {
   readonly id: string;
-  /** where it draws (ANCHORS); a tree anchor is called once per tree, back to front */
+  /** where its layers draw (ANCHORS); a tree anchor is called once per tree, back to front */
   readonly anchors: readonly Anchor[];
   setup(gl: GL): void;
-  /** the mode's pictures as textures (gl null while the context is lost: setup and upload come again) */
-  upload?(gl: GL | null, a: Assets): void;
-  /** a ground: its meshes (gl null without a context: the CPU side only, the upload comes with the next build) */
+  upload(gl: GL | null, a: Assets): void;
+  slice(): Layer;
+}
+
+/**
+ * A kind's layer in one slice. setup() makes its GL objects (again after a lost context), build() fills them for a
+ * ground (the slice's, and each frame while an edit eases it in; gl null without a context: the CPU side only),
+ * frame() is its work on the CPU each frame, draw() runs at each of its anchors: premultiplied over what lies behind
+ * (the frame turns that blend on), tested against the canopy's depth, writing none. dispose() frees its GL objects
+ * and lets go of what it held of its kind's (gl null when the context is lost).
+ */
+export interface Layer {
+  setup(gl: GL): void;
   build(g: Ground, gl: GL | null): void;
-  /** the frame's work on the CPU, before anything is drawn */
-  frame?(clock: Clock, climate: ClimateNow, g: Ground): void;
+  /** its slice's values in the shared uniforms, before the slice draws (the ground's floor at a point) */
+  bind?(common: Shared): void;
+  frame?(f: FrameCtx): void;
   draw(at: Anchor, ctx: DrawCtx): void;
   /** its materials in the wireframe's legend, and their edges (the wire program, over the finished picture) */
   legend(clock: Clock): WireMaterial[];
   wire(ctx: DrawCtx): void;
+  dispose(gl: GL | null): void;
 }
 
 /** a mesh's edges in one colour, for wire(): the wire program over `vao`'s line indices from `first`, `count` of them */
@@ -184,4 +208,18 @@ export function edges(ctx: DrawCtx, vao: WebGLVertexArrayObject | null, color: R
   ctx.p.wire.use(ctx.common, { uColor: color });
   gl.bindVertexArray(vao);
   gl.drawElements(gl.LINES, count, gl.UNSIGNED_SHORT, first * 2);
+}
+
+/** frees a mesh: its vertex buffer and its vertex arrays with their index buffers (gl.ts' vao() makes one each, held
+ * by the array as its element binding). Nothing with a lost context: everything went with it */
+export function freeMesh(gl: GL | null, vbo: WebGLBuffer | null, ...vaos: (WebGLVertexArrayObject | null)[]): void {
+  if (!gl || gl.isContextLost()) return;
+  for (const v of vaos) {
+    if (!v) continue;
+    gl.bindVertexArray(v);
+    gl.deleteBuffer(gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING) as WebGLBuffer | null);
+    gl.bindVertexArray(null);
+    gl.deleteVertexArray(v);
+  }
+  gl.deleteBuffer(vbo);
 }
