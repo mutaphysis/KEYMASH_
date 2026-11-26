@@ -3,18 +3,39 @@
 // (through the soil and the surface registries, or another feature's data), so features build on each other instead
 // of each being handed a few arrays and ignoring the rest. Pure and DOM-free.
 //
-// Contract (integration.md, section 5.1). Phase 0 implements it with the features main has (buried, trees, crown);
-// every later feature is one more Feature in FEATURES.
+// Contract (integration.md, section 5.1). Phase 0 implements it with the features main has (buried, trees, crown,
+// climate); every later feature is one more Feature in FEATURES. A world is one slice of the text's forest: the
+// session moves on to further slices, each another forest, while the climate goes on across them.
+//
+// Nothing here reads ground.ts's values at the top level: ground.ts reads the world through readWorld.
+import { hash, mulberry32 } from '../../lang/rng';
+import { readBuried } from './buried';
+import type { Buried } from './buried';
+import { CALM, readClimate } from './climate';
 import type { Climate } from './climate';
-import type { Words } from './lexicon';
-import type { SoilSpace, Surface } from './space';
+import { readCrown, treeSeason } from './crown';
+import type { Crown } from './crown';
+import { heightAt, readTerrain, TREE_SINK, WORLD } from './ground';
 import type { Terrain } from './ground';
+import { readWords } from './lexicon';
+import type { Words } from './lexicon';
+import { createSoil, createSurface } from './space';
+import type { SoilSpace, Surface } from './space';
+import { readTrees, TREE_SCALE, TRUNKS, trunkFrame } from './trees';
+import type { Tree } from './trees';
 
 /** the stages, in the order they run; features of one stage run in FEATURES order, `after` may only name earlier ones */
 export const STAGES = ['terrain', 'flora', 'climate', 'soil', 'surface', 'fauna'] as const;
 export type Stage = (typeof STAGES)[number];
 
-/** one feature of the forest: a pure reader that claims the space it takes while it reads */
+/**
+ * One feature of the forest: a pure reader that claims the space it takes while it reads.
+ *
+ * The climate it sees is where the forest starts: the climate runs on from there while the forest is shown (day and
+ * night, weather, the season turning). So what looks different by climate (leaf colour, wetness, snow on top, light)
+ * is not read into a feature's data when it can be worked out while drawing from the climate then; a feature reads
+ * the climate only for what is placed once (where things stand, how many there are).
+ */
 export interface Feature<D = unknown> {
   /** unique; also names its random stream by default */
   readonly id: string;
@@ -27,15 +48,237 @@ export interface Feature<D = unknown> {
 /** what a feature sees while it reads */
 export interface World {
   readonly src: string;
+  /** which slice of the text's forest this is: 0 the first, today's; each further one a forest of its own */
+  readonly slice: number;
   readonly words: Words;
-  /** a random stream of the text's own for `name`: the same sequence for the same text and name, whatever else the
-   * world reads or in which order. A fresh stream each call */
+  /** a random stream of the text's own for `name` in this slice: the same sequence for the same text, slice and
+   * name, whatever else the world reads or in which order. A fresh stream each call */
   stream(name: string): () => number;
   readonly terrain: Terrain;
-  /** the climate's targets: set once the climate stage has run (reading it earlier throws) */
+  /** the climate the forest starts in: set once the climate stage has run (reading it earlier throws) */
   readonly climate: Climate;
+  /** the session's climate as it is now, when this slice comes after another (the climate goes on across slices),
+   * else null: the first slice's climate comes from the text */
+  readonly ongoing: Climate | null;
   readonly soil: SoilSpace;
   readonly surface: Surface;
   /** what feature f read: f must have run already (an earlier stage or listed in `after`), else it throws */
   get<D>(f: Feature<D>): D;
+}
+
+/** a world read to its end: `get` takes any feature that ran; `parts` is what each read, by id */
+export interface WorldRead extends World {
+  readonly parts: ReadonlyMap<string, unknown>;
+}
+
+/** what else a world is read from than its text: which slice, the climate going on (see World), its features */
+export interface WorldOptions {
+  slice?: number;
+  ongoing?: Climate | null;
+  features?: readonly Feature[];
+}
+
+/** the salts main's readers had before streams had names: kept, so the first slice of every forest stays what it
+ * was. The terrain draws from the text's main stream. A Map, not an object: any name may be asked for, 'constructor'
+ * too. Never changed */
+const LEGACY: ReadonlyMap<string, number> = new Map([
+  ['terrain', 0],
+  ['buried', 0x9e3779b9],
+  ['trees', 0x27d4eb2f],
+  ['crown', 0x85ebca6b],
+]);
+
+/** the salt of stream `name` in a slice: in the first a legacy one, else a hash of the name (FNV-1a, like the text's
+ * own); in a later one a hash of the slice and the name, legacy ones too, so it is another forest. Two names share a
+ * stream only if their hashes collide, which the tests rule out for FEATURES */
+export function saltOf(name: string, slice = 0): number {
+  return slice === 0 ? (LEGACY.get(name) ?? hash(name)) : hash(`${slice}\u0000${name}`);
+}
+
+/** what a part of the forest is, from its feature */
+export function partOf<D>(g: { parts: ReadonlyMap<string, unknown> }, f: Feature<D>): D {
+  if (!g.parts.has(f.id)) throw new Error(`world: ${f.id} wasn't read`);
+  return g.parts.get(f.id) as D;
+}
+
+/** one V per entry of a tuple: tsc checks a table has an entry for each */
+type Each<T extends readonly unknown[], V> = { readonly [K in keyof T]: V };
+/** a trunk's foot where it meets the floor, left and right of its anchor in library units (unmirrored): the
+ * pictures' opaque columns TREE_SINK over the anchor at TREE_SCALE, measured once off the atlases, in TRUNKS order */
+const FEET: Each<typeof TRUNKS, readonly [number, number]> = [
+  [-150, 169],
+  [-114, 124],
+  [-119, 130],
+  [-64, 85],
+  [-94, 91],
+  [-106, 109],
+  [-120, 122],
+  [-105, 105],
+  [-107, 95],
+  [-120, 117],
+  [-112, 114],
+  [-109, 109],
+  [-127, 126],
+  [-119, 116],
+];
+/** a tree stands in front (its bark a walk) when it is less than this far back (Tree.depth): those further back are
+ * hazy and small, a walker on them would stand out */
+const FRONT = 0.5;
+/** the bark's walk ends this far under the lowest leaves over its trunk (view units): the crown's wobble and the
+ * fringe hanging from its outline */
+const BARK_GAP = 60;
+
+export const TREES: Feature<Tree[]> = {
+  id: 'trees',
+  stage: 'flora',
+  read(w) {
+    const trees = readTrees(w.stream('trees'), WORLD.x0, WORLD.x1);
+    for (const t of trees) {
+      const k = TREE_SCALE * t.scale;
+      const [l, r] = FEET[t.trunk]!;
+      w.surface.claim('trunk', 'trees', t.x + (t.flip ? -r : l) * k, t.x + (t.flip ? -l : r) * k);
+    }
+    return trees;
+  },
+};
+
+export const CROWN: Feature<Crown> = {
+  id: 'crown',
+  stage: 'flora',
+  after: ['trees'],
+  // the crown lays the bark's walks: it alone knows how low its leaves hang over each trunk
+  read(w) {
+    const trees = w.get(TREES);
+    const crown = readCrown(w.stream('crown'), trees, WORLD.x0, WORLD.x1);
+    const feet = w.surface.claims.filter((c) => c.kind === 'trunk' && c.owner === 'trees');
+    trees.forEach((t, i) => {
+      if (t.depth >= FRONT || !feet[i]) return;
+      // the trunk's top as render.ts places it (treeAt): its foot TREE_SINK under the floor, leaning by a shear
+      const floor = heightAt(w.terrain, t.x);
+      const f = trunkFrame(t);
+      const h = f.ay * f.s * TREE_SCALE * t.scale * t.stretch;
+      const top = floor - TREE_SINK + h * Math.cos(t.tilt);
+      // the lowest underside of its pieces over the trunk (each a superellipse under its centre, crown.ts)
+      let low = top;
+      for (const p of crown.pieces) {
+        // the trunk, from the piece's centre, in its half widths
+        const u = Math.abs(p.dx / (p.dx > 0 ? p.left : p.right));
+        if (p.tree !== i || u >= 1) continue;
+        const ry = p.ry * TREE_SCALE;
+        low = Math.min(low, top + p.bottom * TREE_SCALE + ry - ry * (1 - u ** p.round) ** (1 / p.round));
+      }
+      const up = Math.max(0, (low - BARK_GAP - floor) / Math.cos(t.tilt));
+      w.surface.walk(feet[i].id, new Float32Array([t.x, floor, t.x + up * Math.sin(t.tilt), floor + up * Math.cos(t.tilt)]));
+    });
+    return crown;
+  },
+};
+
+/** a climate of its own, so the world's isn't the one the session keeps changing */
+const copyClimate = (c: Climate): Climate => ({ ...c, sun: { ...c.sun }, wind: { ...c.wind } });
+
+/** the forest's climate at its start: the first slice's from the text, a later one's the session's as it is now (it
+ * goes on across slices). The one place weather and words may move the season the crown drew: the crown turns to it
+ * (render.ts reads its season from the crown) */
+export const CLIMATE: Feature<Climate> = {
+  id: 'climate',
+  stage: 'climate',
+  read(w) {
+    const crown = w.get(CROWN);
+    const climate = w.ongoing ? copyClimate(w.ongoing) : readClimate(w, crown.season);
+    if (climate.season !== crown.season) {
+      crown.season = climate.season;
+      crown.seasons = w.get(TREES).map((t) => treeSeason(climate.season, t));
+    }
+    return climate;
+  },
+};
+
+export const BURIED: Feature<Buried[]> = {
+  id: 'buried',
+  stage: 'soil',
+  read: (w) => readBuried(w.stream('buried'), w.terrain.bands, WORLD.x0, WORLD.x1, w.soil),
+};
+
+/** every feature of the forest, in the order they run within their stage */
+export const FEATURES: readonly Feature[] = [TREES, CROWN, CLIMATE, BURIED];
+
+/** features in the order they run, checked: ids unique, every `after` known and run earlier */
+function plan(features: readonly Feature[]): Feature[] {
+  const ids = new Set<string>();
+  for (const f of features) {
+    if (ids.has(f.id)) throw new Error(`world: two features are called ${f.id}`);
+    ids.add(f.id);
+  }
+  const stage = (f: Feature) => STAGES.indexOf(f.stage);
+  const order = features.map((f, i) => [f, i] as const).sort(([a, i], [b, j]) => stage(a) - stage(b) || i - j);
+  const ran = new Set<string>();
+  for (const [f] of order) {
+    for (const a of f.after ?? []) {
+      if (!ids.has(a)) throw new Error(`world: ${f.id} runs after ${a}, which isn't a feature`);
+      if (!ran.has(a)) throw new Error(`world: ${f.id} runs after ${a}, which runs later (a later stage, later in its stage, or a cycle)`);
+    }
+    ran.add(f.id);
+  }
+  return order.map(([f]) => f);
+}
+
+/** one slice of a text's forest: its terrain, then every feature by stage. Slice 0 (the default) is the forest the
+ * text always had; a later slice is another, as fixed by the text and its number, in the climate going on. Each
+ * world holds everything it read itself (nothing here is shared between worlds), so two slices can stand at once */
+export function readWorld(src: string, { slice = 0, ongoing = null, features = FEATURES }: WorldOptions = {}): WorldRead {
+  const order = plan(features);
+  const seed = hash(src);
+  const terrain = readTerrain(mulberry32(seed ^ saltOf('terrain', slice)));
+  const parts = new Map<string, unknown>();
+  const stageOf = new Map<string, number>();
+  let climate: Climate | null = null;
+  const base = {
+    src,
+    slice,
+    words: readWords(src),
+    stream: (name: string) => mulberry32(seed ^ saltOf(name, slice)),
+    terrain,
+    ongoing,
+    soil: createSoil(terrain),
+    surface: createSurface(terrain),
+  };
+  const climateOf = () => {
+    if (!climate) throw new Error('world: the climate is read in the climate stage, after this');
+    return climate;
+  };
+  // once the climate stage is over the world has its climate (if no feature read one: the one going on, or calm)
+  const settle = () => (climate ??= (parts.get(CLIMATE.id) as Climate | undefined) ?? copyClimate(ongoing ?? CALM));
+  // what `reader` may get: anything that ran, for the finished world; else an earlier stage, or listed in its after
+  const getter =
+    (reader: Feature | null) =>
+    <D>(f: Feature<D>): D => {
+      if (!parts.has(f.id)) throw new Error(`world: ${f.id} hasn't run${reader ? ` before ${reader.id}` : ''}`);
+      if (reader && !(stageOf.get(f.id)! < STAGES.indexOf(reader.stage) || reader.after?.includes(f.id)))
+        throw new Error(`world: ${reader.id} reads ${f.id}, which is in its stage but not in its after`);
+      return parts.get(f.id) as D;
+    };
+  const done = STAGES.indexOf('climate');
+  for (const f of order) {
+    const s = STAGES.indexOf(f.stage);
+    if (s > done) settle();
+    const view: World = {
+      ...base,
+      get climate() {
+        return climateOf();
+      },
+      get: getter(f),
+    };
+    parts.set(f.id, f.read(view));
+    stageOf.set(f.id, s);
+  }
+  settle();
+  return {
+    ...base,
+    get climate() {
+      return climateOf();
+    },
+    get: getter(null),
+    parts,
+  };
 }
