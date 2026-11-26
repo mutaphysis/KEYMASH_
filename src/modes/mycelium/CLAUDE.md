@@ -34,10 +34,13 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
 - `buried.ts` — `readBuried()` → treasures (the treasure and crystals sheets, gems as likely as any piece) and bare
   stones as manifest frames at x + depth below the floor, sized by the manifest's `s`, never overlapping (`reach`),
   at most `BURIED_MAX` / `TREASURE_MAX`.
-- `far.ts` — `readFar(r, trees, x0, x1)` → the far woods behind the forest: `FAR_ROWS` back to front (depth, gap
-  range, blur, fog), each row's trees across all it can show (`FAR_REACH`; at most `FAR_MAX` in all), each one of the
-  trunks the forest stands, mirrored, sized, stretched, its foot about the row's floor; in the row's own units: a row
-  at depth d shows at cam + (x − cam) / d, the camera having no perspective.
+- `far.ts` — `readFar(r, trees, x0, x1)` → `FarWoods`: `FAR_ROWS` back to front (depth, gap range, blur, fog), each
+  row's trees across all it can show (`FAR_REACH`; at most `FAR_MAX` in all), each one of the trunks the forest
+  stands, mirrored, sized, stretched (read first, so they stay where they stood); then each row's `FarFloor` (three
+  long waves, `farFloorAt`; how far its line swings, its moss top dips and softens: `FAR_SWING`, `FAR_RAG`,
+  `FAR_SOFT`, #defined into the shaders) and every tree's foot under the lowest ragged top across its picture
+  (`farBox`). In the row's own units: a row at depth d shows at cam + (p − cam) / d, the camera having no
+  perspective, so a foot buried there is buried in every view (a test holds it).
 - `lexicon.ts` — `readWords(src)` → the `Effect`s a text names and how often, one table of English and German words
   and emoji for every feature; which effect wins is readClimate's.
 - `climate.ts` — the session's climate as a deterministic simulation.
@@ -143,16 +146,19 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
 - `layers/`
   - `sky.ts` — the sky worked out at 1/`SKY_DOWN` of the canvas in `prepare` into a target of its own, `uSky` in
     `Shared`, shown full screen by `skyShow`.
-  - `far.ts` — `FarKind`, given the trunks' kind: per slice a quad per far tree, laid out once per forest
-    (`partOf(g, FAR)`), a draw per trunk per row fading into `uSky`, its trunks held in the trunks' kind; `wireFar`
-    its edges.
+  - `far.ts` — `FarKind`, given the trunks' kind: per slice a quad per far tree and a mesh per row's floor
+    (`FLOOR_COLS` columns, three vertices each: over the line, on it, its foot, which `farfloor.vert` lowers only to
+    where the forest floor or the row in front covers it), laid out once per forest (`partOf(g, FAR)`); row by row
+    from the back a draw per trunk group, then the row's floor, all opaque and fading into `uSky`; its trunks held
+    in the trunks' kind; `wireFar` / `wireFarFloor` their edges.
   - `ridge.ts`; `ground.ts` (also owns the floor's shared uniforms: strip, soils, moss carpets; `uGroundAt` per
     slice); `trunks.ts` (`TrunkKind`: the trunks' pictures, counted textures; `treeAt()`, `HAZE`); `buried.ts`
     (`PASS`).
   - `curve.ts` the strip-along-a-curve mesh helpers, `picture.ts` `meanColor` (each band of a picture measured once)
     and `gain`.
 - `shaders/` — one GLSL piece per file, `#include`d and compiled by `src/engine/shaders.ts`.
-  - `index.ts` `#define`s `CROWN_PIECES` and `CROWN_OPAQUE` from crown.ts and the wind's tuning (`WIND_DEFINES`)
+  - `index.ts` `#define`s `CROWN_PIECES` and `CROWN_OPAQUE` from crown.ts, the far floors' `FAR_SWING`, `FAR_RAG`,
+    `FAR_SOFT` and the furthest row's depth `FAR_BACK` from far.ts, and the wind's tuning (`WIND_DEFINES`)
     from wind.ts, and pairs the stages in `PROGRAMS` (a new program: one entry; one whose stage calls `lit()` goes
     into `LIT`, which also makes its `<name>Weather` variant with `WEATHER` defined: `withWeather(p)` swaps those in,
     and slice.ts draws with them while `weathered(climate)` (night, wet or snow), so a calm forest runs no weather
@@ -168,11 +174,14 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     `WEATHER` variant night, wet (soak band, drops, bark sheen) and snow; `flecks()` the sun flecks' hook, nothing
     yet.
   - `air` (the air's colour at a height: sky and haze); `sky` (`skyAt(screen, world)`: the air toward a glow where
-    `uSunDir` points, as strong as `uSunStrength`, the moon's by night; the far floors' mist band drifting with
-    `uWindDrift`, thicker in `uFog`; `far.frag` fades its trunks into exactly it).
+    `uSunDir` points, as strong as `uSunStrength`, the moon's by night; a mist band along the furthest far floor
+    (`FAR_BACK`), its crest rounded (`MIST_CREST`) so its falloffs above and below meet without a crease, drifting
+    with `uWindDrift`, thicker in `uFog`); `far` (what the far trunks and floors share: `skyBehind`, the sky's own
+    texels from `uSky`; `farMist`, the mist lying on a row's floor).
   - `soil` (horizons), `mossfill` (hex-tiled moss carpets), `strip` (a ground strip in 1D Voronoi cells, no mirror
-    axes; `uCellSeed` per layer; `stripUp`: how much it faces up at a row, for snow), `groundat` (the floor and its
-    strip texel and row at any world point, from the ground mesh's columns as a float texture).
+    axes; `uCellSeed` per layer; `stripUp`: how much it faces up at a row, for snow), `floorat` (the forest floor's
+    curve at any x, from the ground mesh's columns as a float texture; any stage), `groundat` (that and the strip's
+    texel and row at any world point; fragment stages).
   - `ribbon` — what ribbon.ts' meshes' shaders share, any stage: `ribbonTip` growth by path length with a tapered
     tip, `ribbonPos` a vertex moved in toward the line, `ribbonDist` the distance from a stretch of the line with
     round ends, `ribbonCover` the line antialiased (fwidth passed in), `ribbonMargin` its margin fading; the attribute
@@ -181,7 +190,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     skipping pieces that can't reach a pixel: used by `shade.frag` to bake and by `crown.frag` for `pieceSd`),
     `shademap` (`shadeAt(p, layer)`), `leaves` (leaf fill, per-kind season palettes), then each stage's `main()`;
     `veil` / `fade` a slice thinning into the air or laid over the others; `wire.*` for the debug wireframe,
-    `wireFar` the far trees' edges.
+    `wireFar` / `wireFarFloor` the far trees' and floors' edges.
 - `player.ts` — drag/scroll pans, pinch/ctrl+scroll zooms; fetches a forest's trunks before showing it, an edit's
   once they arrive, the newest edit winning; in dev builds a grid corner button toggles the wireframe.
 
