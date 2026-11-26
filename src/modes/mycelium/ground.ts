@@ -8,6 +8,8 @@ import { readCrown } from './crown';
 import type { Crown } from './crown';
 import { readTrees } from './trees';
 import type { Tree } from './trees';
+import { CALM } from './climate';
+import type { Climate } from './climate';
 
 /** The world in view units (3.75 per cm, the assets' scale, ASSETS.md); y up, the forest floor near y = 0. 10 m wide.
  * Its top reaches a little into the tallest trees' crowns (render.ts, crown.ts): the view never goes above the trees. */
@@ -33,7 +35,12 @@ export interface Ground {
    * season; swapped like what lies buried */
   trees: Tree[];
   crown: Crown;
+  /** the climate the text asks for (climate.ts): swapped like the trees; the renderer eases its own toward the goal's */
+  climate: Climate;
 }
+
+/** the ground's shape alone: what the world's stages read before anything stands in it (world.ts) */
+export type Terrain = Pick<Ground, 'waves' | 'bumps' | 'bands' | 'drift' | 'moss' | 'ridge'>;
 
 /** how many view units apart the hill's cushions stand, how far they rise over the floor, how tall a dome is from
  * its foot (taller than it shows: only its rounded top clears the floor) */
@@ -87,7 +94,8 @@ export function readGround(src: string): Ground {
   const buried = readBuried(mulberry32(hash(src) ^ 0x9e3779b9), [b0, b1, b2], WORLD.x0, WORLD.x1);
   const trees = readTrees(mulberry32(hash(src) ^ 0x27d4eb2f), WORLD.x0, WORLD.x1);
   const crown = readCrown(mulberry32(hash(src) ^ 0x85ebca6b), trees, WORLD.x0, WORLD.x1);
-  return { waves, bumps, bands: [b0, b1, b2], drift, moss, ridge, buried, trees, crown };
+  const climate: Climate = { ...CALM, sun: { ...CALM.sun }, wind: { ...CALM.wind }, season: crown.season };
+  return { waves, bumps, bands: [b0, b1, b2], drift, moss, ridge, buried, trees, crown, climate };
 }
 
 /** cushion i's dome at x: its top, falling RIDGE_DOME to its foot as an ellipse over its half widths, so it ends at
@@ -142,5 +150,6 @@ export function mixGround(a: Ground, b: Ground, k: number): Ground {
     buried: k < 0.5 ? a.buried : b.buried,
     trees: k < 0.5 ? a.trees : b.trees,
     crown: k < 0.5 ? a.crown : b.crown,
+    climate: k < 0.5 ? a.climate : b.climate,
   };
 }
