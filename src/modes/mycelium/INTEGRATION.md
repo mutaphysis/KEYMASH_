@@ -459,6 +459,7 @@ from the demos and the feedback so far. "Unblocks" names what depends on it.
 | F13 | **13 beetles/ants + 06 snails** | L | medium (zoomed in) | A7 |
 | F14 | **10 moles** (needs a photographic mole) | M | low–medium | A3, A4 |
 | F15 | **18 earthworms** | M | low–medium | A3, A4 |
+| F16 | **Leaf fall and bare winter crowns** (user question, 26 Nov; plan only). Today every crown keeps its full, opaque canopy all year: winter only recolours it (birch pale ochre, oak brown, beech copper-tan, maple reddish brown). Real winter: birch and maple bare, beech holds dry leaves (marcescent, most on young trees and low boughs), oak some. Needs: leaf density per tree as a live function of the climate's season and its kind (thinning through autumn as F10's leaves fall, filling again in spring now that seasons turn), crowns that open (cut-out density in `crown.frag`, the body/fringe split and the shade map following density), and **bare branches** behind the leaves — the library has no crown or twig imagery (the canopy strips are leaves only, by design), so either new library pictures (scripts/forest/12-library.ts) or procedural branching; the sky, far woods (F3) and sunflecks (F6) show through bare crowns | L | high in winter | live season (done), F10, F3; new assets or procedural branches |
 
 ### Suggested order
 
@@ -486,7 +487,7 @@ item**. Nothing merges into `main`.
 | # | item | branch | state |
 | --- | --- | --- | --- |
 | 1 | A1 `lit()` in env.glsl | `mycelium/a1-lit` | merged, reviewed (calm pixels identical; weather in `*Weather` program twins; snow on the floor reads as a ribbon until F8) |
-| 2 | A2 one wind | `mycelium/a2-wind` | in progress |
+| 2 | A2 one wind | `mycelium/a2-wind` | merged (calm pixels identical; GPU = TS within 7e-6); **awaiting user review** |
 | 3 | A3 floor-relative ribbon builder | – | queued |
 | 4 | F3 far woods v2 + season air | – | queued |
 | 5 | F1 roots + hyphae (mycorrhizal net, coverage metric) | – | queued |
