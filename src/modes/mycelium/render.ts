@@ -106,6 +106,8 @@ export class ForestRenderer {
     uSoak: 0,
     uPack: 0,
     uSunStrength: 1,
+    uSunDir: [0, 1],
+    uFog: 0,
     uWindTime: 0,
     uWindDir: 1,
     uWindBreeze: 0,

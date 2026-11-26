@@ -119,14 +119,26 @@ A text naming none of these is a calm, dry summer afternoon in the crown's seaso
 
 From there the climate is a simulation, the session's rather than one forest's: the day and the year turn, the
 weather moves from spell to spell (clear, cloudy, foggy, rain or snow, storm), rain wets the surfaces and soaks into
-the soil, snow piles up. Each part moves at its rate in `ClimateRates`; for now every rate is 0 (`RATES`), and the air
-is daylight in any climate (the tables of `airOf`, season → time of day → weather → fog, all hold today's air). The
+the soil, snow piles up. Each part moves at its rate in `ClimateRates`; for now every rate is 0 (`RATES`). The
 surfaces answer the climate already (**Light** below): a text naming night, rain or snow starts the forest moonlit,
-wet or snowed on, under a day sky until the air tables are filled. An edit whose words read a different climate eases
-there in a few seconds (forward in time: from noon to the night goes through dusk; at once with reduced motion, which
-also stops the clocks); an edit that names the same climate leaves it running. A new slice of forest carries the
-climate over, wetness and snow included (`enterSlice`, `climateOf`), and a push (`ClimatePush`) can bend the weather
-for a while, fog while travelling, over the sky's own.
+wet or snowed on. An edit whose words read a different climate eases there in a few seconds (forward in time: from
+noon to the night goes through dusk; at once with reduced motion, which also stops the clocks); an edit that names
+the same climate leaves it running. A new slice of forest carries the climate over, wetness and snow included
+(`enterSlice`, `climateOf`), and a push (`ClimatePush`) can bend the weather for a while, fog while travelling, over
+the sky's own.
+
+**Air.** The colours every shader shares (`Air`: the sky high up and at the floor, the light's glow in the sky, the
+key light's tint on everything lit, the soil's darkness deep down) are composed in one place, `airOf`, every frame
+from the climate as it is then, in stages (`AIR_STAGES`): the season's air, mixed toward the time of day's, toward
+the weather's (overcast, rain, snow), paler by fog. So a snowy night or a rainy autumn dusk is one sum, and the air
+follows the year as it turns; nothing of it is baked into a forest. The season's air (`SEASON_AIR`, keyed around the
+year like `Climate.year`, mixed between neighbours, spring into summer across the turn of the year) comes from the
+far woods branch, after the research prototype's themes: summer green-gold, the turn amber, autumn's peak rust,
+winter a cool grey. Spring had none there (its seasons were the crown's, which has none): late spring, where the
+crown is fresh green again, is summer's air a third of the way back toward winter's (`SPRING_CHILL`), the green
+coming in under a light still cool and pale. The other stages have no air yet (`DAY[].air`, `WEATHER_AIR`, `FOG_AIR`
+are null until the night, rain, snow and fog ports fill them): a stage without one leaves the air as the season made
+it, rather than pulling it back toward a neutral daylight.
 
 **Wind.** One field over the whole forest (`wind.ts`, and the same formula in `shaders/wind.glsl`), so the gust that
 shakes leaves loose is the one that sways the crowns, bends the plants, quickens the sun flecks and slants the rain.
@@ -201,9 +213,12 @@ shade map, the floor's lookups), each group with one owner.
 crown, buried) builds a `Surface` (its colour; its kind, leaves, bark, soil or stone, under how much moss; where it is
 and how deep under the floor; how much it faces up and its normal, where it has one; its bright tips) and multiplies
 the shade it lies in afterwards. The climate reaches it through uniforms filled once a frame (`litOf`: `uNight`,
-`uWet`, `uSoak`, `uPack`, `uSunStrength`; `uMoon`; the wind's clock `uWindTime` from `windOf`):
+`uWet`, `uSoak`, `uPack`, `uSunStrength`; `uMoon`; the wind's clock `uWindTime` from `windOf`). `litOf` also fills
+what the sky reads besides the air: `uSunDir` (where the key light comes from, a unit vector toward it from the sun's
+slant: up and to the left in the afternoon, from the right in the morning, low at dusk; `sunDir`), the one sun every
+later light takes (the shade map, rays, flecks, glints), and `uFog`. What `lit()` makes of the climate:
 
-- **key light**: the air's tint (`uTint`) on the colour, as before;
+- **key light**: the air's tint (`uTint`, the season's: **Air** above) on the colour;
 - **night**: the colours drain toward grey, the key light turns to the moon's (`MOON`, dim blue-grey), and below
   the floor the soil's cut face falls into shadow (the trunks' feet with it, so they match the floor);
 - **wet**: one darkening for every surface (water fills the pores: dark parts darken most, colours deepen), moss wet

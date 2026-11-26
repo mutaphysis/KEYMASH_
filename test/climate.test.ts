@@ -7,8 +7,10 @@ import {
   enterSlice,
   litOf,
   readClimate,
+  SEASON_AIR,
   settled,
   stepClimate,
+  sunDir,
   TIMES,
   weathered,
   YEAR,
@@ -283,39 +285,100 @@ test('a new slice: the climate carries over, a re-target under way arrives', () 
   expect(climateOf(now)).toEqual(goal);
 });
 
-test('the air is daylight in Phase 0, whatever the state, written in place', () => {
+/** the air at a point in the year, the rest of `now` as it is */
+const airAt = (now: ClimateNow, year: number): Air => {
+  const out = air();
+  now.year = year;
+  airOf(now, out);
+  return out;
+};
+const AIR_KEYS = ['skyHigh', 'skyLow', 'light', 'tint', 'deep'] as const;
+/** the largest difference between two airs, over every colour and channel */
+const apart = (a: Air, b: Air) => Math.max(...AIR_KEYS.flatMap((k) => a[k].map((v, i) => Math.abs(v - b[k][i]!))));
+
+test("the season's air: each key exactly at its point in the year, mixed between, round the turn of the year", () => {
+  const now = settled(read(''));
+  expect(SEASON_AIR.map((k) => k.at)).toEqual([YEAR.summer, 1, YEAR.autumn, YEAR.winter, YEAR.spring]);
+  for (const k of SEASON_AIR) expect(airAt(now, k.at)).toEqual(k.air);
+  // the deep soil is the same all year; summer is not the neutral daylight any more, and no two seasons alike
+  for (const k of SEASON_AIR) expect(k.air.deep).toEqual(AIR.deep);
+  expect(apart(SEASON_AIR[0]!.air, AIR)).toBeGreaterThan(0.05);
+  for (const [i, a] of SEASON_AIR.entries()) for (const b of SEASON_AIR.slice(i + 1)) expect(apart(a.air, b.air)).toBeGreaterThan(0.03);
+  // spring: summer's a third of the way back toward winter's
+  const [summer, , , winter, spring] = SEASON_AIR.map((k) => k.air);
+  for (const c of AIR_KEYS)
+    for (let i = 0; i < 3; i++) expect(spring![c][i]!).toBeCloseTo(summer![c][i]! + (winter![c][i]! - summer![c][i]!) / 3, 12);
+  // halfway between two keys, halfway between their airs; spring runs on into summer across the turn of the year
+  const mid = airAt(now, 2.5);
+  for (const c of AIR_KEYS)
+    for (let i = 0; i < 3; i++) expect(mid[c][i]!).toBeCloseTo((SEASON_AIR[2]!.air[c][i]! + winter![c][i]!) / 2, 12);
+  const late = airAt(now, (YEAR.spring + 4) / 2);
+  for (const c of AIR_KEYS) for (let i = 0; i < 3; i++) expect(late[c][i]!).toBeCloseTo((spring![c][i]! + summer![c][i]!) / 2, 12);
+  // continuous all round: no jump between neighbouring points, nor across the wrap
+  const step = 1e-3;
+  let last = airAt(now, 0);
+  for (let y = step; y < 4; y += step) {
+    const a = airAt(now, y);
+    expect(apart(a, last)).toBeLessThan(2e-3);
+    last = a;
+  }
+  expect(apart(airAt(now, 4 - 1e-9), summer!)).toBeLessThan(1e-8);
+});
+
+test("the air is the season's whatever the day, the weather and fog, until their tables are filled; live, in place", () => {
   const out = air();
   const arrays = Object.values(out);
   const r = mulberry32(3);
+  const calm = settled(read(''));
   for (let i = 0; i < 500; i++) {
     const now = settled(read(['', 'night', 'winter storm at dusk', 'foggy morning', 'spring rain'][i % 5]!, r() * 3));
     now.year = r() * 4;
     now.day = r();
     stepClimate(now, now, 0, true, undefined, { weather: { fog: r(), cloud: r() }, weight: r() });
     airOf(now, out);
-    expect(out).toEqual(AIR);
+    // the season as the climate has it now, not as the text started it: the year turns while a forest stands
+    expect(out).toEqual(airAt(calm, now.year));
     expect(Object.values(out)).toEqual(arrays);
     expect(Object.values(out).every((a, k) => a === arrays[k])).toBe(true);
   }
 });
 
 test('lit(): calm leaves every surface as it was; night, rain and snow reach it from the climate', () => {
-  const lit = { uNight: -1, uWet: -1, uSoak: -1, uPack: -1, uSunStrength: -1 };
+  const lit = { uNight: -1, uWet: -1, uSoak: -1, uPack: -1, uSunStrength: -1, uSunDir: [0, 0] as [number, number], uFog: -1 };
   const calm = settled(read('under the spruces'));
   litOf(calm, lit);
-  expect(lit).toEqual({ uNight: 0, uWet: 0, uSoak: 0, uPack: 0, uSunStrength: 1 });
+  expect(lit).toMatchObject({ uNight: 0, uWet: 0, uSoak: 0, uPack: 0, uSunStrength: 1, uFog: 0 });
   expect(weathered(calm)).toBe(false);
   for (const [src, key] of [
     ['night', 'uNight'],
     ['rain', 'uWet'],
     ['rain', 'uSoak'],
     ['snow', 'uPack'],
+    ['morning', 'uFog'],
   ] as const) {
     const now = settled(read(src));
     litOf(now, lit);
     expect(lit[key]).toBeGreaterThan(0);
-    expect(weathered(now)).toBe(true);
+    if (key !== 'uFog') expect(weathered(now)).toBe(true);
   }
+});
+
+test('one sun: the light comes from where it leans away from, a unit vector, up and left in the afternoon', () => {
+  const dir: [number, number] = [0, 0];
+  const lit = { uNight: 0, uWet: 0, uSoak: 0, uPack: 0, uSunStrength: 0, uSunDir: dir, uFog: 0 };
+  const at = (src: string) => {
+    litOf(settled(read(src)), lit);
+    expect(lit.uSunDir).toBe(dir);
+    expect(Math.hypot(...dir)).toBeCloseTo(1, 12);
+    expect(dir[1]).toBeGreaterThan(0);
+    return dir[0];
+  };
+  // the afternoon's light leans right (slant 0.35): it comes from the upper left; the morning's from the right
+  expect(at('')).toBeCloseTo(-0.35 / Math.hypot(0.35, 1), 12);
+  expect(at('morning')).toBeGreaterThan(0);
+  expect(at('dusk')).toBeLessThan(-0.7);
+  sunDir(0, dir);
+  expect([Math.abs(dir[0]), dir[1]]).toEqual([0, 1]);
 });
 
 test('any text reads and runs to a sane climate', () => {
