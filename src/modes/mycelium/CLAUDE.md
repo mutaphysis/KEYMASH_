@@ -1,0 +1,204 @@
+# MYCELIUM_ — notes for working on the mode
+
+Under construction: the whole text → a photographic forest floor seen from the side. How it reads and draws:
+`README.md` here; the plan for porting the feature branches and its working queue: `INTEGRATION.md`. Shared
+conventions: the root `CLAUDE.md`.
+
+No language and no cheat-sheet cards yet. A new text needn't transition smoothly: the forest will later drop away and
+be recreated per text, so don't spend effort on smooth changes between texts.
+
+A new feature: a file in `layers/` (kind + layer), one entry in `kinds`, its programs in `PROGRAMS`, its wire colour
+in its legend; it reads the season and the weather from `ctx.climate`, never from the ground, and the wind from
+wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
+
+## Readers (pure)
+
+- `ground.ts` — `readGround(src)` → the curve's swells and mounds, soil horizon depths, noise drift, the moss hill
+  behind (`ridgeAt`: big elliptic moss cushions every `RIDGE_SPACING`, each top `RIDGE_RISE` over the floor, one
+  smaller, lower cushion in every gap, joined by a smooth maximum over a base sunk under the floor), what lies
+  buried, the trees and their canopy; `heightAt`, `mixGround` for easing edits (buried things, trees and canopy swap
+  halfway); `WORLD.top` reaches a little into the tallest trees' canopy.
+- `trees.ts` — `readTrees()` → `TREES_MIN`–`TREES_MAX` trees across the world, one per slot, each a `TRUNKS` picture
+  (none repeating within `UNIQUE` trees), mirrored, tilted, scaled, stretched taller (`STRETCH`), its bark graded, its
+  noise seed and moss climb, its kind of `LEAVES` (never its left neighbour's) and their tint, its `pace` through the
+  season, its `depth` (neighbours alternate front and back; further back smaller by `DEPTH_SHRINK`); `TREE_SCALE`.
+- `crown.ts` — `readCrown(r, trees, x0, x1)` → per tree the six canopy pieces of `PLAN`, and in about half the
+  crowns a lobe hanging low toward a neighbour (`LOBE_*`), over its trunk top in `TREE_SCALE` units (not the tree's
+  own scale), in drawing order: tree by tree from the back, each crown's pieces `behind` its trunk first (layers 0–1,
+  the lobe, and in `BEHIND_CHANCE` of crowns one of the lower pieces), then the rest, each group back to front by
+  `layer` (`LAYERS`; at most `CROWN_PIECES`). Each is a U: a lopsided, wobbling superellipse underside with sides
+  running up out of the world, back pieces wide enough to close the canopy (the end trees' reaching out of the
+  world), the lower ones hiding the trunk's cut top; only undersides show since the view never goes above the trees.
+  The forest's `season` 0 summer … 3 winter and per tree `seasons` (`treeSeason`: its kind's lag and its pace);
+  `CROWN_OPAQUE`, where slice.ts cuts a piece's mesh.
+- `buried.ts` — `readBuried()` → treasures (the treasure and crystals sheets, gems as likely as any piece) and bare
+  stones as manifest frames at x + depth below the floor, sized by the manifest's `s`, never overlapping (`reach`),
+  at most `BURIED_MAX` / `TREASURE_MAX`.
+- `far.ts` — `readFar(r, trees, x0, x1)` → the far woods behind the forest: `FAR_ROWS` back to front (depth, gap
+  range, blur, fog), each row's trees across all it can show (`FAR_REACH`; at most `FAR_MAX` in all), each one of the
+  trunks the forest stands, mirrored, sized, stretched, its foot about the row's floor; in the row's own units: a row
+  at depth d shows at cam + (x − cam) / d, the camera having no perspective.
+- `lexicon.ts` — `readWords(src)` → the `Effect`s a text names and how often, one table of English and German words
+  and emoji for every feature; which effect wins is readClimate's.
+- `climate.ts` — the session's climate as a deterministic simulation.
+  - A `Climate` is state (`year`, `day`, `weather`, `cold`, `seed`) and values derived from it (season, night, sun,
+    wind (breeze, gust, `dir`: the text's own from its seed, `Weather.dir`, eased through 0 when it turns), rain,
+    snow, fog, cloud: what features read).
+  - `readClimate(w, season)` → the state a text starts in from its words (its doc lists the conflict rules; no
+    climate word = `CALM` in the crown's season).
+  - `settled` / `stepClimate(now, goal, dt, gentle, rates?, push?)`: an edit's different goal re-targets (eased
+    forward in time, at once with reduced motion), otherwise it runs at `ClimateRates` (`RATES` all 0: a static
+    forest; a feature turns its part on by a rate). `ClimatePush` bends the weather a while over the sky's own (the
+    travel's fog); `enterSlice` / `climateOf` carry it to a new slice.
+  - `airOf` composes the air every frame from the live climate through `AIR_STAGES` (season → time of day → weather
+    → fog): `SEASON_AIR` keyed around the year (09's summer green-gold, turning amber, autumn rust, winter cool grey;
+    spring summer's a third back toward winter's, `SPRING_CHILL`); `DAY[].air`, `WEATHER_AIR`, `FOG_AIR` null until
+    their ports fill them (a stage without air leaves the air alone).
+  - `litOf` fills lit()'s uniforms, and the sky's `uSunDir` (`sunDir`: a unit vector toward the key light from its
+    slant, the one sun) and `uFog`.
+- `wind.ts` — the one wind field, the same formula as `shaders/wind.glsl`: `gustAt(now, x)` 0 … `wind.gust`,
+  `windAt` (view units a second, + right), `swayAt(now, x, phase)` (a lean of about -1 … 1 rocking at its own phase),
+  `slantAt(now, x, fall)`, `gustSpeed`. Gusts roll from upwind at `GUST_SPEED` on `ClimateNow.windTime` (02's shape,
+  on a slow swell); `stepWind` steps that clock (faster in a stronger breeze) and `windDrift` (how far the breeze
+  carried the air), called by stepClimate, never with reduced motion; `windOf` the uniforms; `WIND_DEFINES` its
+  tuning as #defines; `test/wind.test.ts` reads wind.glsl's functions and holds them to wind.ts'.
+- `ribbon.ts` — `Ribbons`, the one builder for floor-relative polylines (roots, hyphae, tunnels, burrows).
+  - Points x, depth, radius + the consumer's `extra` floats → a vertex pair per point at radius · `widen` + `pad`
+    (`Reach`) along the line's world normal, mitred (`MITER_LIMIT`), the inner side of a tight bend held short of
+    folding but never inside the radius, each quad split along the diagonal that keeps it unfolded.
+  - World y baked on the CPU from `heightAt` (sampled every 2 units per ground), each vertex's own depth.
+  - Layout `RIBBON_SIZES` (pos, offset, across, along, radius, depth); `caps` adds a pair past each end and
+    `CAP_SIZES` (the line's ends); `world` takes world y instead of depth.
+  - Preallocated, nothing allocated on a rebuild: `add` (reserves `room`, `along0` for a fork), `set` one line in
+    place, `refloor(g)` all on an eased floor, `clear`, `trisOf`; dirty ranges for the upload.
+  - `test/ribbon.test.ts` also times an 08-sized net and 18's worms.
+
+## World and space (pure, DOM-free, no module-level state: two slices stand at once)
+
+- `world.ts` — `readWorld(src, { slice, ongoing, features })` → `WorldRead`: `readTerrain()` (ground.ts) on the
+  'terrain' stream, then every `Feature` (`id`, `stage` of `STAGES`, `after`, `read(w)`) by stage, checked
+  (unknown/later/cyclic `after` throws before reading).
+  - `w.get(F)` only an earlier stage or one in `after`, `w.climate` only after the climate stage.
+  - `stream(name)` = mulberry32(hash(src) ^ `saltOf(name, slice)`): slice 0 keeps main's salts (terrain 0, buried,
+    trees, crown), other names a hash of the name, slice n > 0 a hash of slice and name.
+  - `FEATURES` = `TREES` (claims trunk feet, `FEET` measured per `TRUNKS` picture), `CROWN` (after trees; lays the
+    front trunks' bark walks up to under its leaves), `FAR` (after trees: `readFar` on the 'far' stream), `CLIMATE`
+    (`readClimate` for slice 0, the session's `ongoing` climate after; the one place the crown's season may move),
+    `BURIED` (soil; claims discs).
+  - A feature reads where things stand; looks that depend on the climate are worked out at draw time from the live
+    climate.
+  - `readGround(src)` is slice 0: the terrain + `buried`/`trees`/`crown`/`climate` + `parts` (by feature id,
+    `partOf(g, F)`), `soil`, `surface`; `mixGround` swaps them halfway. ground.ts also holds the strip's geometry
+    render.ts lays (`STRIP_TILE`, `STRIP_LIFT`, `STRIP_MOSS`, `STRIP_H`, `SOIL_TILE`, `TREE_SINK`).
+- `space.ts`
+  - `createSoil(terrain)` → `SoilSpace`: claims (disc, capsule chain, hollow — an ellipse until pools bring theirs)
+    in a 16-unit hash grid over x and depth; `nearest`, `free`, `steer` (the one avoidance rule: keep the heading if
+    clear, else along a wall's tangent on the heading's side; a pocket: most room; inside: out), `horizonAt`
+    (`soilHorizon`: soil.glsl's bent horizons at the hex vertex weighted most, `HORIZON` its constants — the test
+    reads them off the shader), `mossDepth`, `wetAt` 0 for now.
+  - `createSurface(terrain)` → `Surface`: interval claims, `height` over the floor raising `topAt`, `walk(on, pts)`
+    a way up from a claim, `walks()` the floor cut where ways up start + the ways, joined.
+
+## Assets
+
+- `assets.ts` — `fetchAssets()`: the textures and atlases the scene uses, byte progress, decoded premultiplied,
+  started when `mode.ts` loads; `fetchTrunks(ids)`: only the trunks a forest stands, each fetched once
+  (`TREE_PAGES`, their reliefs); `CANOPY` / `LEAF_FILL` per kind of leaves, `s` per texel.
+- `assets/` — the forest library copied from `scripts/forest/samples/pack`, as pack.py wrote it; ignored by oxfmt.
+  New textures come from `scripts/forest/12-library.ts` + `matte/pack.py`; trees one per page, each with a
+  `relief-trees-<n>` page beside it: normal + depth from Depth Anything V2 run locally by `matte/relief.py`.
+
+## The picture
+
+- `gl.ts` — meshes, target, textures; programs come from `src/engine/gl.ts`. `vertexBuffer()` +
+  `vao(gl, vbo, sizes, indices)`: a mesh's interleaved float layout stated once (a wireframe is a second vao over the
+  same buffer); `ribbonMesh(gl, ribbons, extra)` / `uploadRibbons` a `Ribbons`' buffer, triangle and edge vaos and
+  what changed of them; the scene target carries a depth buffer.
+- `render.ts` — `ForestRenderer`: what every slice shares.
+  - 2D camera `cam` + `zoom`, `pan`, `zoomAt`; the budget-sized scene target (and `aside`, for a slice with an
+    opacity); `ready` and the programs (a hot relink re-bakes every slice's shade).
+  - The kinds of layers (`kinds`: their pictures as textures; the trunks' kind counts who stands a trunk (each
+    slice's trunks and far woods) and frees its textures with the last, so `addTrunks()` before `setGround()`).
+  - The one `ClimateNow` (`settled`, `stepClimate` toward the current slice's text, `airOf`, `litOf` and `windOf`
+    into `common`, the uniforms every program shares: `Shared` in layer.ts, one owner per group).
+  - `slices` in drawing order, `current` (edits ease it: `setGround`), `addSlice(g)` / `dropSlice(s)`; post,
+    `wire` / `wireLegend()`.
+- `slice.ts` — `Slice`: everything built from one Ground, disposable: a layer of every kind.
+  - The canopy (opaque, drawn first, front to back, writing depth: bodies, then the `crownFringe` cut-outs;
+    `buildCrown`, `forestOrder()` → `order`) and its shade map (`bakeShade()`, `SHADE_*`: RG8 tiles over the world,
+    layer 0 the floor's, `SHADE_TRUNK + tree`, `SHADE_PIECE + piece`).
+  - The depth slots (`assignSlots()` from the anchors: one per anchor a layer draws at, one per piece and trunk;
+    `depth(slot)` through `depthRange`, every vertex shader puts z at 0).
+  - Its `clock` (`age` from when it was made: all growth); `metrics` (named 0 … 1 values its layers report, e.g.
+    `'hyphae.coverage'`, for whatever decides to move on); its `view` (`SliceView`: scale about a focus, offset,
+    veil, opacity; `look()` turns it into `uCam`, the identity exactly the camera).
+  - `draw(base, climate, into)`: its layers' `prepare` first (their own targets), then it binds `into`; each slice
+    is drawn after a depth clear, so slices never compare depths.
+- `layer.ts` — `ANCHORS`: sky, far, ridge, floor.back, ground, soil.voids/roots/fungi, air.back, the tree anchors per
+  tree in the forest's order (behind / trunk / front, at the trunk's depth), floor.front, soil.front, air.front, each
+  documented. `Clock`, `Shared`, `DrawCtx` (gl, programs, common, clock, climate, ground, view, `at(anchor, tree)`,
+  `follows`), `FrameCtx`, `LayerKind` (once per renderer: anchors, `setup`, `upload`, `slice()`), `Layer` (per
+  slice: `setup`, `build`, `bind`, `prepare` (draws into targets of its own before the slice's pass: the sky),
+  `frame`, `draw`, `legend`, `wire`, `dispose`), `edges()`, `freeMesh()`.
+- `layers/`
+  - `sky.ts` — the sky worked out at 1/`SKY_DOWN` of the canvas in `prepare` into a target of its own, `uSky` in
+    `Shared`, shown full screen by `skyShow`.
+  - `far.ts` — `FarKind`, given the trunks' kind: per slice a quad per far tree, laid out once per forest
+    (`partOf(g, FAR)`), a draw per trunk per row fading into `uSky`, its trunks held in the trunks' kind; `wireFar`
+    its edges.
+  - `ridge.ts`; `ground.ts` (also owns the floor's shared uniforms: strip, soils, moss carpets; `uGroundAt` per
+    slice); `trunks.ts` (`TrunkKind`: the trunks' pictures, counted textures; `treeAt()`, `HAZE`); `buried.ts`
+    (`PASS`).
+  - `curve.ts` the strip-along-a-curve mesh helpers, `picture.ts` `meanColor` (each band of a picture measured once)
+    and `gain`.
+- `shaders/` — one GLSL piece per file, `#include`d and compiled by `src/engine/shaders.ts`.
+  - `index.ts` `#define`s `CROWN_PIECES` and `CROWN_OPAQUE` from crown.ts and the wind's tuning (`WIND_DEFINES`)
+    from wind.ts, and pairs the stages in `PROGRAMS` (a new program: one entry; one whose stage calls `lit()` goes
+    into `LIT`, which also makes its `<name>Weather` variant with `WEATHER` defined: `withWeather(p)` swaps those in,
+    and slice.ts draws with them while `weathered(climate)` (night, wet or snow), so a calm forest runs no weather
+    code and its pictures stay byte-identical); `sources()` (the perf harness names draws by them),
+    `await programs(gl, onSwap)`.
+  - Pieces: `noise`, `camera`, `blend` (height blend), `hex` (hex tiling); `wind` (the wind's uniforms, filled once
+    a frame by `windOf`, and `gustAt(x)`, `windAt(x)`, `swayAt(x, phase)`, `slantAt(x, fall)`: plain floats, any
+    stage may include it).
+  - `env` — the climate's uniforms every lit shader shares, filled once a frame from `airOf` and `litOf` (`uSunDir`
+    and `uFog` too, for the sky), and `wind` included; and `lit(Surface)`, the one place a surface gets its light: a
+    lit stage builds a `Surface` (its colour, kind LEAVES/BARK/SOIL/STONE, moss share, depth under the floor, light,
+    facing up, normal, tips) and multiplies its shade after, in its old order; the key light, and in a lit program's
+    `WEATHER` variant night, wet (soak band, drops, bark sheen) and snow; `flecks()` the sun flecks' hook, nothing
+    yet.
+  - `air` (the air's colour at a height: sky and haze); `sky` (`skyAt(screen, world)`: the air toward a glow where
+    `uSunDir` points, as strong as `uSunStrength`, the moon's by night; the far floors' mist band drifting with
+    `uWindDrift`, thicker in `uFog`; `far.frag` fades its trunks into exactly it).
+  - `soil` (horizons), `mossfill` (hex-tiled moss carpets), `strip` (a ground strip in 1D Voronoi cells, no mirror
+    axes; `uCellSeed` per layer; `stripUp`: how much it faces up at a row, for snow), `groundat` (the floor and its
+    strip texel and row at any world point, from the ground mesh's columns as a float texture).
+  - `ribbon` — what ribbon.ts' meshes' shaders share, any stage: `ribbonTip` growth by path length with a tapered
+    tip, `ribbonPos` a vertex moved in toward the line, `ribbonDist` the distance from a stretch of the line with
+    round ends, `ribbonCover` the line antialiased (fwidth passed in), `ribbonMargin` its margin fading; the attribute
+    block to declare in its comment; nothing uses it until F1.
+  - `crown` (the pieces' shapes from `uPieces` / `uPieceShape` / `uPieceCount`, their column shade and occlusion,
+    skipping pieces that can't reach a pixel: used by `shade.frag` to bake and by `crown.frag` for `pieceSd`),
+    `shademap` (`shadeAt(p, layer)`), `leaves` (leaf fill, per-kind season palettes), then each stage's `main()`;
+    `veil` / `fade` a slice thinning into the air or laid over the others; `wire.*` for the debug wireframe,
+    `wireFar` the far trees' edges.
+- `player.ts` — drag/scroll pans, pinch/ctrl+scroll zooms; fetches a forest's trunks before showing it, an edit's
+  once they arrive, the newest edit winning; in dev builds a grid corner button toggles the wireframe.
+
+## Perf harness (`bun scripts/perf.ts`)
+
+- Headless Chromium on the real GPU (ANGLE Metal), a Vite server with COOP/COEP (5 µs timers), opens
+  `scripts/perf/index.html`, calls `window.bench()` (`scripts/perf/bench.ts`: the real `ForestRenderer`, budget
+  pinned to one rung, camera `VIEWS` home/wide/close/canopy/crowns/soil), writes `scripts/perf/out/<label>/`
+  (gitignored: report.md, result.json, scene + overdraw pictures, `--trace` a Chrome trace).
+- `scripts/perf/gltrace.ts` (`traced()`, `GLTrace`) patches the WebGL2 context the renderer gets: draws grouped by
+  program (its name in `PROGRAMS` of `shaders/index.ts`, snake_case: `crown_fringe`; found by the fragment stage's
+  source from `sources()`; buried by `PASS`), `skip`/`only` per group or `group#n`, uniform `overrides` (the `--set`
+  variants), timer queries, and `counting` (each program's vertex shader with a counting fragment shader, additive:
+  overdraw).
+- On Apple GPUs timer queries split the render pass (their sum is many times the frame): trust ablate (`skip`) there.
+- A new layer needs no harness change unless it adds a program that should split into several groups (then extend
+  `group` in bench.ts).
+- Workflow: `--label before`, change, `--compare before`; `--per-draw` for which draw costs, `--heatmaps` per group.
+  The scene pictures are byte-identical between runs of the same code: `cmp` them to prove a refactor changes no
+  pixel.
