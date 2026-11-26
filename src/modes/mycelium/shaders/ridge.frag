@@ -3,6 +3,7 @@
 // strip into its soil. A little darker for being further back, and darker still toward its foot.
 
 #include "noise.glsl"
+#include "env.glsl"
 #include "blend.glsl"
 #include "strip.glsl"
 #include "mossfill.glsl"
@@ -13,7 +14,6 @@ in vec2 vUV;
 
 uniform float uMossEnd; // v in the strip picture where its moss ends
 uniform float uShade;   // darker than the floor in front
-uniform vec3 uTint;     // the key light
 
 out vec4 o;
 

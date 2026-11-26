@@ -14,18 +14,24 @@ const HEAD = [
   `#define CROWN_OPAQUE ${CROWN_OPAQUE.toFixed(4)}`,
 ];
 
-/** each program: its vertex stage, its fragment stage, what else it #defines */
+/** each program: its vertex stage, its fragment stage, what else it #defines. A layer's (layers/*.ts) are named after
+ * it; a new layer adds its own. A lit fragment stage includes env.glsl for the climate */
 const PROGRAMS = {
+  // layers
   sky: ['screen.vert', 'sky.frag'],
   ridge: ['ridge.vert', 'ridge.frag'],
   ground: ['ground.vert', 'ground.frag'],
   tree: ['tree.vert', 'tree.frag'],
-  // a canopy piece's body, and its fringe of hanging leaves cut out at their edges
+  buried: ['buried.vert', 'buried.frag'],
+  // slice.ts: a canopy piece's body, and its fringe of hanging leaves cut out at their edges
   crown: ['crown.vert', 'crown.frag'],
   crownFringe: ['crown.vert', 'crown.frag', 'CUTOUT'],
-  buried: ['buried.vert', 'buried.frag'],
-  // bakes a layer of the shade map (full screen over the world)
+  // slice.ts: bakes a layer of the shade map (full screen over the world)
   shade: ['screen.vert', 'shade.frag'],
+  // slice.ts: a slice thinning out into the air, and one laid over the others with its opacity
+  veil: ['screen.vert', 'veil.frag'],
+  fade: ['screen.vert', 'fade.frag'],
+  // render.ts
   post: ['screen.vert', 'post.frag'],
   // debug: mesh edges, and the full-screen triangle's edges, flat colour
   wire: ['wire.vert', 'wire.frag'],

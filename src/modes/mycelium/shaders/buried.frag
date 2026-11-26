@@ -10,6 +10,7 @@
 //            blend adds them). Drawn on the halo quads, which leave the star's rays room
 
 #include "noise.glsl"
+#include "env.glsl"
 
 in vec2 vWorld;
 in vec2 vUV;
@@ -26,8 +27,6 @@ uniform vec3 uEarth;      // the soil's colour: what they are stained toward
 uniform float uGemStain;  // how much of that staining a gem gets: its colour is the find
 uniform float uGemLight;  // a gem's light instead of uDim: it shines out of the soil
 uniform vec2 uDrift;      // where the noise is read: each program its own
-uniform vec3 uTint;       // the key light
-uniform vec3 uDeep;       // what the soil darkens toward, deep down
 uniform float uTime;      // seconds, for the glints
 
 out vec4 o;

@@ -2,12 +2,12 @@
 // depth until the backdrop layers come.
 
 #include "noise.glsl"
+#include "env.glsl"
 #include "air.glsl"
 
 in vec2 vScreen;
 in vec2 vWorld;
 
-uniform vec3 uLight;            // the light's glow
 uniform float uTime;
 uniform vec2 uAspect;           // screen width / height, 1
 
