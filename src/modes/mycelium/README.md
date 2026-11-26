@@ -130,15 +130,47 @@ the sky's own.
 ## How it is drawn
 
 WebGL2 on its own canvas, in 2D: a camera panned over the world, no perspective. Depth comes from layers.
-Each frame draws into a target sized by the pixel budget (`src/ui/budget.ts`), then onto the canvas. The layers'
-order, back to front, is also each draw's depth (one slot per layer, trunk and canopy piece, set through the depth
-range; every vertex shader puts z at 0). The canopy goes first, all opaque, front to back, writing depth: each
-piece's mesh is cut where `crown.frag` would turn translucent (`CROWN_OPAQUE` of the strip's dense band,
-`crown.ts`) into its body (the fan and the inner band of its ribbon), drawn first, and its fringe of hanging
-leaves, cut out (a texel at least half covered whole, the rest dropped) rather than blended. So each pixel is shaded
-by the nearest leaves only; everything else follows back to front as listed, tested against that depth, the trunks
-blended between their crowns' pieces. The canopy's shade comes from the shade map, baked once per forest. Before,
-the canopy shaded each pixel up to 20 times, each looping over every piece (`bun scripts/perf.ts` measures this).
+Each frame draws into a target sized by the pixel budget (`src/ui/budget.ts`), then onto the canvas.
+
+**Slices.** What is drawn is one or more slices of forest (`slice.ts`): everything built from one ground — a layer
+of every kind with its meshes, the canopy and its shade map, the forest's order and depth slots, its own clock
+(`age`: growth starts when the slice is made) and `metrics`, named numbers 0 … 1 its layers report each frame
+(`'hyphae.coverage'`), so whatever decides when to move on to the next forest can watch it. A slice is disposed as
+a whole, freeing its GL objects and the trunks only it stood. The renderer (`render.ts`) keeps what slices share:
+the camera, the budget and targets, the programs (and their hot relink), each kind's pictures as textures, the one
+climate, post and the wireframe. Slices are drawn in the order of `slices` (a later one lies over the ones before);
+`current` is the forest the text asks for (edits ease its ground with `mixGround`, the climate follows its text).
+Each is drawn through its view of the camera (`SliceView`: scaled about a focus point, moved by an offset, a veil of
+the climate's air over it, an opacity): one place turns that into the camera uniform, the identity draws the camera
+as it is. Each slice is drawn after a depth clear over the whole depth range, so two slices never compare depths;
+one with an opacity below 1 is drawn into a target of its own and laid over the picture with it. A move to a new
+forest is then: `addSlice(g)` (it becomes `current`), put the old one last in `slices`, and each frame ease both
+views (the new one coming out of the fog: veil from 1 to 0, scale toward 1; the old one scaling past it, its opacity
+toward 0), then `dropSlice(old)`.
+
+**Layers and anchors.** A layer (`layer.ts`, `layers/*.ts`) comes in two halves: its kind, once per renderer
+(`LayerKind`: where it draws, and what every slice's layer of it shares: its pictures as textures), and its layer
+per slice (`Layer`: `setup` its GL objects, `build` for a ground, `frame` its CPU work and metrics, `draw` at its
+anchors, `legend` and `wire` for the wireframe, `dispose`). Where it draws are named anchors, in painter's order:
+`sky`, `far`, `ridge`, `floor.back` (rooted in the floor behind its moss, which covers their feet), `ground`,
+`soil.voids`, `soil.roots`, `soil.fungi`, `air.back` (in the air behind every tree and every canopy piece), the
+forest — per tree from the back: its crown's pieces behind the trunk, `tree.behind`, `tree.trunk`, `tree.front`
+(one depth, the trunk's), its other pieces — then `floor.front`, `soil.front` (what lies buried: after the trunks,
+whose feet below the floor are painted as the floor), `air.front` (nearer than every canopy piece, so rain, snow
+and sun shafts can fall in front of the lowest leaves). Depth slots come from that sequence: one per anchor a layer
+draws at and one per canopy piece and trunk, so no layer picks a number and an anchor nobody uses moves nothing.
+Every layer takes time from its slice's clock (reduced motion read once), the season and the weather from the
+climate as it is now (never from the ground), and the uniforms every program shares from one object (`Shared`: the
+camera, the climate's air from `env.glsl`, the ground's drift and horizons, the shade map, the floor's lookups),
+each group with one owner.
+
+The canopy and its shade stay in the slice rather than a layer: the canopy goes first, all opaque, front to back,
+writing depth: each piece's mesh is cut where `crown.frag` would turn translucent (`CROWN_OPAQUE` of the strip's
+dense band, `crown.ts`) into its body (the fan and the inner band of its ribbon), drawn first, and its fringe of
+hanging leaves, cut out (a texel at least half covered whole, the rest dropped) rather than blended. So each pixel is
+shaded by the nearest leaves only; the layers follow back to front, tested against that depth, the trunks blended
+between their crowns' pieces. The canopy's shade comes from the shade map, baked once per slice. Before, the canopy
+shaded each pixel up to 20 times, each looping over every piece (`bun scripts/perf.ts` measures this).
 
 | layer | what | shaders |
 | --- | --- | --- |

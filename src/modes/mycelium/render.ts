@@ -62,9 +62,11 @@ export class ForestRenderer {
   zoom = 1;
   /** debug: draw every draw's edges over the picture (dev builds' wireframe button) */
   wire = false;
-  /** the slices drawn, back to front: the last is the forest the text asks for (setGround), any before it on their
-   * way out (a transition moves them through their view, SliceView, and drops them) */
+  /** the slices, in the order they are drawn (back to front: a later one lies over the ones before). A transition
+   * may reorder them, so the one fading out lies over the one coming out of the fog */
   readonly slices: Slice[] = [];
+  /** the slice of the forest the text asks for (the newest): edits ease it, the climate follows its text */
+  current: Slice | null = null;
 
   private cv: HTMLCanvasElement;
   private gl: GL | null;
@@ -115,7 +117,7 @@ export class ForestRenderer {
     uMossFill: null,
     uMossTile: 1,
   };
-  /** the climate as it is now, one for every slice, stepped toward the front slice's text each frame */
+  /** the climate as it is now, one for every slice, stepped toward the current slice's text each frame */
   private climate: ClimateNow | null = null;
   /** the kinds of layers, in the order they draw at one anchor; the trunks' also keep their textures */
   private trunks = new TrunkKind();
@@ -195,27 +197,23 @@ export class ForestRenderer {
     this.trunks.addTrunks(trunks);
   }
 
-  /** the slice in front: the forest the text asks for */
-  get front(): Slice | undefined {
-    return this.slices[this.slices.length - 1];
-  }
-
-  /** a new ground (its trunks added already): eased into the slice in front (an edit), or a new slice in place of
+  /** a new ground (its trunks added already): eased into the current slice (an edit), or a new slice in place of
    * every other (`now`, or nothing shown yet), the climate settled at the text's */
   setGround(g: Ground, now = false): void {
-    const front = this.front;
-    if (front && !now) return front.ease(g);
+    if (this.current && !now) return this.current.ease(g);
     const s = this.addSlice(g);
     if (!s) return;
     for (const o of this.slices.filter((o) => o !== s)) this.dropSlice(o);
     this.climate = settled(g.climate);
   }
 
-  /** a new slice for ground `g` (its trunks added already), in front of the others; null without WebGL2 */
+  /** a new slice for ground `g` (its trunks added already), drawn over the others; it becomes the current one. Null
+   * without WebGL2 */
   addSlice(g: Ground): Slice | null {
     if (!this.stage) return null;
     const s = new Slice(this.stage, g);
     this.slices.push(s);
+    this.current = s;
     return s;
   }
 
@@ -225,11 +223,12 @@ export class ForestRenderer {
     if (i < 0) return;
     this.slices.splice(i, 1);
     s.dispose();
+    if (this.current === s) this.current = this.slices[this.slices.length - 1] ?? null;
   }
 
   /** the camera at rest: the floor under x at FLOOR_AT of the view */
   home(x = 0): void {
-    const g = this.front?.ground;
+    const g = this.current?.ground;
     this.cam.x = x;
     this.cam.y = (g ? heightAt(g, x) : 0) + this.viewH * (FLOOR_AT - 0.5);
     this.clamp();
@@ -295,14 +294,14 @@ export class ForestRenderer {
 
   frame(dt: number): void {
     const s = this.stage;
-    const front = this.front;
-    if (!s || s.lost || !s.p || !front || !this.climate || !this.uploaded) return;
+    const current = this.current;
+    if (!s || s.lost || !s.p || !current || !this.climate || !this.uploaded) return;
     const gl = s.gl;
     this.time += dt;
     this.budget.frame(dt);
     // the climate goes on, the air every program shares follows it
     const climate = this.climate;
-    stepClimate(climate, front.goal.climate, dt, this.gentle);
+    stepClimate(climate, current.goal.climate, dt, this.gentle);
     airOf(climate, this.air);
     this.clamp();
     for (const sl of this.slices) sl.frame(this.time, dt, climate);
@@ -349,10 +348,10 @@ export class ForestRenderer {
     gl.bindVertexArray(null);
   }
 
-  /** the materials the wireframe colours in the slice in front, with their triangles, back to front: what the legend
+  /** the materials the wireframe colours in the current slice, with their triangles, back to front: what the legend
    * lists */
   wireLegend(): WireMaterial[] {
-    return [...(this.front?.legend() ?? []), { name: 'post.frag · full-screen', color: WIRE_POST, tris: 1 }];
+    return [...(this.current?.legend() ?? []), { name: 'post.frag · full-screen', color: WIRE_POST, tris: 1 }];
   }
 
   /**
