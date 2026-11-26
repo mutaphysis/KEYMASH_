@@ -489,7 +489,7 @@ item**. Nothing merges into `main`.
 | 1 | A1 `lit()` in env.glsl | `mycelium/a1-lit` | merged, reviewed (calm pixels identical; weather in `*Weather` program twins; snow on the floor reads as a ribbon until F8) |
 | 2 | A2 one wind | `mycelium/a2-wind` | merged, reviewed (calm pixels identical; GPU = TS within 7e-6) |
 | 3 | A3 floor-relative ribbon builder | `mycelium/a3-ribbon` | merged, reviewed (calm pixels identical; world y baked on the CPU from heightAt; 18's worms 0.08 ms a frame) |
-| 4 | F3 far woods v2 + season air | `mycelium/f3-farwoods` | in progress |
+| 4 | F3 far woods v2 + season air | `mycelium/f3-farwoods` | merged (frame time −5 … +0 %; sky worked out at 1/6 size; DAY/WEATHER/FOG air `null` until F4/F7/F8/F9, so dusk, night and storm keep the season's sky; `veil.frag` still fades to plain air: A5 switches it; shade map's light fixed until F6); **awaiting user review** |
 | 5 | F1 roots + hyphae (mycorrhizal net, coverage metric) | – | queued |
 | 6 | A5 director + fog transition to the next slice | – | queued |
 
