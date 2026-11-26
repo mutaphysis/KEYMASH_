@@ -14,6 +14,7 @@ import { CROWN_OPAQUE, CROWN_PIECES, treeSeason } from './crown';
 import { TREES_MAX, TREE_SCALE } from './trees';
 import { WORLD, mixGround } from './ground';
 import type { Ground } from './ground';
+import { weathered } from './climate';
 import type { ClimateNow, RGB } from './climate';
 import { texture, vao, vertexBuffer } from './gl';
 import type { GL, Program } from '../../engine/gl';
@@ -85,8 +86,9 @@ export interface Stage {
   readonly leaves: Leaves;
   readonly common: Shared;
   readonly gentle: boolean;
-  /** every program, once compiled */
+  /** every program, once compiled; and the same with the lit ones swapped for their weather's (withWeather) */
   p: Programs | null;
+  pw: Programs | null;
   /** a vertex array with nothing in it, for full-screen triangles */
   empty: WebGLVertexArrayObject | null;
   lost: boolean;
@@ -538,7 +540,8 @@ export class Slice {
       follows: false,
       at: (a, tree = -1) => this.depth(isTreeAnchor(a) ? this.trunkSlot[tree]! : this.slot.get(a)!),
     });
-    ctx.p = s.p!;
+    // lit with the weather's terms only while there is any: calm, the plain programs cost nothing extra
+    ctx.p = weathered(climate) ? s.pw! : s.p!;
     ctx.empty = s.empty!;
     ctx.climate = climate;
     ctx.ground = this.shown;

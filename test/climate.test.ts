@@ -5,10 +5,12 @@ import {
   CALM,
   climateOf,
   enterSlice,
+  litOf,
   readClimate,
   settled,
   stepClimate,
   TIMES,
+  weathered,
   YEAR,
   type Air,
   type Climate,
@@ -288,6 +290,25 @@ test('the air is daylight in Phase 0, whatever the state, written in place', () 
     expect(out).toEqual(AIR);
     expect(Object.values(out)).toEqual(arrays);
     expect(Object.values(out).every((a, k) => a === arrays[k])).toBe(true);
+  }
+});
+
+test('lit(): calm leaves every surface as it was; night, rain and snow reach it from the climate', () => {
+  const lit = { uNight: -1, uWet: -1, uSoak: -1, uPack: -1, uSunStrength: -1, uWindTime: -1 };
+  const calm = settled(read('under the spruces'));
+  litOf(calm, lit);
+  expect(lit).toEqual({ uNight: 0, uWet: 0, uSoak: 0, uPack: 0, uSunStrength: 1, uWindTime: 0 });
+  expect(weathered(calm)).toBe(false);
+  for (const [src, key] of [
+    ['night', 'uNight'],
+    ['rain', 'uWet'],
+    ['rain', 'uSoak'],
+    ['snow', 'uPack'],
+  ] as const) {
+    const now = settled(read(src));
+    litOf(now, lit);
+    expect(lit[key]).toBeGreaterThan(0);
+    expect(weathered(now)).toBe(true);
   }
 });
 

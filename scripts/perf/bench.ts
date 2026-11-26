@@ -136,8 +136,9 @@ function look(r: ForestRenderer, zoom: number, y?: number): void {
 // programs by their fragment stage, as the reports have always named them (crownFringe: crown_fringe)
 const NAMES = new Map(Object.entries(sources()).map(([k, { fs }]) => [fs.text, k.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase())]));
 const PASS_NAMES = Object.fromEntries(Object.entries(PASS).map(([k, v]) => [v, k]));
+// buried by its pass, in calm and in weather (its program with the weather compiled in: buried_weather)
 const group = (program: string, ints: Readonly<Record<string, number>>) =>
-  program === 'buried' ? `buried.${PASS_NAMES[ints.uPass ?? 0]}` : program;
+  program.startsWith('buried') ? `${program}.${PASS_NAMES[ints.uPass ?? 0]}` : program;
 
 const median = (a: number[]) => {
   const s = [...a].sort((x, y) => x - y);

@@ -124,8 +124,11 @@ void main() {
   rgb = mix(rgb, luma(rgb) * uEarth / max(luma(uEarth), 1e-3), 0.45 * stain);
   float clod = smoothstep(0.5, 0.75, fbm(vWorld / 5.0 + uDrift));
   rgb = mix(rgb, uEarth, 0.7 * clod * stain);
-  // gems a little brighter than the rest (less shade), and darker deep down only half as much as the soil
-  rgb *= uTint * mix(uDim, uGemLight, vGem);
+  // lit like the soil around it, out of the light: gems a little brighter than the rest (less shade), and darker
+  // deep down only half as much as the soil
+  Surface sf = surface(vec4(rgb, 1.0), STONE, vWorld, vDepth, pxOf(vWorld));
+  sf.light = mix(uDim, uGemLight, vGem);
+  rgb = lit(sf);
   rgb = mix(rgb, uDeep, 0.6 * smoothstep(150.0, 900.0, vDepth) * mix(1.0, 0.5, vGem));
   o = vec4(rgb * c.a, c.a);
 }

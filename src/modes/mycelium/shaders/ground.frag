@@ -38,5 +38,10 @@ void main() {
   c = mix(c, vec4(g, 1.0), k);
   // under the crown the moss lies in its shade; the cut face below is lit from the front
   float crownLit = mix(shadeAt(vWorld, 0.0).r, 1.0, smoothstep(0.0, 150.0, vDepth));
-  o = vec4(c.rgb * uTint * crownLit, c.a);
+  // moss over soil: its band wets through and takes snow on its top, its bright tips hold drops
+  Surface sf = surface(c, SOIL, vWorld, vDepth, pxOf(vWorld));
+  sf.moss = 1.0 - smoothstep(uMoss, uMoss + 0.1, v);
+  sf.up = stripUp(v, uMoss);
+  sf.tips = smoothstep(0.22, 0.45, luma(c.rgb / max(c.a, 1e-4))) * (1.0 - smoothstep(uMoss * 0.7, uMoss, v));
+  o = vec4(lit(sf) * crownLit, c.a);
 }

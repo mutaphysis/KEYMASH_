@@ -53,6 +53,8 @@ void main() {
   float k = under * heightMix(luma(s.rgb / max(s.a, 1e-4)), luma(f), t, 0.12);
   vec4 c = s + (1.0 - s.a) * under * vec4(f, 1.0);
   c = mix(c, vec4(f, 1.0), k);
+  // lit() needs the pixel's size for its drops: taken while every pixel of the quad is still here
+  float px = pxOf(vWorld);
 #ifdef CUTOUT
   // every texture is read by now (the shade map with an explicit level), so a dropped pixel leaves no derivative
   // without its neighbours
@@ -69,5 +71,9 @@ void main() {
   float clump = smoothstep(0.55, 0.66, fbm(vWorld / vec2(130.0, 90.0) + float(vPiece) * 3.1 + 40.0) + 0.3 * (bright - 0.5));
   float spray = smoothstep(uSolid, 1.0, v);
   float light = mix(shade, CLUMP, clump * CLUMP_SHARE) * (1.0 + SPRAY * spray) * shadow.g;
-  o = vec4(mix(col * light * uTint, airAt(vWorld.y), uHaze), 1.0);
+  // leaves high in the air, seen from below, in the light worked out above: their undersides catch no snow, the
+  // brighter ones hold drops, which shine as brightly as the light they hang in
+  Surface sf = surface(vec4(col * light, 1.0), LEAVES, vWorld, -1000.0, px);
+  sf.tips = smoothstep(0.35, 0.8, bright) * light;
+  o = vec4(mix(lit(sf), airAt(vWorld.y), uHaze), 1.0);
 }

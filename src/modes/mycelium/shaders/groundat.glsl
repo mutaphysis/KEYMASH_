@@ -22,10 +22,11 @@ float floorAt(float x) {
   return groundColumn(x).x;
 }
 
-/** the ground strip's texel at world point p (premultiplied; transparent above its tufts) */
-vec4 groundAt(vec2 p) {
+/** the ground strip's texel at world point p (premultiplied; transparent above its tufts), and v, its row in the
+ * strip's picture */
+vec4 groundAt(vec2 p, out float v) {
   vec4 c = groundColumn(p.x);
-  float v = clamp((c.x + uLift - p.y) / c.z, 0.0, 1.0);
+  v = clamp((c.x + uLift - p.y) / c.z, 0.0, 1.0);
   v = v < c.w ? v / c.w * uMossV : uMossV + (v - c.w) / (1.0 - c.w) * (1.0 - uMossV);
   return strip(vec2(c.y, v));
 }

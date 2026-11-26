@@ -98,13 +98,26 @@ void main() {
   c = vec4(mix(barkShaded, m * mix(CAVITY.x, 1.0, cavity) * c.a, k), c.a);
   // below the floor the strip takes over along a ragged line, its tufts in front of the bark first; where the strip
   // is clear (above its tufts) its height is nothing and the tree stays
-  vec4 g = groundAt(vWorld);
+  float gv;
+  vec4 g = groundAt(vWorld, gv);
   float under = 1.0 - smoothstep(-uSink, 10.0, above + ragged(9.0, 10.0, 7.0));
-  c = mix(c, groundOver(c, g), heightMix(h, stripHeight(g) + 0.2 * g.a, under, SHARP));
+  float ground = heightMix(h, stripHeight(g) + 0.2 * g.a, under, SHARP);
+  c = mix(c, groundOver(c, g), ground);
+  // bark under its moss (and below the floor, the ground's): its relief faces up to catch snow on its ledges and
+  // toward the light for a wet sheen (a mirrored tree reads its picture right to left: its relief's x turns with it)
+  vec3 n = vec3(r.xy * 2.0 - 1.0, 0.0);
+  n.x = dFdx(vUV.x) < 0.0 ? -n.x : n.x;
+  n.z = sqrt(max(1.0 - dot(n.xy, n.xy), 0.0));
   // the trunk rises into the crown: in its shade, and behind its own crown and the crowns of the trees in front seen
   // only through their leaves' gaps. Then the air between it and the eye, gone by the floor: the ground projected
   // onto its foot must match the floor around it
   vec2 shadow = shadeAt(vWorld, uShadeLayer);
-  vec3 lit = c.rgb * uTint * shadow.r * shadow.g;
-  o = vec4(mix(lit, airAt(vWorld.y) * c.a, uHaze * smoothstep(20.0, 220.0, above)), c.a);
+  Surface sf = surface(c, BARK, vWorld, -above, pxOf(vWorld));
+  sf.moss = max(k, ground);
+  // snow on the bark's ledges above the floor, on the ground over its foot as on the floor around it
+  sf.up = mix(mix(-1.0, n.y, smoothstep(-5.0, 6.0, above)), stripUp(gv, uMossV), ground);
+  sf.n = n;
+  sf.tips = k * smoothstep(0.22, 0.45, luma(c.rgb / max(c.a, 1e-4)));
+  vec3 shown = lit(sf) * shadow.r * shadow.g;
+  o = vec4(mix(shown, airAt(vWorld.y) * c.a, uHaze * smoothstep(20.0, 220.0, above)), c.a);
 }

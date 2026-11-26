@@ -160,7 +160,8 @@ const SETTLE = 1e-3;
 const TURN = 0.15;
 
 /** the air's colours every shader shares (env.glsl): the sky high up and at the floor, the key light, its tint on
- * everything lit, the soil's darkness deep down. Straight colour, 0 … 1 */
+ * everything lit, the soil's darkness deep down. Straight colour, 0 … 1. The tint is the day's light (its season, its
+ * weather, its fog) at night too: lit() turns the key light to MOON by `night` itself, so no table holds the moon */
 export interface Air {
   skyHigh: RGB;
   skyLow: RGB;
@@ -177,6 +178,37 @@ export const AIR: Air = {
   tint: [1, 0.98, 0.94],
   deep: [0.035, 0.03, 0.025],
 };
+
+/** the moon's light against the day's (11's night tint over the day's): by night lit() (env.glsl) turns the key
+ * light to it, dim and blue-grey */
+export const MOON: RGB = [0.34, 0.42, 0.6];
+
+/** what lit() (env.glsl) takes from the climate besides the air, by the shared uniforms' names */
+export interface LitUniforms {
+  uNight: number;
+  uWet: number;
+  uSoak: number;
+  uPack: number;
+  uSunStrength: number;
+  uWindTime: number;
+}
+
+/** lit()'s uniforms for `now`, into `out` (the renderer's shared uniforms). Calm, they leave every surface as it
+ * always was: no night, dry, bare */
+export function litOf(now: ClimateNow, out: LitUniforms): void {
+  out.uNight = now.night;
+  out.uWet = now.wet;
+  out.uSoak = now.soak;
+  out.uPack = now.pack;
+  out.uSunStrength = now.sun.strength;
+  out.uWindTime = now.windTime;
+}
+
+/** whether `now` brings any weather to the surfaces (night, wet, snow): the frame then draws with the lit programs'
+ * weather variants (shaders/index.ts, withWeather), else with the plain ones, which cost nothing extra */
+export function weathered(now: ClimateNow): boolean {
+  return now.night > 0 || now.wet > 0 || now.pack > 0;
+}
 
 /** a moment of the day: how dark, the key light, the morning's mist, and the air it mixes in (by `mix`) */
 export interface DayKey {

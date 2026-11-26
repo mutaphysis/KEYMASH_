@@ -30,5 +30,10 @@ void main() {
   c = mix(c, vec4(f, 1.0), k);
   // the foot of the hill lies in the floor's shade, the hill under the crown in the crown's
   float foot = 1.0 - 0.35 * smoothstep(1.0, 3.0, vUV.y);
-  o = vec4(c.rgb * uTint * uShade * foot * shadeAt(vWorld, 0.0).r, c.a);
+  // moss through, out in the air behind the floor: its band's top faces up, its cushions below face the eye
+  Surface sf = surface(c, SOIL, vWorld, -100.0, pxOf(vWorld));
+  sf.moss = 1.0;
+  sf.up = stripUp(vUV.y, 1.0);
+  sf.tips = smoothstep(0.22, 0.45, luma(c.rgb / max(c.a, 1e-4)));
+  o = vec4(lit(sf) * uShade * foot * shadeAt(vWorld, 0.0).r, c.a);
 }

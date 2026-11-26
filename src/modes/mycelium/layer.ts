@@ -80,7 +80,9 @@ export interface Clock {
  * What a frame's programs share: each takes the ones it declares (Program.use). One owner per group, so no two
  * layers write the same value:
  *   camera                 uCam (camera.glsl): the slice drawn, its view of the camera (slice.ts, SliceView)
- *   climate                uSkyHigh, uSkyLow, uLight, uTint, uDeep (env.glsl): the renderer, from airOf each frame
+ *   climate                uSkyHigh, uSkyLow, uLight, uTint, uDeep (env.glsl): the renderer, from airOf each frame;
+ *                          uNight, uWet, uSoak, uPack, uSunStrength, uWindTime (env.glsl, what lit() takes): the
+ *                          renderer, from the climate as it is now (litOf); uMoon, the moon's light (MOON)
  *   the ground drawn       uDrift, uBands (noise, soil.glsl): the slice drawn
  *   the shade map          uShadeMap (the slice drawn), uShadeRect, uShadeGrid (shademap.glsl)
  *   the floor              uStrip, uCellSeed (strip.glsl: the floor's strip unless a program sets its own, as the hill
@@ -95,6 +97,13 @@ export type Shared = {
   uLight: RGB;
   uTint: RGB;
   uDeep: RGB;
+  uMoon: RGB;
+  uNight: number;
+  uWet: number;
+  uSoak: number;
+  uPack: number;
+  uSunStrength: number;
+  uWindTime: number;
   uDrift: Value;
   uBands: Value;
   uShadeMap: WebGLTexture | null;

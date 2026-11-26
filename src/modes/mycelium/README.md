@@ -120,12 +120,13 @@ A text naming none of these is a calm, dry summer afternoon in the crown's seaso
 From there the climate is a simulation, the session's rather than one forest's: the day and the year turn, the
 weather moves from spell to spell (clear, cloudy, foggy, rain or snow, storm), rain wets the surfaces and soaks into
 the soil, snow piles up. Each part moves at its rate in `ClimateRates`; for now every rate is 0 (`RATES`), and the air
-is daylight in any climate (the tables of `airOf`, season → time of day → weather → fog, all hold today's air), so the
-forest looks as it did. An edit whose words read a different climate eases there in a few seconds (forward in time:
-from noon to the night goes through dusk; at once with reduced motion, which also stops the clocks); an edit that
-names the same climate leaves it running. A new slice of forest carries the climate over, wetness and snow included
-(`enterSlice`, `climateOf`), and a push (`ClimatePush`) can bend the weather for a while, fog while travelling, over
-the sky's own.
+is daylight in any climate (the tables of `airOf`, season → time of day → weather → fog, all hold today's air). The
+surfaces answer the climate already (**Light** below): a text naming night, rain or snow starts the forest moonlit,
+wet or snowed on, under a day sky until the air tables are filled. An edit whose words read a different climate eases
+there in a few seconds (forward in time: from noon to the night goes through dusk; at once with reduced motion, which
+also stops the clocks); an edit that names the same climate leaves it running. A new slice of forest carries the
+climate over, wetness and snow included (`enterSlice`, `climateOf`), and a push (`ClimatePush`) can bend the weather
+for a while, fog while travelling, over the sky's own.
 
 ## How it is drawn
 
@@ -161,8 +162,33 @@ and sun shafts can fall in front of the lowest leaves). Depth slots come from th
 draws at and one per canopy piece and trunk, so no layer picks a number and an anchor nobody uses moves nothing.
 Every layer takes time from its slice's clock (reduced motion read once), the season and the weather from the
 climate as it is now (never from the ground), and the uniforms every program shares from one object (`Shared`: the
-camera, the climate's air from `env.glsl`, the ground's drift and horizons, the shade map, the floor's lookups),
-each group with one owner.
+camera, the climate's air and light from `env.glsl`, the ground's drift and horizons, the shade map, the floor's
+lookups), each group with one owner.
+
+**Light.** Every surface gets its light in one place, `lit()` in `env.glsl`: a lit shader (ridge, ground, tree,
+crown, buried) builds a `Surface` (its colour; its kind, leaves, bark, soil or stone, under how much moss; where it is
+and how deep under the floor; how much it faces up and its normal, where it has one; its bright tips) and multiplies
+the shade it lies in afterwards. The climate reaches it through uniforms filled once a frame (`litOf`: `uNight`,
+`uWet`, `uSoak`, `uPack`, `uSunStrength`, `uWindTime`; `uMoon`):
+
+- **key light**: the air's tint (`uTint`) on the colour, as before;
+- **night**: the colours drain toward grey, the key light turns to the moon's (`MOON`, dim blue-grey), and below
+  the floor the soil's cut face falls into shadow (the trunks' feet with it, so they match the floor);
+- **wet**: one darkening for every surface (water fills the pores: dark parts darken most, colours deepen), moss wet
+  through, bark most in the channels where stemflow runs, leaves less (waxy); the soil as far down as the rain has
+  soaked, along a front that rises and dips with tongues running ahead, a little darker where water gathers; drops on
+  moss tips and the brighter leaves that twinkle on the wind's clock, a sheen on the bark where its relief faces the
+  light, sliding down with the water;
+- **snow**: white on what faces up (the moss's top, the hill's band, the bark's ledges by its relief), on what stands
+  out first, in patches that close up as the pack deepens, keeping the surface's own light and shade; never under
+  the floor or on the leaves' undersides. The pack lying on the floor is geometry of its own, still to come;
+- **sun flecks**: a hook (`flecks()`), nothing yet.
+
+Calm (no night, dry, no snow: `weathered` false) a lit program is the plain product it always was, compiled without
+the weather: each lit program has a `<name>Weather` twin with `WEATHER` defined (`LIT` in `shaders/index.ts`), and a
+slice draws with the twins (`withWeather`) only while the climate brings any. So a calm forest costs nothing more, and
+its pictures stay byte-identical: the weather's code, even behind a branch never taken, changed how the compiler fused
+the products beside it, and moved a last bit at a pixel here and there.
 
 The canopy and its shade stay in the slice rather than a layer: the canopy goes first, all opaque, front to back,
 writing depth: each piece's mesh is cut where `crown.frag` would turn translucent (`CROWN_OPAQUE` of the strip's

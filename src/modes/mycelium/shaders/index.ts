@@ -14,11 +14,9 @@ const HEAD = [
   `#define CROWN_OPAQUE ${CROWN_OPAQUE.toFixed(4)}`,
 ];
 
-/** each program: its vertex stage, its fragment stage, what else it #defines. A layer's (layers/*.ts) are named after
- * it; a new layer adds its own. A lit fragment stage includes env.glsl for the climate */
-const PROGRAMS = {
+/** the programs that light surfaces: their fragment stage builds a Surface and calls lit() (env.glsl) */
+const LIT = {
   // layers
-  sky: ['screen.vert', 'sky.frag'],
   ridge: ['ridge.vert', 'ridge.frag'],
   ground: ['ground.vert', 'ground.frag'],
   tree: ['tree.vert', 'tree.frag'],
@@ -26,6 +24,25 @@ const PROGRAMS = {
   // slice.ts: a canopy piece's body, and its fringe of hanging leaves cut out at their edges
   crown: ['crown.vert', 'crown.frag'],
   crownFringe: ['crown.vert', 'crown.frag', 'CUTOUT'],
+} satisfies ProgramTable;
+type Lit = keyof typeof LIT;
+
+/** each lit program again with WEATHER: lit() with the weather's terms compiled in. A frame draws with these while the
+ * climate brings any weather (withWeather), so a calm forest runs none of their code: it costs nothing, and its
+ * pictures stay what they were to the bit (env.glsl, lit()) */
+const WEATHER = {} as { [K in Lit as `${K}Weather`]: readonly [string, string, ...string[]] };
+for (const k of Object.keys(LIT) as Lit[]) {
+  const [vs, fs, ...defines] = LIT[k];
+  WEATHER[`${k}Weather`] = [vs, fs, ...defines, 'WEATHER'];
+}
+
+/** each program: its vertex stage, its fragment stage, what else it #defines. A layer's (layers/*.ts) are named after
+ * it; a new layer adds its own. A lit fragment stage includes env.glsl for the climate, and goes into LIT */
+const PROGRAMS = {
+  // layers
+  sky: ['screen.vert', 'sky.frag'],
+  ...LIT,
+  ...WEATHER,
   // slice.ts: bakes a layer of the shade map (full screen over the world)
   shade: ['screen.vert', 'shade.frag'],
   // slice.ts: a slice thinning out into the air, and one laid over the others with its opacity
@@ -39,6 +56,14 @@ const PROGRAMS = {
 } satisfies ProgramTable;
 
 export type Programs = Record<keyof typeof PROGRAMS, Program>;
+
+/** `p` with every lit program swapped for its WEATHER variant: what a frame draws with while the climate brings any
+ * weather (climate.ts, weathered). The same Program objects: a hot relink reaches both tables */
+export function withWeather(p: Programs): Programs {
+  const w = { ...p };
+  for (const k of Object.keys(LIT) as Lit[]) w[k] = p[`${k}Weather`];
+  return w;
+}
 
 /** sources(): every program's stages (the perf harness names its draws by them); programs(gl, onSwap) */
 export const { sources, programs } = shaders({
