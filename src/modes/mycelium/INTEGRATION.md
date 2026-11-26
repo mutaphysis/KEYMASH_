@@ -478,7 +478,9 @@ from the demos and the feedback so far. "Unblocks" names what depends on it.
 
 **Process (user, 26 Nov):** one item at a time, in the order picked; each on its own branch off `mycelium/integration`
 in its own worktree under `/Users/mutaphysis/Code/KEYMASH_-wt/`; the integrator verifies (checks, pixel identity where
-the item promises it, a real-browser capture), merges into `mycelium/integration`, puts review media in
+the item promises it, a real-browser capture), rebases the item onto `mycelium/integration` and fast-forwards it
+(`git rebase mycelium/integration` in the item's worktree, rerun the checks, then `git merge --ff-only` in
+integration: history stays linear, no merge commits; user, 26 Nov), puts review media in
 `KEYMASH_-mycelium-demos/<item>/` (+ `meta.json`, `bun build.ts`) and **stops for the user's review before the next
 item**. Nothing merges into `main`.
 
