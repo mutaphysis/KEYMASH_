@@ -491,7 +491,7 @@ item**. Nothing merges into `main`.
 | 1 | A1 `lit()` in env.glsl | `mycelium/a1-lit` | merged, reviewed (calm pixels identical; weather in `*Weather` program twins; snow on the floor reads as a ribbon until F8) |
 | 2 | A2 one wind | `mycelium/a2-wind` | merged, reviewed (calm pixels identical; GPU = TS within 7e-6) |
 | 3 | A3 floor-relative ribbon builder | `mycelium/a3-ribbon` | merged, reviewed (calm pixels identical; world y baked on the CPU from heightAt; 18's worms 0.08 ms a frame) |
-| 4 | F3 far woods v2 + season air | `mycelium/f3-farwoods` | merged; **polishing after review** (far trees float: roots show, no far ground → a floor ribbon per row; a dark horizontal line across the sky; far trunks see-through where they overlap). Known until later items: DAY/WEATHER/FOG air `null` until F4/F7/F8/F9, so dusk, night and storm keep the season's sky; `veil.frag` fades to plain air (A5); shade map's light fixed until F6 |
+| 4 | F3 far woods v2 + season air | `mycelium/f3-farwoods` | merged, polished after the first review (a floor per far row hides the trees' feet; the sky's mist band no longer steps into a dark line; far trunks opaque, depth only by fog); frame time −7 … +7 % against before F3 (crowns +0.20 ms); **awaiting user review**. Known until later items: DAY/WEATHER/FOG air `null` until F4/F7/F8/F9, so dusk, night and storm keep the season's sky; `veil.frag` fades to plain air (A5); shade map's light fixed until F6 |
 | 5 | F1 roots + hyphae (mycorrhizal net, coverage metric) | – | queued |
 | 6 | A5 director + fog transition to the next slice | – | queued |
 
