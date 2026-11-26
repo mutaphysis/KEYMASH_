@@ -1,6 +1,6 @@
 // The mossy hill behind the floor: rounded moss cushions whose tops clear the floor (ground.ts, ridgeAt), a second
 // strip's moss band handing over to a hex-tiled moss carpet below.
-import { WORLD, heightAt, ridgeAt } from '../ground';
+import { STRIP_LIFT, STRIP_TILE, WORLD, heightAt, ridgeAt } from '../ground';
 import type { Ground } from '../ground';
 import type { Assets } from '../assets';
 import type { RGB } from '../climate';
@@ -8,7 +8,7 @@ import type { GL } from '../../../engine/gl';
 import { texture, vao, vertexBuffer } from '../gl';
 import { edges, freeMesh } from '../layer';
 import type { Anchor, DrawCtx, Layer, LayerKind, RGBA, WireMaterial } from '../layer';
-import { COL, COLS, LIFT, MARGIN, STRIP_TILE, inward, rowEdges, rowTriangles } from './curve';
+import { COL, COLS, MARGIN, inward, rowEdges, rowTriangles } from './curve';
 import { gain, meanColor } from './picture';
 
 /** where the moss ends in the hill's strip picture (assets/tex-ground-c.webp: green down to about here, then stones) */
@@ -82,7 +82,7 @@ class RidgeLayer implements Layer {
    */
   build(g: Ground, gl: GL | null): void {
     const v = this.verts;
-    const lift = LIFT * this.kind.stripH;
+    const lift = STRIP_LIFT * this.kind.stripH;
     const band = RIDGE_MOSS * this.kind.stripH;
     let arc = 0;
     let u0 = 0;

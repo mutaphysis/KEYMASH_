@@ -1,13 +1,8 @@
 // A strip laid along a curve, the way the floor (layers/ground.ts) and the hill behind it (layers/ridge.ts) are: the
-// mesh's columns, the strip's scale, the normal its bottom hangs along.
+// mesh's columns, the normal its bottom hangs along. The strip's scale is ground.ts' (STRIP_TILE, STRIP_LIFT), so what
+// the world reads agrees with what is drawn.
 import { WORLD } from '../ground';
 
-/**
- * One strip width covers this much of the curve: 0.243 units per texel, so the strip's 589 rows are about 38 cm
- * (3.75 units per cm). Measured off the picture: its clover leaves (2–3 cm, 35–49 px) and oak and beech leaves
- * (7–12 and 5–10 cm, 120 and 78 px) give about 0.65 mm per pixel. The soils take the same scale.
- */
-export const STRIP_TILE = 335;
 /** columns of the mesh, this far apart */
 export const COL = 8;
 /** the mesh reaches this far past the world's sides: the strip's bottom leans with the slope, so where the columns end
@@ -15,8 +10,6 @@ export const COL = 8;
 export const MARGIN = 320;
 /** how many columns, from x = WORLD.x0 - MARGIN */
 export const COLS = Math.floor((WORLD.x1 - WORLD.x0 + 2 * MARGIN) / COL) + 1;
-/** the strip's top edge sits this share of its height above the curve: its clear rows above the moss */
-export const LIFT = 0.1;
 
 /** the normal into the ground under curve `f` at x, blended with straight down so steep bits don't fold over */
 export function inward(f: (x: number) => number, x: number): [number, number] {

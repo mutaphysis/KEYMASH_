@@ -3,7 +3,7 @@
 // (shaders/tree.frag). A tree further back fades into the air. Only the trunks some slice stands are on the GPU.
 import { TREE_PAGES } from '../assets';
 import type { Assets, Trunk } from '../assets';
-import { heightAt } from '../ground';
+import { TREE_SINK, heightAt } from '../ground';
 import type { Ground } from '../ground';
 import type { RGB } from '../climate';
 import { TREE_SCALE, TREES_MAX, trunkFrame } from '../trees';
@@ -23,21 +23,18 @@ const TREE_ROWS = [0, KNEE, 1] as const;
 export const TREE_VERTS = (TREE_COLS + 1) * TREE_ROWS.length;
 /** floats per vertex: position, uv in the picture */
 export const TREE_STRIDE = 4;
-/** how far a tree's foot is sunk under the floor's curve: the strip's dense moss starts about 17 units under it (its
- * top rows are clear, then tufts), so this is the foot about 7 cm into the moss */
-const SINK = 45;
 /** how far a tree furthest back (Tree.depth 1) has faded into the air: its trunk and its crown */
 export const HAZE = 0.3;
 /** the shade map's layer of tree 0's trunk (slice.ts bakes them) */
 export const SHADE_TRUNK = 1;
 const WIRE: RGBA = [1, 1, 1, 0.8];
 
-/** tree t's foot (the manifest's anchor, SINK under the floor at its x) and the top of its trunk, leaning with it,
- * and its view units per tree unit */
+/** tree t's foot (the manifest's anchor, TREE_SINK under the floor at its x: about 7 cm into the dense moss) and the
+ * top of its trunk, leaning with it, and its view units per tree unit */
 export function treeAt(g: Ground, t: Tree): { foot: number; top: [number, number]; k: number } {
   const f = trunkFrame(t);
   const k = TREE_SCALE * t.scale;
-  const foot = heightAt(g, t.x) - SINK;
+  const foot = heightAt(g, t.x) - TREE_SINK;
   const h = f.ay * f.s * k * t.stretch;
   return { foot, top: [t.x + h * Math.sin(t.tilt), foot + h * Math.cos(t.tilt)], k };
 }
@@ -214,7 +211,7 @@ export class TrunkLayer implements Layer {
     const gl = ctx.gl;
     const tr = ctx.p.tree;
     if (!ctx.follows) {
-      tr.use(ctx.common, { uSink: SINK, uMossGain: this.kind.mossGain });
+      tr.use(ctx.common, { uSink: TREE_SINK, uMossGain: this.kind.mossGain });
       gl.bindVertexArray(this.mesh);
     }
     const n = ctx.tree;

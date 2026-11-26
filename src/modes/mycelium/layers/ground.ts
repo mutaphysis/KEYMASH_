@@ -1,7 +1,7 @@
 // The forest floor: the moss-and-soil strip bent along the curve, handing over to the hex-tiled soil horizons (one
 // mesh). Its kind also owns what the others read about the floor (layer.ts, Shared): the strip, the soils, the soil's
 // colour and the moss carpets; each slice's layer the floor at any point (shaders/groundat.glsl).
-import { WORLD, heightAt, mossAt } from '../ground';
+import { SOIL_TILE, STRIP_H, STRIP_LIFT, STRIP_MOSS, STRIP_TILE, WORLD, heightAt, mossAt } from '../ground';
 import type { Ground } from '../ground';
 import type { Assets } from '../assets';
 import type { RGB } from '../climate';
@@ -9,11 +9,9 @@ import type { GL } from '../../../engine/gl';
 import { texture, textureArray, vao, vertexBuffer } from '../gl';
 import { edges, freeMesh } from '../layer';
 import type { Anchor, DrawCtx, Layer, LayerKind, RGBA, Shared, WireMaterial } from '../layer';
-import { COL, COLS, LIFT, MARGIN, STRIP_TILE, inward, rowEdges, rowTriangles } from './curve';
+import { COL, COLS, MARGIN, inward, rowEdges, rowTriangles } from './curve';
 import { gain, meanColor } from './picture';
 
-/** where the moss ends in the strip picture (v, measured off assets/tex-ground.webp: below it, no green) */
-const MOSS = 0.57;
 /** floats per vertex: position, uv, depth, where the moss ends in its column */
 const STRIDE = 6;
 /** the strip gives way to the soil from v FADE[0] to FADE[1], the line rising and dipping by up to FADE[2] / 2 */
@@ -25,26 +23,23 @@ const WIRE: Record<'strip' | 'soil', RGBA> = { strip: [0.55, 1, 0.35, 0.85], soi
 export class GroundKind implements LayerKind {
   readonly id = 'ground';
   readonly anchors: readonly Anchor[] = ['ground'];
-  /** the strip's height in view units, as photographed */
-  stripH = 1;
 
   /** `common`: the floor's values in it are this kind's to fill */
   constructor(private common: Shared) {
     common.uCellSeed = 0;
     common.uGroundCols = [WORLD.x0 - MARGIN, COL];
-    common.uMossV = MOSS;
+    common.uMossV = STRIP_MOSS;
+    common.uLift = STRIP_LIFT * STRIP_H;
+    common.uSoilTile = SOIL_TILE;
   }
 
   setup(): void {}
 
-  /** the strip, the soils (their scale and colour follow the strip they meet), the moss carpets */
+  /** the strip, the soils (their colour follows the strip they meet), the moss carpets */
   upload(gl: GL | null, a: Assets): void {
     const c = this.common;
-    this.stripH = (STRIP_TILE * a.ground.height) / a.ground.width;
-    c.uLift = LIFT * this.stripH;
     // layer i is soil-i; the shader picks horizons by index
     const soils = [a['soil-0'], a['soil-1'], a['soil-2'], a['soil-3']];
-    c.uSoilTile = (soils[0]!.width * STRIP_TILE) / a.ground.width;
     // where the strip meets the soil it meets leafy humus (soil-3): match its colour there, the horizons keep their differences
     const s = meanColor(a.ground, FADE[0], 1);
     c.uSoilGain = gain(s, [meanColor(a['soil-3'], 0, 1)], 0.6, 1.6);
@@ -59,7 +54,7 @@ export class GroundKind implements LayerKind {
   }
 
   slice(): Layer {
-    return new GroundLayer(this);
+    return new GroundLayer();
   }
 }
 
@@ -75,8 +70,6 @@ class GroundLayer implements Layer {
   private wireVao: WebGLVertexArrayObject | null = null;
   private wireStrip = 0;
   private wireSoil = 0;
-
-  constructor(private kind: GroundKind) {}
 
   setup(gl: GL): void {
     // pos xy, uv, depth, where the moss ends; two quads per column pair: strip (rows 0–1) and soil below it (rows
@@ -113,8 +106,8 @@ class GroundLayer implements Layer {
    */
   build(g: Ground, gl: GL | null): void {
     const v = this.verts;
-    const H = this.kind.stripH;
-    const lift = LIFT * H;
+    const H = STRIP_H;
+    const lift = STRIP_LIFT * H;
     let arc = 0;
     let u0 = 0;
     let px = 0;
@@ -129,8 +122,8 @@ class GroundLayer implements Layer {
       py = y;
       const [nx, ny] = inward((x) => heightAt(g, x), x);
       const s = mossAt(g, x);
-      const Hc = H * (MOSS * s + 1 - MOSS);
-      const m = (MOSS * s) / (MOSS * s + 1 - MOSS);
+      const Hc = H * (STRIP_MOSS * s + 1 - STRIP_MOSS);
+      const m = (STRIP_MOSS * s) / (STRIP_MOSS * s + 1 - STRIP_MOSS);
       const bx = x + nx * Hc;
       const by = y + ny * Hc;
       const o = i * 3 * STRIDE;
@@ -151,7 +144,7 @@ class GroundLayer implements Layer {
 
   draw(_at: Anchor, ctx: DrawCtx): void {
     const gl = ctx.gl;
-    ctx.p.ground.use(ctx.common, { uFade: FADE, uMoss: MOSS });
+    ctx.p.ground.use(ctx.common, { uFade: FADE, uMoss: STRIP_MOSS });
     gl.bindVertexArray(this.mesh);
     gl.drawElements(gl.TRIANGLES, this.count, gl.UNSIGNED_SHORT, 0);
   }
