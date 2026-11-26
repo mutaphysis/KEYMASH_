@@ -185,8 +185,8 @@ export const FAR: Feature<FarWoods> = {
   read: (w) => readFar(w.stream('far'), w.get(TREES), WORLD.x0, WORLD.x1),
 };
 
-/** a climate of its own, so the world's isn't the one the session keeps changing */
-const copyClimate = (c: Climate): Climate => ({ ...c, sun: { ...c.sun }, wind: { ...c.wind } });
+/** a climate of its own, so the world's isn't the one the session keeps changing (whole: the climate's state grows) */
+const copyClimate = (c: Climate): Climate => structuredClone(c);
 
 /** the forest's climate at its start: the first slice's from the text, a later one's the session's as it is now (it
  * goes on across slices). The one place weather and words may move the season the crown drew: the crown turns to it
