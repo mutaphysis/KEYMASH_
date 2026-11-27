@@ -24,6 +24,7 @@ out float vRibbon; // across in this pass's half widths: -1 … 1
 out float vAlong;
 out vec2 vEnds;
 out float vRad;
+out float vHalf;   // this pass's half width (view units)
 out float vDepth;
 out float vMoss;
 out vec2 vNormal;  // the way +side lies, unit
@@ -37,6 +38,7 @@ void main() {
   vAlong = aAlong;
   vEnds = aEnds;
   vRad = aRadius;
+  vHalf = want;
   vDepth = aDepth;
   vMoss = aMoss;
   vNormal = length(aOffset) > 0.0 ? normalize(aOffset) * sign(aAcross) : vec2(0.0, 1.0);

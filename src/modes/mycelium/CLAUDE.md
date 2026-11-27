@@ -75,9 +75,10 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   trees, spores, strands rising under the moss: `rises`, where F2's mushrooms go; 3–6 loose `deep` strands from the
   net's lower part down to `HYPHAE_DEEPEST`, steered down, never fusing, rarely forking), every point timed by
   `birth` (along the roots at `ALONG` after `LAG`); `pts` `HYPHA_STRIDE` floats (x, depth, radius, birth, arc, seed,
-  link, moss, lead: how far its strand fades in, `LEAD_*`), `strands`, `grown`, `births` sorted for
-  `coverage(h, age)` (0 … 1, the slice trigger's metric). Band from `mossDepth` + `UNDER_MOSS` to `DEEP`; `steer`
-  around what lies buried; each strand claims a capsule chain ('hypha').
+  link, moss, lead: how far its strand fades in, `LEAD_*`: 0 where it is joined, so the net has no holes),
+  `strands`, `grown`, `births` sorted for `coverage(h, age)` (0 … 1, the slice trigger's metric). Band from
+  `mossDepth` + `UNDER_MOSS` to `DEEP`; `steer` around what lies buried; corners sharper than `SHARP` cut by
+  `soften()` (Chaikin, never at a `pinned` join point); each strand claims a capsule chain ('hypha').
 - `ribbon.ts` — `Ribbons`, the one builder for floor-relative polylines (roots, hyphae, tunnels, burrows).
   - Points x, depth, radius + the consumer's `extra` floats → a vertex pair per point at radius · `widen` + `pad`
     (`Reach`) along the line's world normal, mitred (`MITER_LIMIT`), the inner side of a tight bend held short of

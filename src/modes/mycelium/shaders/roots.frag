@@ -16,6 +16,7 @@ in float vRibbon;
 in float vAlong;
 in vec2 vEnds;
 in float vRad;
+in float vHalf;
 in float vDepth;
 in float vMoss;
 in vec2 vNormal;
@@ -40,22 +41,25 @@ const float FADE_SHARE = 0.35;
 
 void main() {
   float px = pxOf(vWorld);
-  float a = abs(vSide);
-  // roots leave the trunk's foot in the moss: fade them in as they reach the soil under it; a fork (it starts on
-  // its parent, path length past 0) out of the parent
+  // how far past either end of the root (the caps reach on past them): its shadow and its bark end round, not cut
+  float over = max(vEnds.x - vAlong, 0.0) + max(vAlong - vEnds.y, 0.0);
+  float a = length(vec2(over / max(vRad, 1e-3), vSide));
+  // roots leave the trunk's foot in the moss: fade them in as they reach the soil under it; and each from its
+  // start (a fork out of its parent, a main root where it shows under shallow moss)
   float emerge = smoothstep(vMoss - 5.0, vMoss + 40.0, vDepth);
   float span = FADE_SHARE * (vEnds.y - vEnds.x);
-  if (vEnds.x > 0.0) emerge *= smoothstep(vEnds.x, vEnds.x + min(FORK_FADE + 2.0 * vRad, span), vAlong);
+  emerge *= smoothstep(vEnds.x, vEnds.x + min(FORK_FADE + 2.0 * vRad, span), vAlong);
   if (uPass == 1) {
-    // soft, from the middle out to the ribbon's edge; the lower side darker: the hollow the root lies in
-    float k = 1.0 - smoothstep(0.0, 1.0, abs(vRibbon));
+    // soft, from the middle out to the ribbon's edge and round past its ends (the caps reach half its width on); the
+    // lower side darker: the hollow the root lies in
+    float k = 1.0 - smoothstep(0.0, 1.0, length(vec2(2.0 * over / max(vHalf, 1e-3), vRibbon)));
     float below = vSide * vNormal.y < 0.0 ? 1.0 : 0.55;
     float alpha = uDark * k * k * below * emerge;
     o = vec4(uEarth * 0.25 * alpha, alpha);
     return;
   }
   if (a > 1.0) discard;
-  float aa = 1.0 - smoothstep(1.0 - 1.5 * fwidth(vSide), 1.0, a);
+  float aa = 1.0 - smoothstep(1.0 - 1.5 * fwidth(a), 1.0, a);
   // the bark: across the band as round a cylinder, along it mirrored; thin roots take it finer, not squeezed
   vec2 size = vec2(textureSize(uTree, 0));
   float across = asin(clamp(vSide, -1.0, 1.0)) / 1.5708;

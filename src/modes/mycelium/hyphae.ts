@@ -52,12 +52,13 @@ const DIVERS = [3, 6] as const;
 const DIVE_FROM = 420;
 const DIVE = 0.3;
 const DIVE_STEPS = [110, 200] as const;
-/** how far a strand fades in from its start (view units of path): one leaving a root (a sheath, a strand from a root
- * tip, a link's cord, one rising), one from a spore; a fork off another strand not at all (it is joined to its
- * parent: a fade opens a hole there) */
-const LEAD_ROOT = 30;
+/** how far a strand fades in from its start (view units of path). Whatever is joined at its start starts whole, so
+ * the net is one piece from the roots to where it comes up: a strand on from a root's tip, a link's cord, one rising,
+ * a fork off another strand (a fade opens a hole there). Only a sheath, lying along a root's bark, and a spore's,
+ * joined to nothing, fade in */
+const LEAD_SHEATH = 12;
 const LEAD_SPORE = 10;
-const LEAD_FORK = 0;
+const LEAD_JOINED = 0;
 /** how fast a tip grows (view units a second), slower the further it branched; a link's cords grow faster */
 const SPEED = 100;
 const LINK_SPEED = 1.4;
@@ -92,6 +93,10 @@ const RISE_TRUNK = 130;
 /** a thread keeps this far from what lies buried (view units, past its own radius) */
 const KEEP = 4;
 const AROUND: readonly SoilKind[] = ['stone', 'treasure'];
+/** a strand's corner turning more sharply than this (the cosine between its two segments: about 35°) is cut, up to
+ * SOFTEN times: a tip that steered round a stone or turned to fuse bent at once, and drawn that is a hard angle */
+const SHARP = 0.82;
+const SOFTEN = 3;
 
 /** a sheathed root tip: where it is, the way the root ran (up is + sin), when the fungus reaches it, the root's path
  * length there, its tree */
@@ -177,7 +182,7 @@ export function readHyphae(
   const full = () => X.length >= HYPHAE_POINTS - 2 || lists.length >= HYPHAE_STRANDS;
   const sprout = (x: number, d: number, heading: number, t: number, arc: number, w: number, gen: number, extra: Partial<Tip> = {}) => {
     if (full()) return null;
-    const s = strand(extra.lead ?? LEAD_FORK);
+    const s = strand(extra.lead ?? LEAD_JOINED);
     push(s, x, d, t, arc, w, extra.link ?? 0);
     const left = Math.round((gen === 0 ? span(90, 170) : span(25, 90) * Math.pow(0.8, gen - 1)) * (1 + 0.15 * (5 - gen)) * 0.7);
     const tip: Tip = { x, d, heading, t, arc, w, gen, left, strand: s, turn: 0, since: 0, link: 0, ...extra };
@@ -225,7 +230,7 @@ export function readHyphae(
       if (count - first < 3) continue;
       // two threads, each winding at its own pace (not a tidy helix), hugging the root as close as it is thick
       for (let thread = 0; thread < 2 && !full(); thread++) {
-        const s = strand(LEAD_ROOT);
+        const s = strand(LEAD_SHEATH);
         const phase = span(0, Math.PI * 2);
         const wrap = span(0.6, 1.4) * WRAP;
         let wound = 0;
@@ -257,8 +262,7 @@ export function readHyphae(
     }
   });
   // from most sheathed tips, a strand on into the soil: the net between the roots
-  for (const e of ends)
-    if (r() < 0.7) sprout(e.x, e.d, e.heading + span(-0.6, 0.6), e.t, e.arc, THICK * span(0.8, 1.1), 2, { lead: LEAD_ROOT });
+  for (const e of ends) if (r() < 0.7) sprout(e.x, e.d, e.heading + span(-0.6, 0.6), e.t, e.arc, THICK * span(0.8, 1.1), 2);
   // the links: between each two neighbouring trees, a cord from each one's root tip nearest the gap between them
   // (on its own side of it, if it has one there: so the cords bridge it), the two growing to meet; the arc of both runs
   // from the bigger tree (it feeds the smaller) to the other
@@ -276,8 +280,8 @@ export function readHyphae(
     const eb = from(b, 1);
     if (!ea || !eb) continue;
     const feeds = trees[a]!.scale >= trees[b]!.scale;
-    const ta = sprout(ea.x, ea.d, ea.heading, ea.t + 0.3, ea.arc, CORD, 0, { link: 1, left: GUIDED, lead: LEAD_ROOT });
-    const tb = sprout(eb.x, eb.d, eb.heading, eb.t + 0.3, eb.arc, CORD, 0, { link: 1, left: GUIDED, lead: LEAD_ROOT });
+    const ta = sprout(ea.x, ea.d, ea.heading, ea.t + 0.3, ea.arc, CORD, 0, { link: 1, left: GUIDED });
+    const tb = sprout(eb.x, eb.d, eb.heading, eb.t + 0.3, eb.arc, CORD, 0, { link: 1, left: GUIDED });
     if (!ta || !tb) continue;
     ta.partner = tb;
     tb.partner = ta;
@@ -292,7 +296,7 @@ export function readHyphae(
     const gx = Math.max(x0 + 20, Math.min(x1 - 20, e.x + span(-50, 50)));
     if (nearTrunk(gx) || tips.some((t) => t.goal && Math.abs(t.goal[0] - gx) < RISE_APART)) continue;
     risen++;
-    sprout(e.x, e.d, Math.PI / 2, e.t, e.arc, THICK, 1, { goal: [gx, top(gx) - 3], left: GUIDED, rise: true, lead: LEAD_ROOT });
+    sprout(e.x, e.d, Math.PI / 2, e.t, e.arc, THICK, 1, { goal: [gx, top(gx) - 3], left: GUIDED, rise: true });
   }
   // and a few spores between the trees, late: the net is not only the trees'. Each where nothing lies buried (a few
   // tries; none if each falls on a stone)
@@ -317,6 +321,9 @@ export function readHyphae(
   let dived = 0;
 
   const rises: { x: number; birth: number }[] = [];
+  // points another strand is joined at (a fork's start, a fused end, where a link's cords met): kept where they are
+  // when corners are cut, so the joins stay whole
+  const pinned = new Set<number>();
   // every live tip steps once per round, so strands grown earlier are there to fuse into
   while (tips.length && X.length < HYPHAE_POINTS - 2) {
     for (let i = tips.length - 1; i >= 0; i--) {
@@ -373,6 +380,7 @@ export function readHyphae(
         // the two cords meet: both end at the other's tip, a link between two trees
         const q = p.partner;
         const t = Math.max(p.t, q.t);
+        pinned.add(lists[q.strand]!.at(-1)!);
         push(p.strand, q.x, q.d, t, p.arc, p.w, 1);
         p.done = q.done = true;
         continue;
@@ -400,6 +408,7 @@ export function readHyphae(
               }
       }
       if (fuse >= 0) {
+        pinned.add(fuse);
         push(p.strand, X[fuse]!, D[fuse]!, Math.max(p.t, B[fuse]!), p.arc, w);
         tips.splice(i, 1);
         continue;
@@ -408,6 +417,7 @@ export function readHyphae(
       // a loose strand below the net forks only now and then: a few long threads, not a second net
       if (p.gen < 7 && p.since > 4 && r() < FORK * (goal ? 0.4 : p.deep ? 0.06 : 1)) {
         p.since = 0;
+        pinned.add(X.length - 1);
         const side = r() < 0.5 ? -1 : 1;
         if (!goal && !p.deep && !p.link && dived < divers && p.d > DIVE_FROM && r() < DIVE) {
           // a loose strand off down into the soil below the net, thin, running long
@@ -442,37 +452,78 @@ export function readHyphae(
       rises.push({ x: X[j]!, birth: B[j]! });
     }
   }
-  // strand after strand, each one's points consecutive; each claims its threads' room in the soil
+  // strand after strand, each one's points consecutive, its sharp corners cut (as long as the buffer has room); each
+  // claims its threads' room in the soil. A row: x, depth, birth, arc, width, link, pinned
   const keep = lists.map((l, s) => ({ l, lead: leads[s]! })).filter(({ l }) => l.length > 1);
-  const n = keep.reduce((s, { l }) => s + l.length, 0);
-  const pts = new Float32Array(n * HYPHA_STRIDE);
-  const births = new Float32Array(n);
+  let rest = keep.reduce((s, { l }) => s + l.length, 0);
+  let count = 0;
+  const rows = keep.map(({ l }) => {
+    const raw = l.map((j) => [X[j]!, D[j]!, B[j]!, A[j]!, W[j]!, L[j]!, pinned.has(j) ? 1 : 0]);
+    rest -= raw.length;
+    const soft = soften(raw);
+    const take = count + soft.length + rest <= HYPHAE_POINTS ? soft : raw;
+    count += take.length;
+    return take;
+  });
+  const pts = new Float32Array(count * HYPHA_STRIDE);
+  const births = new Float32Array(count);
   const strands: [number, number][] = [];
   let o = 0;
-  keep.forEach(({ l, lead }, s) => {
+  keep.forEach(({ lead }, s) => {
     const seed = (s * 0.618034) % 1;
-    const chain = new Float32Array(l.length * 3);
-    strands.push([o, l.length]);
-    l.forEach((j, k) => {
+    const strand = rows[s]!;
+    const chain = new Float32Array(strand.length * 3);
+    strands.push([o, strand.length]);
+    strand.forEach(([x, d, b, a, w, link], k) => {
       const v = (o + k) * HYPHA_STRIDE;
-      pts[v] = X[j]!;
-      pts[v + 1] = D[j]!;
-      pts[v + 2] = W[j]! / 2;
-      pts[v + 3] = B[j]!;
-      pts[v + 4] = A[j]!;
+      pts[v] = x!;
+      pts[v + 1] = d!;
+      pts[v + 2] = w! / 2;
+      pts[v + 3] = b!;
+      pts[v + 4] = a!;
       pts[v + 5] = seed;
-      pts[v + 6] = L[j]!;
-      pts[v + 7] = soil.mossDepth(X[j]!);
+      pts[v + 6] = link!;
+      pts[v + 7] = soil.mossDepth(x!);
       pts[v + 8] = lead;
-      chain.set([X[j]!, D[j]!, W[j]! / 2], k * 3);
-      births[o + k] = B[j]!;
+      chain.set([x!, d!, w! / 2], k * 3);
+      births[o + k] = b!;
     });
     soil.claim('hypha', 'hyphae', { kind: 'capsules', pts: chain });
-    o += l.length;
+    o += strand.length;
   });
   births.sort();
   // the last birth as the shader and coverage() read it: in 32-bit floats
   return { pts, strands, grown: births.at(-1) ?? 0, births, rises };
+}
+
+/** a strand's rows (x, depth, then what goes along, the last one 1 where another strand is joined) with its sharp
+ * corners cut: each corner turning more than SHARP gives way to two points a quarter of the way to its neighbours
+ * (Chaikin's corner cutting, only where it is sharp), up to SOFTEN times; a pinned one stays, so a join stays whole */
+function soften(rows: number[][]): number[][] {
+  const mix = (p: number[], q: number[]) => p.map((v, i) => (i === p.length - 1 ? 0 : v + (q[i]! - v) * 0.25));
+  for (let pass = 0; pass < SOFTEN; pass++) {
+    const out = [rows[0]!];
+    let cut = false;
+    for (let k = 1; k + 1 < rows.length; k++) {
+      const [a, p, b] = [rows[k - 1]!, rows[k]!, rows[k + 1]!];
+      const ux = p[0]! - a[0]!;
+      const ud = p[1]! - a[1]!;
+      const vx = b[0]! - p[0]!;
+      const vd = b[1]! - p[1]!;
+      const lu = Math.hypot(ux, ud);
+      const lv = Math.hypot(vx, vd);
+      if (p.at(-1) || lu < 1e-6 || lv < 1e-6 || (ux * vx + ud * vd) / (lu * lv) > SHARP) {
+        out.push(p);
+        continue;
+      }
+      out.push(mix(p, a), mix(p, b));
+      cut = true;
+    }
+    out.push(rows.at(-1)!);
+    if (!cut) break;
+    rows = out;
+  }
+  return rows;
 }
 
 /** how much of the net has grown by `age` seconds of its slice, 0 … 1 (its points born by then): what decides when
