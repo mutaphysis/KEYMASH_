@@ -14,6 +14,7 @@ in float vAcross;
 in float vBirth;
 in float vArc;
 in float vAlong;
+in vec2 vEnds;
 in float vDepth;
 in float vMoss;
 in float vLink;
@@ -47,10 +48,13 @@ float swell(float wave, float share) {
 
 void main() {
   float px = pxOf(vWorld);
-  float pxd = fwidth(vAcross);
+  // view units from the thread's middle, round past its ends (the caps reach on a half width): where a strand ends at
+  // a join, its thread and its glow close round there instead of in a straight cut. Its derivative before any discard
+  float over = max(vEnds.x - vAlong, 0.0) + max(vAlong - vEnds.y, 0.0);
+  float d = length(vec2(over, vAcross));
+  float pxd = fwidth(d);
   float age = uGrow - vBirth;
   if (age < 0.0) discard;
-  float d = abs(vAcross); // view units from the thread's middle
   // a thread thinner than a pixel still draws a pixel wide, only fainter
   float thread = ribbonCover(d, vWidth * 0.5, pxd);
   // fibrous: the thread's brightness wanders along it

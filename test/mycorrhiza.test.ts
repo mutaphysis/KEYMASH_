@@ -104,7 +104,7 @@ test('every root and strand fits the layers’ ribbon buffers: none is left out 
     for (const r of w.get(ROOTS))
       expect(roots.add(g, r.pts, 0, r.pts.length / ROOT_STRIDE, { widen: 3, pad: 4 }, undefined, r.along0)).toBeGreaterThanOrEqual(0);
     const h = w.get(HYPHAE);
-    const net = new Ribbons(HYPHAE_POINTS, HYPHAE_STRANDS, { extra: HYPHA_STRIDE - 3 });
+    const net = new Ribbons(HYPHAE_POINTS, HYPHAE_STRANDS, { extra: HYPHA_STRIDE - 3, caps: true });
     for (const [f, n] of h.strands) expect(net.add(g, h.pts, f, n, { widen: 1, pad: 7 })).toBeGreaterThanOrEqual(0);
   }
 });

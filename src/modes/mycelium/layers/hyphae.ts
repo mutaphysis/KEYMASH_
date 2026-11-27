@@ -34,7 +34,7 @@ export class HyphaeKind implements LayerKind {
 }
 
 class HyphaeLayer implements Layer {
-  private ribbons = new Ribbons(HYPHAE_POINTS, HYPHAE_STRANDS, { extra: EXTRA });
+  private ribbons = new Ribbons(HYPHAE_POINTS, HYPHAE_STRANDS, { extra: EXTRA, caps: true });
   private mesh: RibbonMesh | null = null;
   /** the net laid out (its identity: an edit's ground swaps it halfway), the floor it lies on */
   private net: Hyphae | null = null;

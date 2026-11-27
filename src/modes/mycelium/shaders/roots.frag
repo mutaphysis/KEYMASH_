@@ -50,9 +50,9 @@ void main() {
   float span = FADE_SHARE * (vEnds.y - vEnds.x);
   emerge *= smoothstep(vEnds.x, vEnds.x + min(FORK_FADE + 2.0 * vRad, span), vAlong);
   if (uPass == 1) {
-    // soft, from the middle out to the ribbon's edge and round past its ends (the caps reach half its width on); the
+    // soft, from the middle out to the ribbon's edge and round past its ends (the caps reach a half width on); the
     // lower side darker: the hollow the root lies in
-    float k = 1.0 - smoothstep(0.0, 1.0, length(vec2(2.0 * over / max(vHalf, 1e-3), vRibbon)));
+    float k = 1.0 - smoothstep(0.0, 1.0, length(vec2(over / max(vHalf, 1e-3), vRibbon)));
     float below = vSide * vNormal.y < 0.0 ? 1.0 : 0.55;
     float alpha = uDark * k * k * below * emerge;
     o = vec4(uEarth * 0.25 * alpha, alpha);

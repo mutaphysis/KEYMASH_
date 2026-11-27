@@ -33,9 +33,10 @@ export interface Hyphae {
 
 /** floats per point in Hyphae.pts */
 export const HYPHA_STRIDE = 9;
-/** at most this many points (a ribbon buffer of their own: two vertices each, in 16-bit indices) and strands */
-export const HYPHAE_POINTS = 30000;
-export const HYPHAE_STRANDS = 6000;
+/** at most this many points and strands: a ribbon buffer of their own, two vertices a point and two more pairs a
+ * strand (its caps: its glow ends round), in 16-bit indices. The largest of 300 nets had 957 strands, 23,912 points */
+export const HYPHAE_POINTS = 28000;
+export const HYPHAE_STRANDS = 2300;
 /** at most this many places the net comes up, this far apart at the least */
 const RISES = 12;
 const RISE_APART = 150;
