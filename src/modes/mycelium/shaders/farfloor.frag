@@ -24,5 +24,6 @@ void main() {
   vec3 rgb = vec3(FLOOR_TONE * (0.8 + 0.4 * vnoise(vRow / 90.0))) * airAt(vWorld.y + 900.0) * 1.5;
   float fog = min(1.0, vLook.z * 1.15);
   fog = mix(fog, 1.0, farMist(vRow, -vDown, d));
+  fog = mix(fog, 1.0, uMist);
   o = vec4(mix(rgb, skyBehind(vScreen), fog) * a, a);
 }

@@ -1,74 +1,99 @@
 // The forest moves on (integration.md §9): the director watches the slice shown grow, and once its mycelium has
-// filled the soil and stood a while, travels on to the next slice of the text's forest; an edited text goes the same
-// way, to its own forest. The far woods stay in sight all the way: the forest flies past, the view turns aside, and
-// the next forest comes in from that side. Pure and DOM-free: what it moves is the renderer's (Forest), what it reads
-// next comes from its loader (the player: the ground, its trunks downloaded), so the tests drive it with fakes.
+// filled the soil and stood a while, flies on to the next slice of the text's forest; an edited text goes the same
+// way, to its own forest. What it flies to stood there all along: every far row is a forest still to come (far.ts),
+// the front one the next, and the next slice stands on it (world.ts Stand: its trees on its terrain; the text gives
+// the rest). The journey: the camera rises out of the soil and turns to the widest gap between the trunks, flies one
+// row forward through it (the forest grows past and is left behind, every far row comes a row closer and clears), the
+// front row arrives where the next forest stands, and that forest fades in over it, its own trees where they stood;
+// the camera comes down into its soil and only then does its mycelium start to grow. While it travels the camera and
+// its zoom are the director's. Only an edit changes a row that shows: its forest takes the front row in the mist. At
+// most one forest is drawn whole at a time. Pure and DOM-free: what it moves is the renderer's (Forest), what it
+// reads next comes from its loader (the player: the ground, its trunks downloaded), so the tests drive it with fakes.
 //
-//   growing    the slice shown grows; at PREFETCH of its net the next slice is read and its trunks fetched, so the
-//              journey never waits on the network. Full for FULL_DWELL, and shown STAY at least: it moves on. An edit
-//              (or moveOn: the dev builds' Space key) moves on at once
-//   passing    the forest flies past: it grows toward the camera's centre, PAST times larger by the end, faster and
-//              faster, fading out on the way; its far woods and sky come a little closer (CLOSER) and stay
-//   waiting    only the far woods, until the next slice is here (an edit's: once the typing has paused for EDIT_SETTLE,
-//              the newest text)
-//   panning    the view turns aside by SIDESTEP (each journey to the other side): the far woods slide by their depth,
-//              the next slice's far woods come in over them, its forest from that side, fading in, until it stands
-//              where the view looks
+//   growing    the slice shown grows. At PREFETCH of its net the next slice is read, standing on the front row. Full
+//              for FULL_DWELL, and shown STAY at least, it moves on; moveOn (dev builds: the Space key) at once. An
+//              edit, once the typing has paused for EDIT_SETTLE: its forest is read, the front row sinks into the mist
+//              (EDIT_MIST), comes back as that forest and clears, and it moves on
+//   rising     the camera rises by LIFT of the view, so the floor is near the view's bottom, turns to the gap and
+//              zooms to JOURNEY_ZOOM
+//   flying     one row forward (far.ts FAR_STEP): the forest's view grows 1 / (1 - z) about the camera, fading out
+//              over PASS; the far woods come z closer (forward). At HANDOVER the next slice is the one shown: its far
+//              woods (the old ones a row on) take over, its forest fades in over the row that has come to stand there
+//   landing    the camera comes down to the next forest's floor; the row it came as sinks into the mist and goes, the
+//              new back row comes out of it; then its mycelium grows
 //
-// With reduced motion nothing moves: the forests only fade. A next slice that can't be loaded brings the old forest
-// back where it was.
+// With reduced motion nothing moves: the next forest fades in over the old one, then the far woods are a row on. A
+// next slice that can't be loaded leaves the forest shown where it is.
+import { FAR_BACK, FAR_FRONT, FAR_STEP } from './far';
 import type { Ground } from './ground';
 import type { SliceView } from './slice';
+import type { Stand } from './world';
 
-export type Phase = 'growing' | 'passing' | 'waiting' | 'panning';
+export type Phase = 'growing' | 'rising' | 'flying' | 'landing';
 
 /** seconds: a slice is shown at least this long, and once its net is whole this long more before it moves on */
 export const STAY = 20;
 export const FULL_DWELL = 8;
 /** how much of the net has grown when the next slice is read and its trunks fetched */
 export const PREFETCH = 0.6;
-/** seconds: the forest flying past (an edit's a little quicker), the view turning into the next one */
-export const PASS = 2.4;
-export const EDIT_PASS = 1.4;
-export const PAN = 3;
-export const EDIT_PAN = 2;
+/** seconds an edit's forest takes to sink into the mist in the front row, and again to come out of it */
+export const EDIT_MIST = 0.8;
+/** seconds the camera rises, flies, comes down (an edit's quicker) */
+export const RISE = 2;
+export const FLY = 5;
+export const LAND = 2.2;
+export const EDIT_RISE = 1.2;
+export const EDIT_FLY = 3;
+export const EDIT_LAND = 1.4;
 /** seconds an edited text has to stay unchanged before its forest is read: the typing goes on meanwhile */
 export const EDIT_SETTLE = 0.5;
-/** how large the forest flying past is when it has gone; how much closer the far woods come; how far aside the view
- * turns into the next forest (view units, about two thirds of the view's width) */
-export const PAST = 2.2;
-export const CLOSER = 1.06;
-export const SIDESTEP = 850;
-/** the share of the forest's flight over which it fades out (from here to the end), and of the turn over which the
- * next forest fades in (from the start to here) */
-const FADE_FROM = 0.25;
-const FADE_IN = 0.7;
+/** how far the camera rises, a share of the view's height: the floor from FLOOR_AT (render.ts) to near the bottom;
+ * the zoom it travels at (render.ts: 1 is VIEW_H tall) */
+export const LIFT = 0.52;
+export const JOURNEY_ZOOM = 1;
+/** how far through the flight the next slice takes over (in rows), and where the forest left behind fades out */
+export const HANDOVER = 0.85;
+export const PASS: readonly [number, number] = [0.5, 0.8];
 
-/** what the director needs of a slice: its views (its forest's and its background's), its clock, what its layers
- * report */
+/** what the director needs of a slice: its forest's view, its clock and whether it runs, what its layers report */
 export interface Shown {
   readonly view: SliceView;
-  readonly back: SliceView;
   readonly clock: { readonly age: number };
   readonly metrics: ReadonlyMap<string, number>;
+  grows: boolean;
 }
 
-/** what the director moves: the renderer. addSlice puts a new slice over the others and makes it current (null without
- * WebGL2); dropSlice disposes of one; the camera's centre is what the forest flies toward */
+/** what the director moves: the renderer. addSlice puts a new slice over the others and makes it current, taking
+ * over the far woods of `from` a row on (null without WebGL2); dropSlice disposes of one; stand is what the next
+ * slice stands on (a slice's front far row: the same object while that row stands), preview puts an edit's forest in
+ * the front row, mist sinks a far row into the mist, settle drops the row that came to stand where the forest stands;
+ * forward is how far the far woods have come closer; the camera, its zoom, the view's height, where it rests over x,
+ * the gap to fly through near x */
 export interface Forest<S extends Shown> {
-  readonly current: S | null;
-  addSlice(g: Ground): S | null;
+  current: S | null;
+  addSlice(g: Ground, from: S): S | null;
   dropSlice(s: S): void;
-  readonly cam: { readonly x: number; readonly y: number };
+  stand(s: S): Stand | null;
+  preview(s: S, g: Ground): void;
+  mist(s: S, depth: number, m: number): void;
+  settle(s: S): void;
+  forward: number;
+  readonly cam: { x: number; y: number };
+  zoom: number;
+  readonly viewH: number;
+  homeY(x: number): number;
+  gapNear(x: number): number;
 }
 
-/** reads slice `slice` of text `src` and fetches what it stands on (its trunks): resolves once it can be shown */
-export type Load = (src: string, slice: number) => Promise<Ground>;
+/** reads slice `slice` of text `src`, standing on `stand` (null: on its own terrain and trees), and fetches what it
+ * stands on (its trunks): resolves once it can be shown */
+export type Load = (src: string, slice: number, stand: Stand | null) => Promise<Ground>;
 
-/** a slice asked for: which, and once loaded its ground (or that it failed) */
+/** a slice asked for: which, on what, and once loaded its ground (or that it failed) */
 interface Next {
   src: string;
   slice: number;
+  stand: Stand | null;
   ground: Ground | null;
   failed: boolean;
 }
@@ -86,13 +111,17 @@ export class Director<S extends Shown> {
   private wanted: string | null = null;
   private edited = -Infinity;
   private asked = false;
-  /** this journey's: for an edit (quicker), the slice leaving, the one coming (the leaving one itself if the next
-   * failed to load), which way the view turns (it turns the other way each journey) */
+  /** the slice asked for; the one standing in the front far row; how far that row has sunk into the mist */
+  private next: Next | null = null;
+  private front: Next | null = null;
+  private mist = 0;
+  /** this journey's: for an edit (quicker), the slice leaving, the one coming, where the camera started (x, y, zoom)
+   * and the gap it turns to */
   private quick = false;
   private leaving: S | null = null;
   private coming: S | null = null;
-  private side = -1;
-  private next: Next | null = null;
+  private from: [number, number, number] = [0, 0, 1];
+  private gap = 0;
 
   constructor(
     private forest: Forest<S>,
@@ -103,10 +132,10 @@ export class Director<S extends Shown> {
     this.src = src;
   }
 
-  /** the text was edited: its forest comes next, at once (the newest text wins) */
+  /** the text was edited: its forest comes next (the newest text wins); back to the text shown, none */
   edit(src: string): void {
     if (src === (this.wanted ?? this.src)) return;
-    this.wanted = src;
+    this.wanted = src === this.src ? null : src;
     this.edited = this.time;
   }
 
@@ -115,119 +144,182 @@ export class Director<S extends Shown> {
     if (this.phase === 'growing') this.asked = true;
   }
 
+  /** whether a journey is on: the camera and its zoom are the director's then */
+  get travelling(): boolean {
+    return this.phase !== 'growing';
+  }
+
   frame(dt: number): void {
     this.time += dt;
     this.t += dt;
+    const f = this.forest;
     switch (this.phase) {
-      case 'growing': {
-        const cur = this.forest.current;
-        if (!cur) return;
-        const cover = cur.metrics.get('hyphae.coverage') ?? 0;
-        if ((cover >= PREFETCH || this.asked) && !this.wanted) this.want(this.src, this.slice + 1);
-        this.full = cover >= 1 ? this.full + dt : 0;
-        if (this.wanted || this.asked || (this.full >= FULL_DWELL && cur.clock.age >= STAY)) this.leave(cur);
+      case 'growing':
+        this.grow(dt);
+        break;
+      case 'rising': {
+        const e = smooth(Math.min(1, this.t / (this.quick ? EDIT_RISE : RISE)));
+        const [x0, y0, z0] = this.from;
+        f.zoom = z0 + (JOURNEY_ZOOM - z0) * e;
+        f.cam.x = x0 + (this.gap - x0) * e;
+        f.cam.y = y0 + (f.homeY(this.gap) + LIFT * f.viewH - y0) * e;
+        if (e < 1) break;
+        const s = f.addSlice(this.front!.ground!, this.leaving!);
+        this.front = null;
+        if (!s) return this.land();
+        // in from the start, unseen and not growing: the old slice's background stays until HANDOVER
+        s.grows = false;
+        s.view.opacity = 0;
+        f.mist(s, FAR_BACK, 1);
+        f.current = this.leaving;
+        this.coming = s;
+        this.enter('flying');
         break;
       }
-      case 'passing': {
-        const k = Math.min(1, this.t / (this.quick ? EDIT_PASS : PASS));
-        const { view, back } = this.leaving!;
-        // faster and faster, as if flown through; fading on the way; the far woods only come a little closer
-        if (!this.gentle) {
-          view.scale = 1 + (PAST - 1) * k * k;
-          back.scale = 1 + (CLOSER - 1) * smooth(k);
+      case 'flying': {
+        const k = Math.min(1, this.t / (this.quick ? EDIT_FLY : FLY));
+        if (this.gentle) {
+          this.coming!.view.opacity = smooth(k);
+          if (k < 1) break;
+          // the far woods a row on, as the forest now shown has them
+          f.current = this.coming;
+          f.dropSlice(this.leaving!);
+          f.settle(this.coming!);
+          this.coming!.grows = true;
+          return this.land();
         }
-        view.opacity = 1 - smoothstep(FADE_FROM, 1, k);
-        if (k >= 1) this.enter('waiting');
-        break;
-      }
-      case 'waiting': {
-        // where the journey goes: an edit's text once its typing has paused, else on to the next slice
-        if (this.wanted && this.time - this.edited < EDIT_SETTLE) return;
-        const [src, slice] = this.wanted ? [this.wanted, 0] : [this.src, this.slice + 1];
-        const n = this.want(src, slice);
-        if (n.ground || n.failed) this.turn(n);
-        break;
-      }
-      case 'panning': {
-        const k = Math.min(1, this.t / (this.quick ? EDIT_PAN : PAN));
-        const e = smooth(k);
-        const old = this.leaving!;
+        const z = smooth(k) * FAR_STEP;
+        const focus: [number, number] = [f.cam.x, f.cam.y];
         const s = this.coming!;
-        s.view.opacity = smooth(Math.min(1, k / FADE_IN));
-        if (s === old) {
-          // the next one failed: the old forest comes back where it was
-          if (!this.gentle) s.back.scale = 1 + (CLOSER - 1) * (1 - e);
-        } else {
-          // the view turns aside: the old far woods slide away by their depth, the new ones come in over them, the
-          // new forest from that side (with reduced motion they only fade)
-          s.back.opacity = e;
-          if (!this.gentle) {
-            const d = SIDESTEP * this.side;
-            old.back.offset = [-d * e, 0];
-            s.back.offset = [d * (1 - e), 0];
-            s.view.offset = [d * (1 - e), 0];
-            s.back.scale = 1 + (CLOSER - 1) * (1 - e);
-          }
+        const old = this.leaving;
+        if (old) {
+          old.view.scale = 1 / Math.max(0.05, 1 - z);
+          old.view.focus = focus;
+          old.view.opacity = 1 - smoothstep(PASS[0], PASS[1], z);
         }
+        if (z < HANDOVER) {
+          f.forward = z;
+          break;
+        }
+        // the next slice takes over: its far woods are the old ones a row on, so they stand where they stood
+        if (old) {
+          f.current = s;
+          f.dropSlice(old);
+          this.leaving = null;
+        }
+        f.forward = z - FAR_STEP;
+        s.view.scale = 1 / (1 + FAR_STEP - z);
+        s.view.focus = focus;
+        s.view.opacity = smoothstep(HANDOVER, FAR_STEP, z);
         if (k < 1) break;
-        if (s !== old) this.forest.dropSlice(old);
-        reset(s.view);
-        reset(s.back);
-        this.leaving = this.coming = null;
-        this.enter('growing');
+        f.forward = 0;
+        s.view.scale = 1;
+        s.view.opacity = 1;
+        this.from = [f.cam.x, f.cam.y, f.zoom];
+        this.enter('landing');
+        break;
+      }
+      case 'landing': {
+        const k = Math.min(1, this.t / (this.quick ? EDIT_LAND : LAND));
+        const s = this.coming!;
+        const [, y0] = this.from;
+        f.cam.y = y0 + (f.homeY(f.cam.x) - y0) * smooth(k);
+        f.mist(s, FAR_FRONT - FAR_STEP, smoothstep(0, 0.3, k));
+        f.mist(s, FAR_BACK, 1 - smooth(k));
+        if (k < 1) break;
+        f.settle(s);
+        s.grows = true;
+        this.land();
         break;
       }
     }
   }
 
-  /** slice `slice` of `src`, asked for once (another one asked for meanwhile is forgotten) */
-  private want(src: string, slice: number): Next {
+  /** the slice shown grows; what comes next takes the front row; on once it stands there clear */
+  private grow(dt: number): void {
+    const f = this.forest;
+    const cur = f.current;
+    if (!cur) return;
+    const cover = cur.metrics.get('hyphae.coverage') ?? 0;
+    this.full = cover >= 1 ? this.full + dt : 0;
+    // what comes next: an edit's text once its typing has paused, else the next slice once the net is past PREFETCH
+    let n: Next | null = null;
+    if (this.wanted !== null) {
+      if (this.time - this.edited >= EDIT_SETTLE) n = this.want(this.wanted, 0, null);
+    } else if (cover >= PREFETCH || this.asked) n = this.want(this.src, this.slice + 1, f.stand(cur));
+    if (n?.failed) {
+      // nothing to go to: the forest stays (an edit's text is tried again on the next edit)
+      if (this.wanted === n.src) this.wanted = null;
+      this.asked = false;
+      n = null;
+    }
+    const quick = this.wanted !== null;
+    const step = dt / EDIT_MIST;
+    if (n?.ground && this.front !== n) {
+      if (n.stand) this.front = n;
+      else {
+        // an edit's forest: the front row sinks into the mist and comes back as it
+        this.mist = Math.min(1, this.mist + step);
+        if (this.mist >= 1) {
+          f.preview(cur, n.ground);
+          this.front = n;
+        }
+      }
+    } else this.mist = Math.max(0, this.mist - step);
+    f.mist(cur, FAR_FRONT, this.mist);
+    const go = quick || this.asked || (this.full >= FULL_DWELL && cur.clock.age >= STAY);
+    if (go && n && this.front === n && this.mist === 0) this.depart(cur, n, quick);
+  }
+
+  /** slice `slice` of `src` standing on `stand` (null: on its own), asked for once (another one asked for meanwhile
+   * is forgotten) */
+  private want(src: string, slice: number, stand: Stand | null): Next {
     const n = this.next;
-    if (n && n.src === src && n.slice === slice) return n;
-    const next: Next = { src, slice, ground: null, failed: false };
+    if (n && n.src === src && n.slice === slice && n.stand === stand) return n;
+    const next: Next = { src, slice, stand, ground: null, failed: false };
     this.next = next;
-    this.load(src, slice).then(
+    this.load(src, slice, stand).then(
       (g) => void (next.ground = g),
       () => void (next.failed = true),
     );
     return next;
   }
 
-  /** the slice shown sets out: its forest flies toward the camera's centre */
-  private leave(cur: S): void {
-    this.leaving = cur;
-    this.quick = this.wanted !== null;
-    this.asked = false;
-    const c = this.forest.cam;
-    cur.view.focus = [c.x, c.y];
-    cur.back.focus = [c.x, c.y];
-    this.enter('passing');
-  }
-
-  /** the next slice is here: it comes in from the side the view turns to, its background unseen yet, its forest
-   * faded out (a failed one: the old forest comes back) */
-  private turn(n: Next): void {
+  /** off to `n`, which stands in the front row */
+  private depart(cur: S, n: Next, quick: boolean): void {
     const f = this.forest;
-    const old = this.leaving!;
-    const s = n.ground ? f.addSlice(n.ground) : null;
-    this.side = -this.side;
-    if (s) {
-      const c = f.cam;
-      s.view.focus = s.back.focus = [c.x, c.y];
-      s.view.opacity = s.back.opacity = 0;
-      if (!this.gentle) s.back.scale = CLOSER;
-      this.src = n.src;
-      this.slice = n.slice;
-      if (this.wanted === n.src) this.wanted = null;
-    } else {
-      // nothing to show: back to the old forest, as it was (an edit's text is tried again on the next edit)
-      old.view.scale = 1;
-      this.wanted = null;
-    }
-    this.coming = s ?? old;
+    this.src = n.src;
+    this.slice = n.slice;
+    if (this.wanted === n.src) this.wanted = null;
+    this.asked = false;
     this.next = null;
     this.full = 0;
-    this.enter('panning');
+    this.quick = quick;
+    this.leaving = cur;
+    if (this.gentle) {
+      // nothing flies: the next forest fades in over the old, the old one's far woods staying until it has
+      const s = f.addSlice(n.ground!, cur);
+      this.front = null;
+      if (!s) return this.land();
+      f.current = cur;
+      s.view.opacity = 0;
+      s.grows = false;
+      this.coming = s;
+      this.enter('flying');
+      return;
+    }
+    this.from = [f.cam.x, f.cam.y, f.zoom];
+    this.gap = f.gapNear(f.cam.x);
+    this.enter('rising');
+  }
+
+  /** the journey is over (or couldn't be): the slice shown grows */
+  private land(): void {
+    this.forest.forward = 0;
+    this.leaving = this.coming = null;
+    this.front = null;
+    this.mist = 0;
+    this.enter('growing');
   }
 
   private enter(p: Phase): void {
@@ -236,19 +328,11 @@ export class Director<S extends Shown> {
   }
 }
 
-/** a view back to the identity: the camera as it is */
-function reset(v: SliceView): void {
-  v.scale = 1;
-  v.offset = [0, 0];
-  v.opacity = 1;
-}
-
 /** 0 … 1 eased in and out */
 function smooth(k: number): number {
   return k * k * (3 - 2 * k);
 }
 
-/** 0 below a, 1 above b, eased between */
-function smoothstep(a: number, b: number, k: number): number {
-  return smooth(Math.min(1, Math.max(0, (k - a) / (b - a))));
+function smoothstep(a: number, b: number, x: number): number {
+  return smooth(Math.min(1, Math.max(0, (x - a) / (b - a))));
 }

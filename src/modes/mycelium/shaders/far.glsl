@@ -5,6 +5,8 @@
 #include "sky.glsl"
 
 uniform sampler2D uSky; // the sky as it is shown this frame (layers/sky.ts)
+uniform float uMist;    // how far the row has sunk into the mist: while the next forest takes its place, or as it
+                        // comes out of it at the back (director.ts)
 
 /** how far the mist lying on a row's floor reaches up over its line, and down into the floor below it (row units: a
  * tree is about 1100 tall) */

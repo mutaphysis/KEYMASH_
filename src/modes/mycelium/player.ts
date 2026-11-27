@@ -13,6 +13,7 @@ import { readGround, WORLD } from './ground';
 import type { Ground } from './ground';
 import { ForestRenderer } from './render';
 import type { Slice } from './slice';
+import type { Stand } from './world';
 import { t } from './messages';
 import { debugCorner, stage3d, wireLegend } from './theme.css';
 
@@ -66,6 +67,8 @@ export class ForestPlayer implements ModePlayer {
       'wheel',
       (e) => {
         e.preventDefault();
+        // on a journey the camera is the director's
+        if (this.director?.travelling) return;
         const k = e.deltaMode === 1 ? 16 : 1; // lines → pixels
         // a trackpad pinch arrives as a wheel with ctrl held
         if (e.ctrlKey) this.r.zoomAt(Math.exp(-e.deltaY * k * 0.01), e.offsetX, e.offsetY);
@@ -175,7 +178,7 @@ export class ForestPlayer implements ModePlayer {
     }
     this.r.addTrunks(trunks);
     this.r.setGround(g);
-    this.director = new Director(this.r, (s, n) => this.load(s, n), src, this.r.gentle);
+    this.director = new Director<Slice>(this.r, (s, n, stand) => this.load(s, n, stand), src, this.r.gentle);
     this.r.home();
     this.vx = this.vy = 0;
     this.r.frame(0); // the shaders compile behind the boot text
@@ -218,9 +221,9 @@ export class ForestPlayer implements ModePlayer {
   }
 
   /** slice `slice` of text `src`, for the director: its ground (a later slice of the same text in the climate going
-   * on, an edited text's first in its own), shown once its trunks are here */
-  private async load(src: string, slice: number): Promise<Ground> {
-    const g = readGround(src, { slice, ongoing: slice > 0 ? this.r.ongoing() : null });
+   * on, standing on the far woods' front row; an edited text's first in its own), shown once its trunks are here */
+  private async load(src: string, slice: number, stand: Stand | null): Promise<Ground> {
+    const g = readGround(src, { slice, ongoing: slice > 0 ? this.r.ongoing() : null, stand });
     this.r.addTrunks(await fetchTrunks(trunksOf(g)));
     return g;
   }
@@ -256,6 +259,12 @@ export class ForestPlayer implements ModePlayer {
     if (!g || !this.touches.has(e.pointerId)) return;
     this.touches.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
     const c = this.centre(e.timeStamp);
+    // on a journey the camera is the director's: the fingers are followed, so nothing jumps after it
+    if (this.director?.travelling) {
+      this.gesture = c;
+      this.vx = this.vy = 0;
+      return;
+    }
     const dx = c.x - g.x;
     const dy = c.y - g.y;
     this.r.pan(dx, dy);
@@ -289,6 +298,7 @@ export class ForestPlayer implements ModePlayer {
     this.raf = requestAnimationFrame(this.loop);
     const dt = Math.min(0.1, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
+    if (this.director?.travelling) this.vx = this.vy = 0;
     if (!this.gesture && (this.vx || this.vy)) {
       this.r.pan(this.vx * dt, this.vy * dt);
       const k = Math.pow(GLIDE, dt);

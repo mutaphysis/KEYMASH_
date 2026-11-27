@@ -3,15 +3,19 @@
 // floor reaches down only to where something in front covers it: the forest floor (floorat.glsl, under its curve:
 // its strip is solid there) or the row in front (under the lowest its ragged top can come), whichever is higher, and
 // never above its own line: a floor wholly behind the forest floor is a line. Deeper it would shade only what is
-// hidden, and it did, a whole screen of it at home and close up.
+// hidden, and it did, a whole screen of it at home and close up. While a journey moves the forest (uReach) the forest
+// floor in front of it isn't where this slice's curve says: then it reaches down to the view's bottom, so no far tree
+// floats.
 
 #include "camera.glsl"
 #include "floorat.glsl"
+#include "fardepth.glsl"
 
 layout(location = 0) in float aX;    // across, in its row's units
 layout(location = 1) in float aLine; // its floor's line here, row units
 layout(location = 2) in float aKind; // 0 over the line, 1 on it, 2 its foot
-layout(location = 3) in vec3 aLook;  // its row's depth, the depth of the row in front (0: none), its fog
+layout(location = 3) in vec3 aLook;  // its row's depth, the depth of the row in front (0: none), the lowest that
+                                     // row's line comes (row units)
 
 out vec2 vWorld;
 out vec2 vScreen;
@@ -24,19 +28,19 @@ flat out vec3 vLook;
 const float OVERLAP = 40.0;
 
 void main() {
-  float d = aLook.x;
+  float d = farDepth(aLook.x);
   float y = aKind < 0.5 ? aLine + FAR_SOFT : aLine;
   if (aKind > 1.5) {
     float x = uCam.x + (aX - uCam.x) / d;
-    float cover = floorAt(x) - OVERLAP;
-    if (aLook.y > 0.0) cover = max(cover, uCam.y + (-FAR_SWING - FAR_RAG - uCam.y) / aLook.y - OVERLAP);
+    float cover = uReach > 0.5 ? uCam.y - uCam.w - OVERLAP : floorAt(x) - OVERLAP;
+    if (aLook.y > 0.0 && uReach < 0.5) cover = max(cover, uCam.y + (aLook.z - FAR_RAG - uCam.y) / farDepth(aLook.y) - OVERLAP);
     float line = uCam.y + (aLine - uCam.y) / d;
     y = uCam.y + (min(line, cover) - uCam.y) * d;
   }
   vRow = vec2(aX, y);
   vDown = aLine - y;
   vWorld = uCam.xy + (vRow - uCam.xy) / d;
-  vLook = aLook;
+  vLook = vec3(d, farBlur(d), farFog(d));
   gl_Position = toClip(vWorld);
   vScreen = gl_Position.xy * 0.5 + 0.5;
 }

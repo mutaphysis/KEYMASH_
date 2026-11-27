@@ -1,43 +1,61 @@
 import { expect, test } from 'bun:test';
 import {
-  CLOSER,
   Director,
-  EDIT_PASS,
+  EDIT_MIST,
   EDIT_SETTLE,
+  FLY,
   FULL_DWELL,
-  PAN,
-  PASS,
-  PAST,
+  HANDOVER,
+  JOURNEY_ZOOM,
+  LAND,
+  LIFT,
   PREFETCH,
-  SIDESTEP,
+  RISE,
   STAY,
 } from '../src/modes/mycelium/director';
 import type { Forest, Load, Shown } from '../src/modes/mycelium/director';
+import { FAR_BACK, FAR_FRONT } from '../src/modes/mycelium/far';
 import type { Ground } from '../src/modes/mycelium/ground';
 import type { SliceView } from '../src/modes/mycelium/slice';
+import type { Stand } from '../src/modes/mycelium/world';
 
-const view = (): SliceView => ({ scale: 1, focus: [0, 0], offset: [0, 0], opacity: 1 });
+const still = (): SliceView => ({ scale: 1, focus: [0, 0], offset: [0, 0], opacity: 1 });
 
-/** a slice as the director sees it: its views, its age, its net's coverage (set by the test) */
+/** a slice as the director sees it, and what the forest has done to its far woods */
 class FakeSlice implements Shown {
-  view = view();
-  back = view();
+  view = still();
   clock = { age: 0 };
   metrics = new Map<string, number>([['hyphae.coverage', 0]]);
-  constructor(readonly g: Ground) {}
+  grows = true;
+  /** what its front far row is (what the next slice stands on: an edit's forest once previewed); its rows' mist by
+   * depth; whether the row at depth 1 went */
+  stand: Stand = { trees: [], terrain: {} as Stand['terrain'] };
+  previewed: Ground | null = null;
+  mist = new Map<number, number>();
+  settled = false;
+  constructor(
+    readonly g: Ground,
+    readonly from: FakeSlice | null = null,
+  ) {}
 }
 
+/** the floor at 0 everywhere; the gap to fly through at -50 */
 class FakeForest implements Forest<FakeSlice> {
   current: FakeSlice | null;
   slices: FakeSlice[] = [];
   dropped: FakeSlice[] = [];
-  cam = { x: 120, y: -40 };
+  forward = 0;
+  cam = { x: 0, y: -86.4 };
+  zoom = 2;
+  get viewH() {
+    return 720 / this.zoom;
+  }
   constructor(g: Ground) {
     this.current = new FakeSlice(g);
     this.slices.push(this.current);
   }
-  addSlice(g: Ground): FakeSlice {
-    const s = new FakeSlice(g);
+  addSlice(g: Ground, from: FakeSlice): FakeSlice {
+    const s = new FakeSlice(g, from);
     this.slices.push(s);
     this.current = s;
     return s;
@@ -45,14 +63,34 @@ class FakeForest implements Forest<FakeSlice> {
   dropSlice(s: FakeSlice): void {
     this.slices = this.slices.filter((o) => o !== s);
     this.dropped.push(s);
+    if (this.current === s) this.current = this.slices[this.slices.length - 1] ?? null;
+  }
+  stand(s: FakeSlice): Stand {
+    return s.stand;
+  }
+  preview(s: FakeSlice, g: Ground): void {
+    s.previewed = g;
+    s.stand = { trees: [], terrain: {} as Stand['terrain'] };
+  }
+  mist(s: FakeSlice, depth: number, m: number): void {
+    s.mist.set(depth, m);
+  }
+  settle(s: FakeSlice): void {
+    s.settled = true;
+  }
+  homeY(): number {
+    return -0.12 * this.viewH;
+  }
+  gapNear(): number {
+    return -50;
   }
 }
 
 /** grounds stand in for a slice by name; a loader that resolves (or fails) when the test says */
 const ground = (name: string) => ({ name }) as unknown as Ground;
 function loader() {
-  const asked: { src: string; slice: number; resolve: (g: Ground) => void; reject: (e: Error) => void }[] = [];
-  const load: Load = (src, slice) => new Promise((resolve, reject) => asked.push({ src, slice, resolve, reject }));
+  const asked: { src: string; slice: number; stand: Stand | null; resolve: (g: Ground) => void; reject: (e: Error) => void }[] = [];
+  const load: Load = (src, slice, stand) => new Promise((resolve, reject) => asked.push({ src, slice, stand, resolve, reject }));
   return { asked, load };
 }
 /** lets a loader's settled promise reach the director (its handlers run as microtasks) */
@@ -60,181 +98,208 @@ const settle = async () => {
   for (let i = 0; i < 3; i++) await Promise.resolve();
 };
 
-/** steps the director (and the current slice's clock) by dt for `seconds` */
+/** steps the director (and the current slice's clock, while it grows) by dt for `seconds` */
 function run(d: Director<FakeSlice>, f: FakeForest, seconds: number, dt = 0.05) {
   for (let t = 0; t < seconds - 1e-9; t += dt) {
-    if (f.current) f.current.clock.age += dt;
+    if (f.current?.grows) f.current.clock.age += dt;
     d.frame(dt);
   }
 }
 
-test('a slice grows undisturbed; the next one is read once its net is past PREFETCH', () => {
+/** a director on text 'a' asked to move on (moveOn), its next slice here */
+async function ready(gentle = false) {
+  const f = new FakeForest(ground('a0'));
+  const { asked, load } = loader();
+  const d = new Director(f, load, 'a', gentle);
+  const first = f.current!;
+  d.moveOn();
+  run(d, f, 0.05);
+  asked[0]!.resolve(ground('a1'));
+  await settle();
+  return { f, d, asked, first };
+}
+
+test('a slice grows undisturbed; past PREFETCH the next is read, standing on the front far row, which stays as it is', async () => {
   const f = new FakeForest(ground('a0'));
   const { asked, load } = loader();
   const d = new Director(f, load, 'a', false);
-  f.current!.metrics.set('hyphae.coverage', PREFETCH - 0.01);
+  const first = f.current!;
+  first.metrics.set('hyphae.coverage', PREFETCH - 0.01);
   run(d, f, 60);
-  expect(d.phase).toBe('growing');
   expect(asked).toEqual([]);
-  f.current!.metrics.set('hyphae.coverage', PREFETCH);
+  first.metrics.set('hyphae.coverage', PREFETCH);
+  run(d, f, 0.05);
+  expect(asked.map((a) => [a.src, a.slice, a.stand])).toEqual([['a', 1, first.stand]]);
+  asked[0]!.resolve(ground('a1'));
+  await settle();
+  run(d, f, 10);
+  // nothing in the far woods changes for it: the front row is that forest already
+  expect(first.previewed).toBe(null);
+  expect(first.mist.get(FAR_FRONT) ?? 0).toBe(0);
+  expect(d.phase).toBe('growing');
+  expect(d.travelling).toBe(false);
+  expect(f.slices).toEqual([first]);
+});
+
+test('moves on once the net is whole for FULL_DWELL and the slice shown STAY', async () => {
+  const f = new FakeForest(ground('a0'));
+  const { asked, load } = loader();
+  const d = new Director(f, load, 'a', false);
+  f.current!.metrics.set('hyphae.coverage', 1);
+  run(d, f, 0.05);
+  asked[0]!.resolve(ground('a1'));
+  await settle();
+  run(d, f, STAY - 0.5);
+  expect(d.phase).toBe('growing');
   run(d, f, 1);
-  expect(asked.map((a) => [a.src, a.slice])).toEqual([['a', 1]]);
-  expect(d.phase).toBe('growing');
+  expect(d.phase).toBe('rising');
+  expect(FULL_DWELL).toBeLessThan(STAY);
 });
 
-test('moves on once the net is whole for FULL_DWELL and the slice shown STAY: the forest flies past, the far woods stay', () => {
-  const f = new FakeForest(ground('a0'));
-  const { load } = loader();
-  const d = new Director(f, load, 'a', false);
-  const first = f.current!;
-  first.metrics.set('hyphae.coverage', 1);
-  run(d, f, FULL_DWELL);
-  run(d, f, STAY - FULL_DWELL - 0.2);
-  expect(d.phase).toBe('growing');
-  run(d, f, 0.4);
-  expect(d.phase).toBe('passing');
-  // toward the camera's centre, faster and faster, fading out; the far woods only come a little closer
-  expect(first.view.focus).toEqual([120, -40]);
-  run(d, f, PASS / 2);
-  expect(first.view.scale).toBeGreaterThan(1);
-  expect(first.view.scale).toBeLessThan(1 + (PAST - 1) / 2);
-  expect(first.view.opacity).toBeLessThan(1);
-  expect(first.back.opacity).toBe(1);
-  run(d, f, PASS / 2 + 0.1);
-  expect(d.phase).toBe('waiting');
-  expect(first.view.scale).toBeCloseTo(PAST, 5);
-  expect(first.view.opacity).toBe(0);
-  expect(first.back).toMatchObject({ scale: CLOSER, opacity: 1, offset: [0, 0] });
-});
-
-test('the next slice comes in from the side the view turns to, over the old far woods, and stands where the view looks', async () => {
-  const f = new FakeForest(ground('a0'));
-  const { asked, load } = loader();
-  const d = new Director(f, load, 'a', false);
-  const first = f.current!;
-  d.moveOn();
-  run(d, f, PASS + 0.1);
-  // the next slice isn't here yet: only the far woods
-  expect(d.phase).toBe('waiting');
-  run(d, f, 2);
-  expect(d.phase).toBe('waiting');
-  asked.find((a) => a.slice === 1)!.resolve(ground('a1'));
-  await settle();
+test('the journey: rise to the gap at the journey zoom, fly a row forward, the next slice takes over, land; then its net grows', async () => {
+  const { f, d, first } = await ready();
   run(d, f, 0.05);
-  expect(d.phase).toBe('panning');
-  const next = f.current!;
-  expect(next.g).toEqual(ground('a1'));
-  expect(d.slice).toBe(1);
-  run(d, f, PAN / 2);
-  // halfway: the old far woods slid one way, the new forest and far woods coming from the other, fading in
-  const side = Math.sign(next.view.offset[0]);
-  expect(side).not.toBe(0);
-  expect(Math.sign(first.back.offset[0])).toBe(-side);
-  expect(Math.abs(next.view.offset[0])).toBeLessThan(SIDESTEP);
-  expect(next.back.offset).toEqual(next.view.offset);
-  expect(next.back.opacity).toBeGreaterThan(0);
-  expect(next.back.opacity).toBeLessThan(1);
-  expect(next.view.opacity).toBeGreaterThan(0.3);
-  run(d, f, PAN / 2 + 0.1);
-  expect(d.phase).toBe('growing');
+  expect(d.phase).toBe('rising');
+  expect(d.travelling).toBe(true);
+  run(d, f, RISE + 0.05);
+  expect(f.zoom).toBe(JOURNEY_ZOOM);
+  expect(f.cam.x).toBeCloseTo(-50, 5);
+  expect(f.cam.y).toBeCloseTo(f.homeY() + LIFT * f.viewH, 5);
+  // the next slice is in, unseen and not growing; the old one is still shown, its far woods coming closer
+  expect(d.phase).toBe('flying');
+  const next = f.slices[1]!;
+  expect(next.from).toBe(first);
+  expect(next.grows).toBe(false);
+  expect(next.view.opacity).toBe(0);
+  expect(next.mist.get(FAR_BACK)).toBe(1);
+  expect(f.current).toBe(first);
+  run(d, f, FLY * 0.4);
+  expect(f.forward).toBeGreaterThan(0);
+  expect(first.view.scale).toBeCloseTo(1 / (1 - f.forward), 5);
+  expect(first.view.focus).toEqual([f.cam.x, f.cam.y]);
+  // past HANDOVER: the next slice is shown, the old gone, the far woods a row on and where they were
+  let forward = f.forward;
+  while (f.current === first) {
+    forward = f.forward;
+    run(d, f, 0.05);
+  }
+  expect(forward).toBeLessThan(HANDOVER);
   expect(f.dropped).toEqual([first]);
-  expect(next.view).toMatchObject({ scale: 1, offset: [0, 0], opacity: 1 });
-  expect(next.back).toMatchObject({ scale: 1, offset: [0, 0], opacity: 1 });
-  // the next journey turns the other way
-  d.moveOn();
-  run(d, f, PASS + 0.1);
-  asked.find((a) => a.slice === 2)!.resolve(ground('a2'));
-  await settle();
-  run(d, f, PAN / 2);
-  expect(Math.sign(f.current!.view.offset[0])).toBe(-side);
+  expect(first.view.opacity).toBe(0);
+  expect(f.forward).toBeLessThan(0);
+  expect(f.forward + 1).toBeGreaterThanOrEqual(HANDOVER);
+  expect(next.view.opacity).toBeLessThan(1);
+  expect(next.view.scale).toBeCloseTo(1 / (1 - f.forward), 5);
+  while (d.phase === 'flying') run(d, f, 0.05);
+  expect(d.phase).toBe('landing');
+  expect(f.forward).toBe(0);
+  expect(next.view).toEqual({ ...still(), focus: next.view.focus });
+  expect(next.grows).toBe(false);
+  run(d, f, LAND + 0.05);
+  expect(f.cam.y).toBeCloseTo(f.homeY(), 5);
+  expect(next.mist.get(FAR_FRONT - 1)).toBe(1);
+  expect(next.mist.get(FAR_BACK)).toBe(0);
+  expect(next.settled).toBe(true);
+  expect(next.grows).toBe(true);
+  // its clock ran only from the landing on: a frame at most
+  expect(next.clock.age).toBeLessThanOrEqual(0.05);
+  expect(d.phase).toBe('growing');
+  expect(d.travelling).toBe(false);
+  expect(d.slice).toBe(1);
 });
 
-test('an edit leaves at once, quicker; nothing is read while the typing goes on; the newest text wins, its slice 0', async () => {
+test("an edit: nothing is read while the typing goes on; the newest text's own forest takes the front row in the mist, then on", async () => {
   const f = new FakeForest(ground('a0'));
   const { asked, load } = loader();
   const d = new Director(f, load, 'a', false);
-  d.edit('ab');
-  run(d, f, 0.05);
-  expect(d.phase).toBe('passing');
-  run(d, f, EDIT_PASS + 0.05);
-  expect(d.phase).toBe('waiting');
-  const before = asked.length;
-  for (const s of ['abc', 'abcd', 'abcde']) {
+  const first = f.current!;
+  for (const s of ['ab', 'abc', 'abcd']) {
     d.edit(s);
     run(d, f, EDIT_SETTLE / 2);
   }
-  expect(asked.length).toBe(before);
+  expect(asked).toEqual([]);
   run(d, f, EDIT_SETTLE);
-  expect(asked.at(-1)).toMatchObject({ src: 'abcde', slice: 0 });
-  expect(asked.map((a) => a.src)).not.toContain('abcd');
-  asked.at(-1)!.resolve(ground('abcde0'));
+  expect(asked.map((a) => [a.src, a.slice, a.stand])).toEqual([['abcd', 0, null]]);
+  asked[0]!.resolve(ground('abcd0'));
   await settle();
-  run(d, f, 0.05);
-  expect(d.phase).toBe('panning');
-  expect(d.src).toBe('abcde');
+  run(d, f, EDIT_MIST / 2);
+  expect(first.mist.get(FAR_FRONT)).toBeGreaterThan(0.3);
+  expect(first.previewed).toBe(null);
+  run(d, f, EDIT_MIST / 2 + 0.1);
+  expect(first.previewed).toEqual(ground('abcd0'));
+  expect(d.phase).toBe('growing');
+  run(d, f, EDIT_MIST);
+  expect(first.mist.get(FAR_FRONT)).toBe(0);
+  expect(d.phase).toBe('rising');
+  expect(d.src).toBe('abcd');
   expect(d.slice).toBe(0);
 });
 
-test('an edit back to the text shown is no edit; a prefetched next slice is dropped for an edit', async () => {
+test('an edit back to the text shown is no edit; the next slice stands on whatever the front row is', async () => {
   const f = new FakeForest(ground('a0'));
   const { asked, load } = loader();
   const d = new Director(f, load, 'a', false);
+  const first = f.current!;
+  d.edit('ab');
   d.edit('a');
-  run(d, f, 1);
-  expect(d.phase).toBe('growing');
-  f.current!.metrics.set('hyphae.coverage', PREFETCH);
-  run(d, f, 0.1);
-  expect(asked.map((a) => a.slice)).toEqual([1]);
+  run(d, f, 2);
+  expect(asked).toEqual([]);
+  first.metrics.set('hyphae.coverage', PREFETCH);
+  run(d, f, 0.05);
+  expect(asked[0]!.stand).toBe(first.stand);
+  // an edit's forest takes the front row; typed back, the next slice is read again, standing on it
   d.edit('b');
-  run(d, f, EDIT_PASS + EDIT_SETTLE + 0.2);
+  run(d, f, EDIT_SETTLE + 0.1);
+  asked[1]!.resolve(ground('b0'));
+  await settle();
+  run(d, f, EDIT_MIST + 0.1);
+  expect(first.previewed).toEqual(ground('b0'));
+  d.edit('a');
+  run(d, f, 0.05);
   expect(asked.map((a) => [a.src, a.slice])).toEqual([
     ['a', 1],
     ['b', 0],
+    ['a', 1],
   ]);
-  // the old prefetch arriving late changes nothing
-  asked[0]!.resolve(ground('a1'));
-  asked[1]!.resolve(ground('b0'));
-  await settle();
-  run(d, f, 0.05);
-  expect(f.current!.g).toEqual(ground('b0'));
+  expect(asked[2]!.stand).toBe(first.stand);
+  expect(asked[2]!.stand).not.toBe(asked[0]!.stand);
 });
 
-test('a next slice that fails to load brings the old forest back where it was', async () => {
+test('a next slice that fails to load leaves the forest shown where it is', async () => {
   const f = new FakeForest(ground('a0'));
   const { asked, load } = loader();
   const d = new Director(f, load, 'a', false);
   const first = f.current!;
   d.edit('b');
-  run(d, f, EDIT_PASS + EDIT_SETTLE + 0.2);
+  run(d, f, EDIT_SETTLE + 0.1);
   asked[0]!.reject(new Error('offline'));
   await settle();
-  run(d, f, 0.05);
-  expect(d.phase).toBe('panning');
-  run(d, f, PAN + 0.1);
+  run(d, f, 5);
   expect(d.phase).toBe('growing');
-  expect(f.dropped).toEqual([]);
-  expect(f.current).toBe(first);
-  expect(first.view).toMatchObject({ scale: 1, offset: [0, 0], opacity: 1 });
-  expect(first.back).toMatchObject({ scale: 1, offset: [0, 0], opacity: 1 });
+  expect(f.slices).toEqual([first]);
+  expect(first.view).toEqual(still());
+  expect(first.previewed).toBe(null);
   expect(d.src).toBe('a');
 });
 
-test('reduced motion: nothing moves, the forests only fade', async () => {
-  const f = new FakeForest(ground('a0'));
-  const { asked, load } = loader();
-  const d = new Director(f, load, 'a', true);
-  const first = f.current!;
-  d.moveOn();
-  run(d, f, PASS / 2);
-  expect(first.view.scale).toBe(1);
-  expect(first.view.opacity).toBeLessThan(1);
-  run(d, f, PASS / 2 + 0.1);
-  asked[0]!.resolve(ground('a1'));
-  await settle();
-  run(d, f, PAN / 2);
-  const next = f.current!;
-  expect(next.view.offset).toEqual([0, 0]);
-  expect(first.back.offset).toEqual([0, 0]);
+test('reduced motion: nothing moves, the next forest fades in over the old, then the far woods are a row on', async () => {
+  const { f, d, first } = await ready(true);
+  run(d, f, 0.05);
+  expect(d.phase).toBe('flying');
+  const next = f.slices[1]!;
+  expect(f.current).toBe(first);
+  run(d, f, FLY / 2);
+  expect(f.cam).toEqual({ x: 0, y: -86.4 });
+  expect(f.zoom).toBe(2);
+  expect(f.forward).toBe(0);
+  expect(first.view).toEqual(still());
   expect(next.view.opacity).toBeGreaterThan(0);
   expect(next.view.opacity).toBeLessThan(1);
+  run(d, f, FLY / 2 + 0.1);
+  expect(f.dropped).toEqual([first]);
+  expect(f.current).toBe(next);
+  expect(next.settled).toBe(true);
+  expect(next.view).toEqual(still());
+  expect(next.grows).toBe(true);
+  expect(d.phase).toBe('growing');
 });

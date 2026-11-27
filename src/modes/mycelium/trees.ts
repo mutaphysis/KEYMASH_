@@ -72,8 +72,12 @@ export interface Tree {
   depth: number;
 }
 
-/** the trees of a text, from its own random stream (`r` gives 0 … 1), spread over x0 … x1 */
-export function readTrees(r: () => number, x0: number, x1: number): Tree[] {
+/** every trunk of the library (TRUNKS indices) */
+export const ALL_TRUNKS: readonly number[] = TRUNKS.map((_, k) => k);
+
+/** the trees of a text, from its own random stream (`r` gives 0 … 1), spread over x0 … x1, their pictures out of
+ * `trunks` (the far woods: only those a forest has downloaded) */
+export function readTrees(r: () => number, x0: number, x1: number, trunks: readonly number[] = ALL_TRUNKS): Tree[] {
   const span = (a: number, b: number) => a + (b - a) * r();
   const n = TREES_MIN + Math.floor(r() * (TREES_MAX - TREES_MIN + 1));
   // one per slot, jittered within it: they fill the width evenly but never stand in a row like posts
@@ -81,12 +85,12 @@ export function readTrees(r: () => number, x0: number, x1: number): Tree[] {
   const trees: Tree[] = [];
   // a zoomed-out screen shows four or five trees: no picture repeats within seven while the library has enough
   const recent: number[] = [];
-  const unique = Math.min(UNIQUE, TRUNKS.length - 1);
+  const unique = Math.min(UNIQUE, trunks.length - 1);
   let lastLeaves = -1;
   // front and back by turns, starting with either
   const backFirst = r() < 0.5;
   for (let i = 0; i < n; i++) {
-    const free = TRUNKS.map((_, k) => k).filter((k) => !recent.includes(k));
+    const free = trunks.filter((k) => !recent.includes(k));
     const trunk = free[Math.floor(r() * free.length)]!;
     recent.push(trunk);
     if (recent.length > unique) recent.shift();

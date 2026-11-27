@@ -79,7 +79,8 @@ export interface Clock {
 /**
  * What a frame's programs share: each takes the ones it declares (Program.use). One owner per group, so no two
  * layers write the same value:
- *   camera                 uCam (camera.glsl): the slice drawn, its view of the camera (slice.ts, SliceView)
+ *   camera                 uCam (camera.glsl): the slice drawn, its view of the camera (slice.ts, SliceView); uForward,
+ *                          uReach: the renderer, how far a journey has flown and whether it moves a forest
  *   climate                uSkyHigh, uSkyLow, uLight, uTint, uDeep (env.glsl): the renderer, from airOf each frame;
  *                          uNight, uWet, uSoak, uPack, uSunStrength (env.glsl, what lit() takes), uSunDir, uFog (the
  *                          sky's glow and mist): the renderer, from the climate as it is now (litOf); uMoon, the
@@ -97,6 +98,8 @@ export interface Clock {
  */
 export type Shared = {
   uCam: Float32Array;
+  uForward: number;
+  uReach: number;
   uSkyHigh: RGB;
   uSkyLow: RGB;
   uLight: RGB;

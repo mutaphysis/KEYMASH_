@@ -64,11 +64,12 @@ The whole text seeds the ground. The same text always gives the same ground; any
   its own time (birch and maple early, oak late), and each tree a little earlier or later than its kind: in autumn a
   green tree may stand beside a red one, in summer and winter they differ only a little. Within a crown, patches a
   spray of leaves across run a little ahead of or behind the rest.
-- **The far woods**: behind the hill, four rows of the forest's own trunks further and further back, each on a dark
-  floor of its own that hides their feet, each row panning slower than the one before, blurred and fading into the
-  sky; mist lies on their floors and drifts with the wind. The air they fade into is the season's (summer
-  green-gold, autumn amber to rust, winter a cool grey, spring a paler green), and the sky glows where the light
-  comes from.
+- **The far woods**: behind the hill, five rows of trees further and further back, each a forest still to come: the
+  nearest is the next one the forest will move on to, the one behind the one after, and so on, each on the floor it
+  will stand on, its trees as dense as a forest's, of the trunks the forest stands. Each row pans slower than the
+  one before, blurred and fading into the sky; mist lies on their floors and drifts with the wind. The air they fade
+  into is the season's (summer green-gold, autumn amber to rust, winter a cool grey, spring a paler green), and the
+  sky glows where the light comes from.
 - **The roots**: from under each trunk's foot six to nine main roots, the outer ones flaring out nearly level (they
   hold the tree), the middle ones diving; each wanders in slow curves, droops as it thins, forks into thinner roots
   and hairs of rootlets, and tapers out. They keep under the moss, slide along the stones and treasure in their way
@@ -92,17 +93,19 @@ The whole text seeds the ground. The same text always gives the same ground; any
   much of it has grown is what will tell the forest when to move on (integration.md §9).
 
 **The forest moves on** (`director.ts`). Once the mycelium has filled the soil and stood a while (whole for 8 s, the
-forest shown 20 s at least), the forest flies past: it grows toward the camera's centre, faster and faster, fading
-out on the way, while the far woods and the sky stay and only come a little closer. Then the view turns aside (each
-journey to the other side): the far woods slide by their depth, the next slice's far woods come in over them, and
-its forest (other trees, other roots, the same climate going on) comes in from that side, fading in, until it stands
-where the view looks; its mycelium starts growing anew. The next slice is read and its trunks fetched while the net
-is still growing (at 60 %), so the journey hardly ever waits on the network (if it does, only the far woods stand
-meanwhile). Editing goes the same way, a little quicker, to the edited text's forest: once the forest has flown past,
-the far woods wait while the typing goes on, and the newest text comes in once it has paused half a second; the
-climate eases toward the new text's. A forest that can't be downloaded brings the one shown back where it was. With
-reduced motion nothing moves: the forests only fade. A forest shows one ground all its life: there is no easing
-between two grounds any more. In dev builds Space moves the forest on at once (not while typing in the editor).
+forest shown 20 s at least), the camera rises out of the soil, turns to the widest gap between two trunks and flies
+through it into the far woods: the forest grows past and is left behind, every far row comes a row closer and
+clears, and the nearest arrives where the next forest stands. It is that forest: its trees stood there all along,
+where they now stand, on the floor they stand on, and it fades in over the row it was, its roots and soil and moss
+with it; the camera comes down into its soil and only then does its mycelium start to grow. Behind, a new row comes
+out of the mist. Nothing in the far woods is ever swapped while it shows, and only one forest is ever drawn whole.
+While the forest travels, the camera is the journey's: dragging and zooming wait until it has landed. Editing goes
+the same way, a little quicker, to the edited text's own forest: once the typing has paused half a second, the
+nearest far row sinks into the mist and comes out of it as that forest, and the journey starts; the climate eases
+toward the new text's. The next slice is read when the net is at 60 %; a forest that can't be loaded leaves the one
+shown where it is. With reduced motion nothing moves: the next forest fades in over the old one. A forest shows one
+ground all its life: there is no easing between two grounds. In dev builds Space moves the forest on at once (not
+while typing in the editor).
 
 Drag (or scroll) to look around, the camera moves left, right, up and down; pinch (or ctrl + scroll, a trackpad pinch)
 zooms between twice as far and four times as close.
@@ -215,29 +218,36 @@ Each frame draws into a target sized by the pixel budget (`src/ui/budget.ts`), t
 
 **Slices.** What is drawn is one or more slices of forest (`slice.ts`): everything built from one ground — a layer
 of every kind with its meshes, the canopy and its shade map, the forest's order and depth slots, its own clock
-(`age`: growth starts when the slice is made) and `metrics`, named numbers 0 … 1 its layers report each frame
-(`'hyphae.coverage'`), so whatever decides when to move on to the next forest can watch it. A slice is disposed as
-a whole, freeing its GL objects and the trunks only it stood. The renderer (`render.ts`) keeps what slices share:
-the camera, the budget and targets, the programs (and their hot relink), each kind's pictures as textures, the one
-climate, post and the wireframe. Slices are drawn in the order of `slices` (a later one lies over the ones before);
-`current` is the forest shown (the climate follows its text). Each is drawn through its views of the camera, one for
-its background (`back`: the sky and the far woods) and one for its forest (`view`: everything else) (`SliceView`:
-scaled about a focus point, moved by an offset, an opacity): one place turns a view into the camera uniform, the
-identity draws the camera as it is. Each slice is drawn after a depth clear over the whole depth range, so two
-slices never compare depths. While a journey moves views apart (`split`, or two slices), its parts are drawn apart:
-every slice's background first (its sky prepared and the layers at `sky` and `far`), then every slice's forest (the
-canopy, then the other layers); a part with an opacity below 1 is drawn into a target of its own, cleared, and laid
-over the picture with it (`fade.frag`), one at 0 not at all.
+(`age`: growth starts when the slice is shown, `grows`) and `metrics`, named numbers 0 … 1 its layers report each
+frame (`'hyphae.coverage'`), so whatever decides when to move on to the next forest can watch it. A slice is
+disposed as a whole, freeing its GL objects and the trunks only it stood. The renderer (`render.ts`) keeps what
+slices share: the camera, the budget and targets, the programs (and their hot relink), each kind's pictures as
+textures, the one climate, post and the wireframe. Slices are drawn in the order of `slices` (a later one lies over
+the ones before); `current` is the forest shown (the climate follows its text, the background is its). A slice's
+forest is drawn through its view of the camera (`SliceView`: scaled about a focus point, moved by an offset, an
+opacity): one place turns a view into the camera uniform, the identity draws the camera as it is. Each slice is
+drawn after a depth clear over the whole depth range, so two slices never compare depths. While a journey moves a
+forest (`split`, or two slices), the parts are drawn apart: the current slice's background first (its sky prepared
+and the layers at `sky` and `far`, as the camera is), then every slice's forest (the canopy, then the other layers);
+a forest with an opacity below 1 is drawn into a target of its own, cleared, and laid over the picture with it
+(`fade.frag`), one at 0 not at all. Meanwhile the far floors reach down to the view's bottom (`uReach`): the forest
+floor in front of them isn't where its curve says.
 
-**The director** (`director.ts`, pure: the tests drive it with a fake forest and loader) moves the forest on. It
-watches the current slice's `hyphae.coverage` and age; past `PREFETCH` it asks the player for the next slice (the
-player reads it with `readGround(src, { slice, ongoing })`, the climate going on taken from the renderer, and fetches
-its trunks); whole for `FULL_DWELL` and shown `STAY`, at an edit, or at `moveOn()` (Space), it moves on: `growing` →
-`passing` (the forest's view scales about the camera's centre up to `PAST` and fades out, the background's to
-`CLOSER`) → `waiting` (until the next slice is loaded; an edit's text once unchanged for `EDIT_SETTLE`), where
-`addSlice` puts it in, faded out → `panning` (the old background's offset slides away by `SIDESTEP`, the new slice's
-background and forest come in from that side, the background cross-fading, the forest fading in; then `dropSlice`
-disposes of the old) → `growing`.
+**The director** (`director.ts`, pure: the tests drive it with a fake forest and loader) moves the forest on. Every
+far row is a forest still to come (`far.ts`): the rows stand `FAR_STEP` apart (depths 6 … 2), the row at depth
+1 + k is slice k on, on that slice's terrain (`terrainOf`), its trees read by the forest's own rules (`readTrees`,
+world-wide stretch by stretch across all the row shows, of the trunks the forest stands). The next slice stands on
+the front row: the player reads it with `readGround(src, { slice, ongoing, stand })`, `stand` the row's trees over
+the world and its terrain (`Stand` in `world.ts`), the text giving the rest. The director watches the current
+slice's `hyphae.coverage` and age; past `PREFETCH` it asks for the next slice; whole for `FULL_DWELL` and shown
+`STAY`, or at `moveOn()` (Space), it moves on: `growing` → `rising` (the camera rises by `LIFT`, turns to the gap
+`gapNear` and zooms to `JOURNEY_ZOOM`; input is ignored while `travelling`) → `flying` (`addSlice` puts the next in,
+unseen and not growing, taking the far woods over a row on: `onward`; the forest's view scales 1 / (1 − z) about
+the camera, fading over `PASS`; the far woods come z closer, `forward` → `uForward`; at `HANDOVER` the next slice is
+`current`, the old dropped, `forward` z − 1, and its forest fades in at 1 / (2 − z)) → `landing` (the camera comes
+down; the row it came as sinks into the mist and goes, `settle`; the new back row comes out of the mist; its clock
+starts) → `growing`. An edit's text (once unchanged for `EDIT_SETTLE`) is read on its own, and the front row sinks
+into the mist (`mist`, `uMist`), comes back as that forest (`preview`, `ahead`) and clears before the journey.
 
 **Layers and anchors.** A layer (`layer.ts`, `layers/*.ts`) comes in two halves: its kind, once per renderer
 (`LayerKind`: where it draws, and what every slice's layer of it shares: its pictures as textures), and its layer
@@ -331,7 +341,7 @@ shaded each pixel up to 20 times, each looping over every piece (`bun scripts/pe
 | layer | what | shaders |
 | --- | --- | --- |
 | sky | the sky behind everything (`sky.glsl`, from the far woods branch, after the research prototype's themes): the climate's air (`air.glsl`, **Air** above), toward the light's colour near a glow and deep away from it, the glow where the key light comes from (`uSunDir`: at the afternoon's slant up at the left, where the branch had it; the lower the sun, the further across and the lower, kept on screen), as strong as `uSunStrength` lets it (overcast it is all but gone and the air even; by night it is the moon's, dim and blue-grey); a band of mist along the furthest far row's floor (`FAR_BACK`), in banks drifting with the wind (`uWindDrift`, out in the open `FAR_WIND` times the forest's breeze), thicker and taller in fog and the morning's mist (`uFog`). The band thins faster below its crest than above it, the two meeting level at a rounded crest (`MIST_CREST`): the branch switched rates 30 units under its crest, a step across the whole sky that read as a dark line. Nothing in it is sharp, so it is worked out once a frame per slice at 1/6 of the canvas across and down (`SKY_DOWN`, in its `prepare`, before the slice's pass) into a target of its own (`uSky`) and shown full screen from there. Nothing of its own moves: reduced motion, which stops the climate's clocks, stills it | `screen.vert`, `sky.frag` (small) with `sky.glsl`, `air.glsl`; `skyshow.frag` |
-| far woods | at the `far` anchor, per slice: four rows (depths 1.7, 2.6, 4, 6.5: `FAR_ROWS` in `far.ts`) of the forest's own trunk pictures, the trunks its trees stand (no download; held in the trunks' kind like the trees', so their textures go with the last holder), at uneven gaps that stay open, mirrored, sized and stretched per tree, placed once per slice from the world's own `'far'` stream (`FAR`, a flora feature after the trees: the same woods for a text and slice, others in the next slice). No perspective in the camera, so a row at depth d sees d times the world around the camera's centre: its trees 1/d the size, panning 1/d as fast, its floor sinking toward the eye's height. Each row stands on a floor of its own (`FarFloor`: a line swelling in three long waves about the eye's height, `FAR_SWING`; its top ragged with moss, dipping up to `FAR_RAG` under the line and soft `FAR_SOFT` over it), every tree's foot under the lowest ragged top across its picture's width, so in the row's own units, where tree and floor move together, no root shows its cut base in any view. A floor is a dark silhouette of moss and earth, a tone with a little noise (at that size and in that fog no picture would show more), and reaches down only to where something in front covers it: the forest floor (its curve, read in the vertex stage from `floorat.glsl`) or the row in front, whichever is higher; one wholly behind the forest floor is a line (reaching down to the bottom of the world it shaded a whole screen of hidden floor at home and close up). Row by row from the back: its trunks, then its floor in front of their feet, so each row covers the ones behind it. Trunks and floors are opaque where they stand; depth shows as fog toward exactly the sky behind them (the sky's own texels, `uSky`), never as the rows behind showing through: each trunk blurred by its row's depth (a mip bias), its blurred alpha drawn tighter again (the body solid, only the silhouette's edge soft), greyed and darkened against the light, fogged by its row's depth, all the way into the sky toward its cut top (up into the haze where its crown would be), and by the mist lying on its floor (`farMist` in `far.glsl`, thickest on the floor's line, in banks drifting with the wind). A draw per trunk per row, a draw per floor | `far.vert`, `far.frag`, `farfloor.vert` with `floorat.glsl`, `farfloor.frag` with `far.glsl`, `sky.glsl` |
+| far woods | at the `far` anchor, per slice: five rows (depths 6, 5, 4, 3, 2: `FAR_ROWS` in `far.ts`, `FAR_STEP` apart), each the forest of a slice still to come (the row at depth 1 + k is slice k on): on that slice's terrain (`terrainOf`, its floor's curve is the row's floor's line), its trees read by the forest's own rules (`readTrees`, world-wide stretch by stretch across all the row shows even a step closer: `farReach`), of the trunk pictures the forest stands (no download; held in the trunks' kind like the trees', so their textures go with the last holder), from the world's own `'far'` stream (`FAR`, a flora feature after the trees: the same woods for a text and slice). Each tree stands as it will in its forest: its foot `TREE_SINK` under its floor, its picture at its size, mirrored, stretched and leaning by a shear. No perspective in the camera, so a row at depth d sees d times the world around the camera's centre: its trees 1/d the size, panning 1/d as fast, its floor sinking toward the eye's height. On a journey every row comes closer (`uForward`: a row at d stands d − `uForward` deep), and its blur and fog follow its depth (`fardepth.glsl`: a mip bias and a fog, both none at depth 1), so a row coming closer clears and the front one, arriving at depth 1, is the next forest where it stands. A row's floor's top is ragged with moss, dipping up to `FAR_RAG` under its line and soft `FAR_SOFT` over it; a floor is a dark silhouette of moss and earth, a tone with a little noise, and reaches down only to where something in front covers it: the forest floor (its curve, read in the vertex stage from `floorat.glsl`) or the row in front (the lowest its line comes), whichever is higher; on a journey down to the view's bottom (`uReach`). Row by row from the back: its trunks, then its floor in front of their feet, so each row covers the ones behind it. Trunks and floors are opaque where they stand; depth shows as fog toward exactly the sky behind them (the sky's own texels, `uSky`), never as the rows behind showing through: each trunk blurred by its depth, its blurred alpha drawn tighter again (the body solid, only the silhouette's edge soft), greyed and darkened against the light (less so close to depth 1), fogged by its depth, all the way into the sky toward its cut top (up into the haze where its crown would be), by the mist lying on its floor (`farMist` in `far.glsl`, thickest on the floor's line, in banks drifting with the wind), and by its row's mist (`uMist`: an edit's forest taking the front row, a back row coming, a row going). A draw per trunk per row, a draw per floor | `far.vert`, `far.frag`, `farfloor.vert` with `floorat.glsl`, `fardepth.glsl`, `farfloor.frag` with `far.glsl`, `sky.glsl` |
 | ridge | a mossy hill behind the floor, same distance (no parallax), on its own waves: the moss band of a second strip (`tex-ground-c.webp`: star moss, lichen, clover) for its outline, a hex-tiled moss carpet (`tex-moss-*.webp`) for its body, a little darker | `ridge.vert`, `ridge.frag` with `strip.glsl`, `mossfill.glsl`, `shademap.glsl` |
 | ground | one mesh: per column the strip's top on the curve, its bottom along the curve's normal (blended with straight down, so steep bits don't fold), the bottom of the world | `ground.vert`, `ground.frag` with `strip.glsl`, `soil.glsl`, `shademap.glsl` |
 | roots | at `soil.roots`, over the soil and under the trunks whose feet hide where they leave: one ribbon buffer (`ribbon.ts`) of every root, with caps (each vertex knows where its root starts and ends), built at its shadow's width and drawn twice: every root's soft shadow first (the earth darkened around it, wider, more under it than over it, round past both ends), so no root's shadow darkens another's bark; then the bark tree by tree from the back, its own trunk's picture (a band up the trunk's middle, mirrored along the root, finer on thin roots, wrapped round a cylinder, lit from above), graded like the trunk, browned, stained toward the soil with clinging earth, lit as a thing in the soil (`lit()`: soaked with it in rain, dark with it by night), darker deep down, its tip round. Both fade in as a root leaves the moss under its foot (each point carries the moss's depth above it), and from the root's start (10 units and two of its radii; a rootlet over at most a third of its length): a fork out of its parent. There whole from the start | `roots.vert`, `roots.frag` with `ribbon.glsl`, `env.glsl` |

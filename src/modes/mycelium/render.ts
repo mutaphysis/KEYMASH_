@@ -24,6 +24,11 @@ import type { Assets, Trunk } from './assets';
 import { heightAt } from './ground';
 import { WORLD } from './ground';
 import type { Ground } from './ground';
+import { FAR, partOf } from './world';
+import type { Stand } from './world';
+import { FAR_FRONT, ahead, frontOf, onward, settled as settledWoods } from './far';
+import type { FarRow } from './far';
+import { forestRow } from './layers/far';
 import { AIR, MOON, airOf, climateOf, enterSlice, litOf, settled, stepClimate } from './climate';
 import type { Air, Climate, ClimateNow } from './climate';
 import { windOf } from './wind';
@@ -72,6 +77,9 @@ export class ForestRenderer {
   readonly slices: Slice[] = [];
   /** the slice shown (the newest): the climate follows its text; the director (director.ts) moves it on */
   current: Slice | null = null;
+  /** how far the camera has flown forward on the director's journey (depths: the forest stands at 1): the far woods
+   * come closer by it (uForward) */
+  forward = 0;
 
   private cv: HTMLCanvasElement;
   private gl: GL | null;
@@ -99,6 +107,8 @@ export class ForestRenderer {
   /** what the frame's programs share, each taking what it declares (layer.ts, Shared: who fills which) */
   private common: Shared = {
     uCam: new Float32Array(4),
+    uForward: 0,
+    uReach: 0,
     uSkyHigh: this.air.skyHigh,
     uSkyLow: this.air.skyLow,
     uLight: this.air.light,
@@ -245,14 +255,66 @@ export class ForestRenderer {
     return climateOf(this.climate);
   }
 
-  /** a new slice for ground `g` (its trunks added already), drawn over the others; it becomes the current one. Null
-   * without WebGL2 */
-  addSlice(g: Ground): Slice | null {
+  /** a new slice for ground `g` (its trunks added already), drawn over the others; it becomes the current one. One
+   * that follows `from` on a journey takes over its far woods `onward`, as they will stand once the journey has flown
+   * a step (far.ts); its own far woods give only their back row. Null without WebGL2 */
+  addSlice(g: Ground, from?: Slice): Slice | null {
     if (!this.stage) return null;
+    if (from?.far.woods) g = { ...g, parts: new Map(g.parts).set(FAR.id, onward(from.far.woods, partOf(g, FAR))) };
     const s = new Slice(this.stage, g);
     this.slices.push(s);
     this.current = s;
     return s;
+  }
+
+  /** ground g's forest (an edit's) in slice s's front far row from now on: what a journey flies to (far.ts ahead) */
+  preview(s: Slice, g: Ground): void {
+    const far = s.far;
+    if (far.woods) far.set(ahead(far.woods, forestRow(g)), this.stage?.gl ?? null);
+  }
+
+  /** what the next slice stands on: the forest in slice s's front far row, the same object while that row stands */
+  stand(s: Slice): Stand | null {
+    const row = s.far.woods?.rows.find((r) => r.depth === FAR_FRONT);
+    if (!row) return null;
+    let stand = this.stands.get(row);
+    if (!stand) {
+      stand = frontOf({ rows: [row] }, WORLD.x0, WORLD.x1)!;
+      this.stands.set(row, stand);
+    }
+    return stand;
+  }
+  private stands = new WeakMap<FarRow, Stand>();
+
+  /** how far slice s's far row at `depth` has sunk into the mist, 0 … 1 */
+  mist(s: Slice, depth: number, m: number): void {
+    s.far.mist.set(depth, m);
+  }
+
+  /** slice s's far woods without the row that came to stand where its forest stands: the journey is over */
+  settle(s: Slice): void {
+    const far = s.far;
+    if (far.woods) far.set(settledWoods(far.woods), this.stage?.gl ?? null);
+  }
+
+  /** where the camera rests over x (home) */
+  homeY(x: number): number {
+    const g = this.current?.ground;
+    return (g ? heightAt(g, x) : 0) + this.viewH * (FLOOR_AT - 0.5);
+  }
+
+  /** the middle of the widest gap between two trunks of the slice shown near x (a gap further off counts less), to
+   * fly through; x itself without two trees */
+  gapNear(x: number): number {
+    const trees = [...(this.current?.ground.trees ?? [])].sort((a, b) => a.x - b.x);
+    let best = x;
+    let score = -Infinity;
+    for (let i = 1; i < trees.length; i++) {
+      const mid = (trees[i - 1]!.x + trees[i]!.x) / 2;
+      const s = trees[i]!.x - trees[i - 1]!.x - 0.8 * Math.abs(mid - x);
+      if (s > score) [best, score] = [mid, s];
+    }
+    return best;
   }
 
   /** slice s is gone: its GL objects, the trunks only it stood */
@@ -266,9 +328,8 @@ export class ForestRenderer {
 
   /** the camera at rest: the floor under x at FLOOR_AT of the view */
   home(x = 0): void {
-    const g = this.current?.ground;
     this.cam.x = x;
-    this.cam.y = (g ? heightAt(g, x) : 0) + this.viewH * (FLOOR_AT - 0.5);
+    this.cam.y = this.homeY(x);
     this.clamp();
   }
 
@@ -353,18 +414,19 @@ export class ForestRenderer {
     b.hh = this.viewH / 2;
     b.hw = (b.hh * this.W) / this.H;
     b.aspect = this.W / this.H;
-    // a slice drawn whole; while a journey moves slices apart, every slice's background first (the far woods of the
-    // one leaving under those of the one coming), then every slice's forest. A part with an opacity is drawn into a
-    // target of its own, cleared, and laid over the picture with it; one at 0 not at all
-    const part =
-      (p: Part, v: 'back' | 'view') =>
-      (sl: Slice): [Slice, Part, number] => [sl, p, sl[v].opacity];
+    // a slice drawn whole; while a journey moves a forest (its view, or two slices), the current slice's background
+    // first (the far woods, which the next slice takes over), then every slice's forest. A forest with an opacity is
+    // drawn into a target of its own, cleared, and laid over the picture with it; one at 0 not at all. The far floors
+    // reach down to the view's bottom meanwhile (uReach): the forest floor in front of them isn't where they think
     const split = this.slices.length > 1 || this.slices.some((sl) => sl.split);
-    const draws = split
-      ? [...this.slices.map(part('back', 'back')), ...this.slices.map(part('fore', 'view'))]
-      : this.slices.map(part('all', 'view'));
+    this.common.uForward = this.forward;
+    this.common.uReach = split ? 1 : 0;
+    const draws: [Slice, Part][] = split
+      ? [[current, 'back'], ...this.slices.map((sl): [Slice, Part] => [sl, 'fore'])]
+      : this.slices.map((sl) => [sl, 'all']);
     let aside = false;
-    for (const [sl, part, opacity] of draws) {
+    for (const [sl, part] of draws) {
+      const opacity = part === 'back' ? 1 : sl.view.opacity;
       if (opacity <= 0) continue;
       let into = t;
       if (opacity < 1) {

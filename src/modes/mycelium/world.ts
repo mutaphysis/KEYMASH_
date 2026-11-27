@@ -67,6 +67,10 @@ export interface World {
   /** the session's climate as it is now, when this slice comes after another (the climate goes on across slices),
    * else null: the first slice's climate comes from the text */
   readonly ongoing: Climate | null;
+  /** what it stands on, given (see Stand), else null: its terrain and trees read from its own streams */
+  readonly stand: Stand | null;
+  /** the terrain of slice `slice` of this text: what the far woods' rows stand on, each a slice still to come */
+  terrainOf(slice: number): Terrain;
   readonly soil: SoilSpace;
   readonly surface: Surface;
   /** what feature f read: f must have run already (an earlier stage or listed in `after`), else it throws */
@@ -78,10 +82,19 @@ export interface WorldRead extends World {
   readonly parts: ReadonlyMap<string, unknown>;
 }
 
-/** what else a world is read from than its text: which slice, the climate going on (see World), its features */
+/** what a slice stands on, when the forest flies on to it: the far woods' front row (far.ts), the trees standing there
+ * on the terrain they stand on. The text gives the rest (the soil, the roots, the mycelium, the leaves' colours) */
+export interface Stand {
+  trees: readonly Tree[];
+  terrain: Terrain;
+}
+
+/** what else a world is read from than its text: which slice, the climate going on (see World), what it stands on,
+ * its features */
 export interface WorldOptions {
   slice?: number;
   ongoing?: Climate | null;
+  stand?: Stand | null;
   features?: readonly Feature[];
 }
 
@@ -139,7 +152,7 @@ export const TREES: Feature<Tree[]> = {
   id: 'trees',
   stage: 'flora',
   read(w) {
-    const trees = readTrees(w.stream('trees'), WORLD.x0, WORLD.x1);
+    const trees = w.stand ? (structuredClone(w.stand.trees) as Tree[]) : readTrees(w.stream('trees'), WORLD.x0, WORLD.x1);
     for (const t of trees) {
       const k = TREE_SCALE * t.scale;
       const [l, r] = FEET[t.trunk]!;
@@ -181,12 +194,13 @@ export const CROWN: Feature<Crown> = {
   },
 };
 
-/** the far woods behind the forest (far.ts): the forest's own trunks, so after the trees */
+/** the far woods behind the forest (far.ts): the forest's own trunks, so after the trees; each row the forest of a
+ * slice still to come, on its terrain */
 export const FAR: Feature<FarWoods> = {
   id: 'far',
   stage: 'flora',
   after: ['trees'],
-  read: (w) => readFar(w.stream('far'), w.get(TREES), WORLD.x0, WORLD.x1),
+  read: (w) => readFar(w.stream('far'), w.get(TREES), WORLD.x0, WORLD.x1, (k) => w.terrainOf(w.slice + k)),
 };
 
 /** a climate of its own, so the world's isn't the one the session keeps changing (whole: the climate's state grows) */
@@ -257,10 +271,11 @@ function plan(features: readonly Feature[]): Feature[] {
 /** one slice of a text's forest: its terrain, then every feature by stage. Slice 0 (the default) is the forest the
  * text always had; a later slice is another, as fixed by the text and its number, in the climate going on. Each
  * world holds everything it read itself (nothing here is shared between worlds), so two slices can stand at once */
-export function readWorld(src: string, { slice = 0, ongoing = null, features = FEATURES }: WorldOptions = {}): WorldRead {
+export function readWorld(src: string, { slice = 0, ongoing = null, stand = null, features = FEATURES }: WorldOptions = {}): WorldRead {
   const order = plan(features);
   const seed = hash(src);
-  const terrain = readTerrain(mulberry32(seed ^ saltOf('terrain', slice)));
+  const terrainOf = (k: number) => readTerrain(mulberry32(seed ^ saltOf('terrain', k)));
+  const terrain = stand ? structuredClone(stand.terrain) : terrainOf(slice);
   const parts = new Map<string, unknown>();
   const stageOf = new Map<string, number>();
   let climate: Climate | null = null;
@@ -271,6 +286,8 @@ export function readWorld(src: string, { slice = 0, ongoing = null, features = F
     stream: (name: string) => mulberry32(seed ^ saltOf(name, slice)),
     terrain,
     ongoing,
+    stand,
+    terrainOf,
     soil: createSoil(terrain),
     surface: createSurface(terrain),
   };

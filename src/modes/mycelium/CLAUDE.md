@@ -5,8 +5,8 @@ Under construction: the whole text → a photographic forest floor seen from the
 conventions: the root `CLAUDE.md`.
 
 No language and no cheat-sheet cards yet. A slice shows one ground all its life: another text, or the forest moving
-on, is a journey to another slice (`director.ts`: the forest flies past, the view turns aside into the next one, the
-far woods staying in sight), never an easing between grounds. Dev builds: Space starts a journey.
+on, is a journey to another slice (`director.ts`: the camera rises, flies through a gap into the far woods, whose
+front row is the next forest, and lands in it), never an easing between grounds. Dev builds: Space starts a journey.
 
 A new feature: a file in `layers/` (kind + layer), one entry in `kinds`, its programs in `PROGRAMS`, its wire colour
 in its legend; it reads the season and the weather from `ctx.climate`, never from the ground, and the wind from
@@ -35,13 +35,14 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
 - `buried.ts` — `readBuried()` → treasures (the treasure and crystals sheets, gems as likely as any piece) and bare
   stones as manifest frames at x + depth below the floor, sized by the manifest's `s`, never overlapping (`reach`),
   at most `BURIED_MAX` / `TREASURE_MAX`.
-- `far.ts` — `readFar(r, trees, x0, x1)` → `FarWoods`: `FAR_ROWS` back to front (depth, gap range, blur, fog), each
-  row's trees across all it can show (`FAR_REACH`; at most `FAR_MAX` in all), each one of the trunks the forest
-  stands, mirrored, sized, stretched (read first, so they stay where they stood); then each row's `FarFloor` (three
-  long waves, `farFloorAt`; how far its line swings, its moss top dips and softens: `FAR_SWING`, `FAR_RAG`,
-  `FAR_SOFT`, #defined into the shaders) and every tree's foot under the lowest ragged top across its picture
-  (`farBox`). In the row's own units: a row at depth d shows at cam + (p − cam) / d, the camera having no
-  perspective, so a foot buried there is buried in every view (a test holds it).
+- `far.ts` — `readFar(r, trees, x0, x1, terrainOf)` → `FarWoods`: `FAR_ROWS` depths back to front (6 … 2,
+  `FAR_STEP` apart), each row a forest still to come: the row at depth 1 + k on slice k on's terrain (`FarRow.terrain`,
+  `farFloorAt` its floor), its trees `readTrees` world-wide stretch by stretch across `farReach(depth)` (at most
+  `FAR_MAX` in all), only the trunks the forest stands. `frontOf` the front row's forest over the world (what the
+  next slice stands on), `ahead` an edit's forest in front, `onward` the woods a step on (the next slice's back row
+  behind), `settled` without the row that came to depth 1. `farBox` a far tree's picture span; `FAR_RAG`, `FAR_SOFT`
+  (#defined into the shaders) the floor's moss top. In the row's own units: a row at depth d shows at
+  cam + (p − cam) / d, the camera having no perspective.
 - `lexicon.ts` — `readWords(src)` → the `Effect`s a text names and how often, one table of English and German words
   and emoji for every feature; which effect wins is readClimate's.
 - `climate.ts` — the session's climate as a deterministic simulation.
@@ -99,10 +100,13 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   - `w.get(F)` only an earlier stage or one in `after`, `w.climate` only after the climate stage.
   - `stream(name)` = mulberry32(hash(src) ^ `saltOf(name, slice)`): slice 0 keeps main's salts (terrain 0, buried,
     trees, crown), other names a hash of the name, slice n > 0 a hash of slice and name.
-  - `FEATURES` = `TREES` (claims trunk feet, `FEET` measured per `TRUNKS` picture), `CROWN` (after trees; lays the
-    front trunks' bark walks up to under its leaves), `FAR` (after trees: `readFar` on the 'far' stream), `CLIMATE`
-    (`readClimate` for slice 0, the session's `ongoing` climate after; the one place the crown's season may move),
-    `BURIED` (soil; claims discs), `ROOTS` (soil, after buried), `HYPHAE` (soil, after roots).
+  - `FEATURES` = `TREES` (claims trunk feet, `FEET` measured per `TRUNKS` picture; `w.stand.trees` when given),
+    `CROWN` (after trees; lays the front trunks' bark walks up to under its leaves), `FAR` (after trees: `readFar` on
+    the 'far' stream, `w.terrainOf`), `CLIMATE` (`readClimate` for slice 0, the session's `ongoing` climate after; the
+    one place the crown's season may move), `BURIED` (soil; claims discs), `ROOTS` (soil, after buried), `HYPHAE`
+    (soil, after roots).
+  - `Stand` (`WorldOptions.stand`): what a slice the forest flies on to stands on, the front far row's trees and
+    terrain; the text gives the rest.
   - A feature reads where things stand; looks that depend on the climate are worked out at draw time from the live
     climate.
   - `readGround(src, options)` is a slice's ground (slice 0 by default): the terrain + `buried`/`trees`/`crown`/
@@ -133,29 +137,32 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   same buffer); `ribbonMesh(gl, ribbons, extra)` / `uploadRibbons` a `Ribbons`' buffer, triangle and edge vaos and
   what changed of them; the scene target carries a depth buffer.
 - `render.ts` — `ForestRenderer`: what every slice shares.
-  - 2D camera `cam` + `zoom`, `pan`, `zoomAt`; the budget-sized scene target (and `aside`, for a slice with an
-    opacity); `ready` and the programs (a hot relink re-bakes every slice's shade).
+  - 2D camera `cam` + `zoom`, `pan`, `zoomAt`, `homeY(x)`; the budget-sized scene target (and `aside`, for a forest
+    with an opacity); `ready` and the programs (a hot relink re-bakes every slice's shade).
   - The kinds of layers (`kinds`: their pictures as textures; the trunks' kind counts who stands a trunk (each
     slice's trunks and far woods) and frees its textures with the last, so `addTrunks()` before `setGround()`).
   - The one `ClimateNow` (`settled`, `stepClimate` toward the current slice's text,
     `airOf`, `litOf` and `windOf` into `common`, the uniforms every program shares: `Shared` in layer.ts, one owner
     per group); `ongoing()` the climate as a next slice reads it (`enterSlice`, `climateOf`).
-  - `slices` in drawing order, `current`, `setGround(g)` (shown alone: the start), `addSlice(g)` / `dropSlice(s)`
-    (the director's); post, `wire` / `wireLegend()`.
+  - `slices` in drawing order, `current`, `setGround(g)` (shown alone: the start), `addSlice(g, from)` (far woods
+    `onward`) / `dropSlice(s)`, `stand(s)` (the front row's forest, the same object while that row stands),
+    `preview`, `mist`, `settle`, `forward` (→ `uForward`), `gapNear(x)` (the director's); post, `wire` /
+    `wireLegend()`.
 - `slice.ts` — `Slice`: everything built from one Ground, disposable: a layer of every kind.
   - The canopy (opaque, drawn first, front to back, writing depth: bodies, then the `crownFringe` cut-outs;
     `buildCrown`, `forestOrder()` → `order`) and its shade map (`bakeShade()`, `SHADE_*`: RG8 tiles over the world,
     layer 0 the floor's, `SHADE_TRUNK + tree`, `SHADE_PIECE + piece`).
   - The depth slots (`assignSlots()` from the anchors: one per anchor a layer draws at, one per piece and trunk;
     `depth(slot)` through `depthRange`, every vertex shader puts z at 0).
-  - Its `clock` (`age` from when it was made: all growth); `metrics` (named 0 … 1 values its layers report, e.g.
-    `'hyphae.coverage'`, for whatever decides to move on); its views (`SliceView`: scale about a focus, offset,
-    opacity): `view` its forest's, `back` its background's (the sky, the far woods: `BACK` anchors); `look()` turns
-    one into `uCam`, the identity exactly the camera; `split` while a journey moves them.
+  - Its `clock` (`age` while `grows`: all growth); `metrics` (named 0 … 1 values its layers report, e.g.
+    `'hyphae.coverage'`, for whatever decides to move on); its forest's `view` (`SliceView`: scale about a focus,
+    offset, opacity); `look()` turns it into `uCam`, the identity exactly the camera; `split` while a journey moves
+    it; `far` its far woods' layer (`FarLayer`: `woods`, `set()`, `mist` by row depth).
   - `draw(base, climate, into, part)`: `'all'` its layers' `prepare` first (their own targets), then it binds `into`;
-    `'back'` the prepare and the `BACK` anchors only, `'fore'` the canopy and the rest. Each slice (or forest part) is
-    drawn after a depth clear, so slices never compare depths. render.ts draws whole slices, or while split every
-    `back` part then every `fore` part, a part with an opacity through its own target and `fade`.
+    `'back'` the prepare and the `BACK` anchors only (as the camera is), `'fore'` the canopy and the rest. Each slice
+    (or forest) is drawn after a depth clear, so slices never compare depths. render.ts draws whole slices, or while
+    split the current slice's `back` then every `fore`, one with an opacity through its own target and `fade`, the
+    far floors reaching to the view's bottom (`uReach`).
 - `layer.ts` — `ANCHORS`: sky, far, ridge, floor.back, ground, soil.voids/roots/fungi, air.back, the tree anchors per
   tree in the forest's order (behind / trunk / front, at the trunk's depth), floor.front, soil.front, air.front, each
   documented. `Clock`, `Shared`, `DrawCtx` (gl, programs, common, clock, climate, ground, view, `at(anchor, tree)`,
@@ -181,8 +188,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   - `curve.ts` the strip-along-a-curve mesh helpers, `picture.ts` `meanColor` (each band of a picture measured once)
     and `gain`.
 - `shaders/` — one GLSL piece per file, `#include`d and compiled by `src/engine/shaders.ts`.
-  - `index.ts` `#define`s `CROWN_PIECES` and `CROWN_OPAQUE` from crown.ts, the far floors' `FAR_SWING`, `FAR_RAG`,
-    `FAR_SOFT` and the furthest row's depth `FAR_BACK` from far.ts, and the wind's tuning (`WIND_DEFINES`)
+  - `index.ts` `#define`s `CROWN_PIECES` and `CROWN_OPAQUE` from crown.ts, the far floors' `FAR_RAG`, `FAR_SOFT` and
+    the furthest row's depth `FAR_BACK` from far.ts, and the wind's tuning (`WIND_DEFINES`)
     from wind.ts, and pairs the stages in `PROGRAMS` (a new program: one entry; one whose stage calls `lit()` goes
     into `LIT`, which also makes its `<name>Weather` variant with `WEATHER` defined: `withWeather(p)` swaps those in,
     and slice.ts draws with them while `weathered(climate)` (night, wet or snow), so a calm forest runs no weather
@@ -201,7 +208,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     `uSunDir` points, as strong as `uSunStrength`, the moon's by night; a mist band along the furthest far floor
     (`FAR_BACK`), its crest rounded (`MIST_CREST`) so its falloffs above and below meet without a crease, drifting
     with `uWindDrift`, thicker in `uFog`); `far` (what the far trunks and floors share: `skyBehind`, the sky's own
-    texels from `uSky`; `farMist`, the mist lying on a row's floor).
+    texels from `uSky`; `farMist`, the mist lying on a row's floor; `uMist`, a row's own); `fardepth` (`farDepth`, a
+    row's depth now, `uForward` closer; `farBlur`, `farFog` by depth, none at 1).
   - `soil` (horizons), `mossfill` (hex-tiled moss carpets), `strip` (a ground strip in 1D Voronoi cells, no mirror
     axes; `uCellSeed` per layer; `stripUp`: how much it faces up at a row, for snow), `floorat` (the forest floor's
     curve at any x, from the ground mesh's columns as a float texture; any stage), `groundat` (that and the strip's
@@ -216,14 +224,17 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     `fade` a part of a slice laid over the picture with its opacity; `wire.*` for the debug wireframe,
     `wireFar` / `wireFarFloor` the far trees' and floors' edges.
 - `director.ts` — `Director`: moves the forest on (README "The forest moves on", "The director"): watches the current
-  slice's `hyphae.coverage` and age, prefetches the next slice at `PREFETCH`, moves on when whole for `FULL_DWELL` and
-  shown `STAY`, at an `edit()` or `moveOn()` (Space); phases `growing` → `passing` (forest scales to `PAST`, fades;
-  background to `CLOSER`) → `waiting` → `panning` (`SIDESTEP` aside, alternating sides; new background cross-fades,
-  new forest fades in from that side); a failed load brings the old slice back. Pure: `Forest` (the renderer) and
-  `Load` (the player) are interfaces, `test/director.test.ts` drives it with fakes.
-- `player.ts` — drag/scroll pans, pinch/ctrl+scroll zooms; starts the first slice once its trunks are here, then
-  steps the director each frame and loads slices for it (`readGround` with the climate going on, `fetchTrunks`); in
-  dev builds a grid corner button toggles the wireframe.
+  slice's `hyphae.coverage` and age, reads the next slice at `PREFETCH` standing on the front far row
+  (`forest.stand`), moves on when whole for `FULL_DWELL` and shown `STAY` or at `moveOn()` (Space); an `edit()` is
+  read on its own and takes the front row in the mist (`EDIT_MIST`, `preview`) first. Phases `growing` → `rising`
+  (`LIFT`, to `gapNear`, zoom to `JOURNEY_ZOOM`) → `flying` (the forest's view 1 / (1 − z), fading over `PASS`; the far
+  woods `forward` z; at `HANDOVER` the next slice is current, `forward` z − 1, its forest fading in) → `landing` (down
+  to `homeY`; the arrived row misted and `settle`d, the new back row out of the mist; `grows` from then). `travelling`
+  while not growing: the player ignores input then. Pure: `Forest` (the renderer) and `Load` (the player) are
+  interfaces, `test/director.test.ts` drives it with fakes.
+- `player.ts` — drag/scroll pans, pinch/ctrl+scroll zooms (not while the director travels); starts the first slice
+  once its trunks are here, then steps the director each frame and loads slices for it (`readGround` with the
+  climate going on and the `stand`, `fetchTrunks`); in dev builds a grid corner button toggles the wireframe.
 
 ## Perf harness (`bun scripts/perf.ts`)
 

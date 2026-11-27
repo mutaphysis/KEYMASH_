@@ -26,11 +26,13 @@ void main() {
   vec4 c = texture(uTree, vUV, vLook.y);
   float a = smoothstep(0.2, 0.8, c.a) * smoothstep(0.0, 0.03, vDown);
   if (a < 0.004) discard;
-  // seen against the light: the bark's colour goes toward the deep air's, its shade stays, darker than the sky
+  // seen against the light: the bark's colour goes toward the deep air's, its shade stays, darker than the sky. A row
+  // come close (a journey's) turns back toward its bark as the forest shows it
   vec3 bark = c.rgb / max(c.a, 1e-4);
-  vec3 rgb = mix(bark, vec3(luma(bark)), 0.6) * airAt(vWorld.y + 900.0) * 1.5;
+  vec3 rgb = mix(bark * 0.85, mix(bark, vec3(luma(bark)), 0.6) * airAt(vWorld.y + 900.0) * 1.5, smoothstep(1.0, 1.7, vLook.x));
   float fog = clamp(vLook.z * (0.85 + 0.3 * vDown), 0.0, 1.0);
   fog = mix(fog, 1.0, 1.0 - smoothstep(0.0, 0.4, vDown));
   fog = mix(fog, 1.0, farMist(vRow, vRow.y - vGround, vLook.x));
+  fog = mix(fog, 1.0, uMist);
   o = vec4(mix(rgb, skyBehind(vScreen), fog) * a, a);
 }

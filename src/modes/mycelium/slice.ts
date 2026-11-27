@@ -1,16 +1,18 @@
 // A slice of forest: everything drawn from one Ground. A layer of every kind (layer.ts) with its meshes, the canopy and
-// its shade map, the forest's order and the depth slots, its own clock (growth starts when the slice is made) and the
+// its shade map, the forest's order and the depth slots, its own clock (growth starts when the slice is shown) and the
 // metrics its layers report. The renderer (render.ts) keeps what slices share and draws them back to front, each
-// through its views of the one camera: its background (the sky, the far woods) through `back`, the forest itself
-// through `view`, so on the way to the next slice (director.ts) the forest can fly past while the far woods stay. A
-// slice is disposed as a whole: its GL objects and what it held of its kinds' (trunks).
+// through its view of the one camera. On the way to the next slice (director.ts) the camera flies forward: the forest
+// shown grows past it through its view, the far woods come closer (uForward), their front row arrives where the next
+// slice's forest stands, and that fades in over it. A slice is disposed as a whole: its GL objects and what it held of
+// its kinds' (trunks).
 //
 // Depth: each slice is drawn on its own, after a depth clear, over the whole depth range (its canopy first, front to
 // back, then its layers at their slots): the slices never compare depths, the one drawn later lies over the one before.
-// While a journey splits it, its two parts are drawn apart (every slice's background, then every slice's forest),
-// each with its own opacity: one below 1 is drawn into a target of its own and laid over the picture with it. A
-// slice shows one ground all its life: another text, or the forest moving on, is another slice.
+// While a journey splits it, its two parts are drawn apart (the current slice's background, then every slice's
+// forest), a forest with an opacity into a target of its own, laid over the picture with it. A slice shows one ground
+// all its life: another text, or the forest moving on, is another slice.
 import { CANOPIES, CANOPY, LEAF_FILL, LEAF_FILLS } from './assets';
+import { FarLayer } from './layers/far';
 import type { Assets } from './assets';
 import { CROWN_OPAQUE, CROWN_PIECES, treeSeason } from './crown';
 import { TREES_MAX, TREE_SCALE } from './trees';
@@ -68,7 +70,7 @@ export const SHADE_RECT = [WORLD.x0, WORLD.bottom, 1 / (SHADE_W * SHADE_TEXEL), 
 export const SHADE_GRID = [SHADE_COLS, SHADE_ROWS, 0.5 / SHADE_W, 0.5 / SHADE_H];
 
 /**
- * How a part of a slice sees the renderer's camera: scaled by `scale` about the world point `focus` (2: twice as
+ * How a slice's forest sees the renderer's camera: scaled by `scale` about the world point `focus` (2: twice as
  * large, as if flown toward it), moved by `offset` view units; `opacity` how much of it lies over what is drawn before
  * it. The identity (1, any focus, 0, 0, 1) draws the camera as it is.
  */
@@ -79,10 +81,11 @@ export interface SliceView {
   opacity: number;
 }
 
-/** what of a slice to draw: all of it at once, or apart while a journey moves them apart: its background (the sky
- * and the far woods, at BACK) and its forest (everything else) */
+/** what of a slice to draw: all of it at once, or apart while a journey moves its forest: its background (the sky
+ * and the far woods, at BACK: always through the camera as it is) and its forest (the rest) */
 export type Part = 'all' | 'back' | 'fore';
 const BACK: readonly Anchor[] = ['sky', 'far'];
+const STILL: SliceView = { scale: 1, focus: [0, 0], offset: [0, 0], opacity: 1 };
 
 const identity = (v: SliceView) => v.scale === 1 && v.offset[0] === 0 && v.offset[1] === 0 && v.opacity === 1;
 
@@ -194,10 +197,14 @@ function shadeBox(v: Float32Array, at: number, count: number, stride: number): [
 export class Slice {
   /** its clock: the renderer's time, its own age */
   readonly clock: Clock;
-  /** how its forest sees the camera, and its background (the sky, the far woods); the identity unless a journey
-   * moves them */
+  /** how its forest sees the camera: the identity unless a journey moves it */
   readonly view: SliceView = { scale: 1, focus: [0, 0], offset: [0, 0], opacity: 1 };
-  readonly back: SliceView = { scale: 1, focus: [0, 0], offset: [0, 0], opacity: 1 };
+  /** whether its clock runs: one coming in on a journey holds its growth until it is in view */
+  grows = true;
+  /** its far woods' layer: the director changes them on its way (render.ts preview, mist, settle) */
+  get far(): FarLayer {
+    return this.layers.find((l): l is FarLayer => l instanceof FarLayer)!;
+  }
   /** how far it has come, by name ('<layer id>.<what>', 0 … 1), reported by its layers each frame (FrameCtx) */
   readonly metrics = new Map<string, number>();
 
@@ -503,7 +510,7 @@ export class Slice {
     const clock = this.clock;
     clock.time = time;
     clock.dt = dt;
-    clock.age += dt;
+    if (this.grows) clock.age += dt;
     const g = this.shown;
     g.trees.forEach((t, i) => (this.seasons[i] = treeSeason(climate.season, t)));
     const f = (this.fctx ??= { clock, climate, ground: g, metrics: this.metrics });
@@ -512,9 +519,9 @@ export class Slice {
     for (const l of this.layers) l.frame?.(f);
   }
 
-  /** whether a journey moves its parts: then they are drawn apart */
+  /** whether a journey moves its forest: then its parts are drawn apart */
   get split(): boolean {
-    return !identity(this.view) || !identity(this.back);
+    return !identity(this.view);
   }
 
   /** what its layers draw with this frame: its view `view` of the camera `base` in uCam, its ground's values in the
@@ -561,13 +568,13 @@ export class Slice {
    * Draws the slice, or a part of it, into target `into`, through its view of the camera `base`. All of it: first what
    * its layers prepare in targets of their own (the sky), then in `into` the canopy, opaque, front to back, writing
    * depth, unblended (a tiled GPU then removes hidden pixels itself); then the layers back to front, premultiplied over
-   * what lies behind, tested against it but not writing it. Its background (through `back`): the sky prepared and the
-   * layers at BACK, nothing to test against. Its forest (through `view`): the canopy and every other layer, over what
-   * the target holds.
+   * what lies behind, tested against it but not writing it. Its background (through the camera as it is): the sky
+   * prepared and the layers at BACK, nothing to test against. Its forest (through `view`): the canopy and every other
+   * layer, over what the target holds.
    */
   draw(base: View, climate: ClimateNow, into: Target, part: Part = 'all'): void {
     const gl = this.stage.gl;
-    const ctx = this.look(base, climate, part === 'back' ? this.back : this.view);
+    const ctx = this.look(base, climate, part === 'back' ? STILL : this.view);
     if (part !== 'fore') for (const l of this.layers) l.prepare?.(ctx);
     gl.bindFramebuffer(gl.FRAMEBUFFER, into.fbo);
     gl.viewport(0, 0, into.w, into.h);
