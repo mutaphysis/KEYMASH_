@@ -15,3 +15,9 @@ float farBlur(float d) {
 float farFog(float d) {
   return 1.0 - pow(max(d, 1.0), -0.96);
 }
+
+/** how far a row's floor stands over its line at depth d (far.ts FAR_LIFT): all of it from depth 2 back, sinking to
+ * the line as the row comes to depth 1 */
+float farLift(float d) {
+  return FAR_LIFT * smoothstep(1.0, 2.0, d);
+}

@@ -1,15 +1,15 @@
 // MYCELIUM_'s shaders, one GLSL piece per file, put together by src/engine/shaders.ts (#include, #line, parallel
 // compile, hot relink in dev). PROGRAMS pairs the stages.
 import { CROWN_OPAQUE, CROWN_PIECES } from '../crown';
-import { FAR_BACK, FAR_RAG, FAR_SOFT } from '../far';
+import { FAR_BACK, FAR_LIFT, FAR_RAG, FAR_SOFT } from '../far';
 import { WIND_DEFINES } from '../wind';
 import { shaders } from '../../../engine/shaders';
 import type { ProgramTable } from '../../../engine/shaders';
 import type { Program } from '../../../engine/gl';
 
 /** ahead of every stage: crown.ts's array length, the share render.ts cuts the canopy's meshes at, the far floors'
- * shape (far.ts: how far their tops dip and soften, and the furthest row's depth, where the sky's mist lies), and the
- * wind's tuning (wind.ts), so wind.glsl and wind.ts blow the same wind */
+ * shape (far.ts: how far their tops dip, soften and stand over their terrain, and the furthest row's depth, where the
+ * sky's mist lies), and the wind's tuning (wind.ts), so wind.glsl and wind.ts blow the same wind */
 const HEAD = [
   '#version 300 es',
   'precision highp float;',
@@ -18,6 +18,7 @@ const HEAD = [
   `#define CROWN_OPAQUE ${CROWN_OPAQUE.toFixed(4)}`,
   `#define FAR_RAG ${FAR_RAG.toFixed(1)}`,
   `#define FAR_SOFT ${FAR_SOFT.toFixed(1)}`,
+  `#define FAR_LIFT ${FAR_LIFT.toFixed(1)}`,
   `#define FAR_BACK ${FAR_BACK.toFixed(2)}`,
   ...WIND_DEFINES,
 ];

@@ -41,7 +41,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   `FAR_MAX` in all), only the trunks the forest stands. `frontOf` the front row's forest over the world (what the
   next slice stands on), `ahead` an edit's forest in front, `onward` the woods a step on (the next slice's back row
   behind), `settled` without the row that came to depth 1. `farBox` a far tree's picture span; `FAR_RAG`, `FAR_SOFT`
-  (#defined into the shaders) the floor's moss top. In the row's own units: a row at depth d shows at
+  the floor's moss top, `FAR_LIFT` how far a floor stands over its line while its row stands back (the trunks' cut
+  feet covered on slopes), all #defined into the shaders. In the row's own units: a row at depth d shows at
   cam + (p − cam) / d, the camera having no perspective.
 - `lexicon.ts` — `readWords(src)` → the `Effect`s a text names and how often, one table of English and German words
   and emoji for every feature; which effect wins is readClimate's.
@@ -209,7 +210,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     (`FAR_BACK`), its crest rounded (`MIST_CREST`) so its falloffs above and below meet without a crease, drifting
     with `uWindDrift`, thicker in `uFog`); `far` (what the far trunks and floors share: `skyBehind`, the sky's own
     texels from `uSky`; `farMist`, the mist lying on a row's floor; `uMist`, a row's own); `fardepth` (`farDepth`, a
-    row's depth now, `uForward` closer; `farBlur`, `farFog` by depth, none at 1).
+    row's depth now, `uForward` closer; `farBlur`, `farFog` by depth, none at 1; `farLift`, `FAR_LIFT` from depth 2
+    back, none at 1).
   - `soil` (horizons), `mossfill` (hex-tiled moss carpets), `strip` (a ground strip in 1D Voronoi cells, no mirror
     axes; `uCellSeed` per layer; `stripUp`: how much it faces up at a row, for snow), `floorat` (the forest floor's
     curve at any x, from the ground mesh's columns as a float texture; any stage), `groundat` (that and the strip's

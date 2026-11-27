@@ -35,6 +35,11 @@ export const FAR_MAX = 320;
 /** how far the moss of a row's floor dips below its line, and how soft its edge is above it (row units) */
 export const FAR_RAG = 30;
 export const FAR_SOFT = 24;
+/** how far a row's floor stands over its terrain's floor while the row stands back (row units: 13 cm). A far tree is
+ * a flat picture that doesn't bend with the floor under it, so on a slope the cut corners of its foot stood out of
+ * the floor; a row coming to depth 1 sinks to its terrain's floor, where the forest it becomes stands
+ * (shaders/fardepth.glsl farLift) */
+export const FAR_LIFT = 50;
 
 /** a row: how deep it stands now, the terrain it stands on (its floor's line is that terrain's floor), its trees in x
  * order: those over the world's width the forest it will be, the rest the same forest on either side */

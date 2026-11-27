@@ -29,16 +29,21 @@ const float OVERLAP = 40.0;
 
 void main() {
   float d = farDepth(aLook.x);
-  float y = aKind < 0.5 ? aLine + FAR_SOFT : aLine;
+  // its line, lifted over the trunks' cut feet while it stands back
+  float top = aLine + farLift(d);
+  float y = aKind < 0.5 ? top + FAR_SOFT : top;
   if (aKind > 1.5) {
     float x = uCam.x + (aX - uCam.x) / d;
     float cover = uReach > 0.5 ? uCam.y - uCam.w - OVERLAP : floorAt(x) - OVERLAP;
-    if (aLook.y > 0.0 && uReach < 0.5) cover = max(cover, uCam.y + (aLook.z - FAR_RAG - uCam.y) / farDepth(aLook.y) - OVERLAP);
-    float line = uCam.y + (aLine - uCam.y) / d;
+    if (aLook.y > 0.0 && uReach < 0.5) {
+      float front = farDepth(aLook.y);
+      cover = max(cover, uCam.y + (aLook.z + farLift(front) - FAR_RAG - uCam.y) / front - OVERLAP);
+    }
+    float line = uCam.y + (top - uCam.y) / d;
     y = uCam.y + (min(line, cover) - uCam.y) * d;
   }
   vRow = vec2(aX, y);
-  vDown = aLine - y;
+  vDown = top - y;
   vWorld = uCam.xy + (vRow - uCam.xy) / d;
   vLook = vec3(d, farBlur(d), farFog(d));
   gl_Position = toClip(vWorld);

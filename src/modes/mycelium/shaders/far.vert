@@ -25,7 +25,7 @@ void main() {
   vWorld = uCam.xy + (aPos - uCam.xy) / d;
   vUV = aUV;
   vDown = aGround.y;
-  vGround = aGround.x;
+  vGround = aGround.x + farLift(d);
   vLook = vec3(d, farBlur(d), farFog(d));
   gl_Position = toClip(vWorld);
   vScreen = gl_Position.xy * 0.5 + 0.5;
