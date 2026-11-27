@@ -228,8 +228,9 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   (`forest.stand`), moves on when whole for `FULL_DWELL` and shown `STAY` or at `moveOn()` (Space); an `edit()` is
   read on its own and takes the front row in the mist (`EDIT_MIST`, `preview`) first. Phases `growing` → `rising`
   (`LIFT`, to `gapNear`, zoom to `JOURNEY_ZOOM`) → `flying` (the forest's view 1 / (1 − z), fading over `PASS`; the far
-  woods `forward` z; at `HANDOVER` the next slice is current, `forward` z − 1, its forest fading in) → `landing` (down
-  to `homeY`; the arrived row misted and `settle`d, the new back row out of the mist; `grows` from then). `travelling`
+  woods `forward` z; at `HANDOVER` the next slice is current, `forward` z − 1, its forest fading in over `HAND_FADE`,
+  on into the landing) → `landing` (down to `homeY`; the arrived row misted (`ROW_GO`) once the forest is wholly in
+  and `settle`d, the new back row out of the mist; `grows` from then). `travelling`
   while not growing: the player ignores input then. Pure: `Forest` (the renderer) and `Load` (the player) are
   interfaces, `test/director.test.ts` drives it with fakes.
 - `player.ts` — drag/scroll pans, pinch/ctrl+scroll zooms (not while the director travels); starts the first slice

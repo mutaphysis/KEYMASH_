@@ -19,8 +19,9 @@
 //   flying     one row forward (far.ts FAR_STEP): the forest's view grows 1 / (1 - z) about the camera, fading out
 //              over PASS; the far woods come z closer (forward). At HANDOVER the next slice is the one shown: its far
 //              woods (the old ones a row on) take over, its forest fades in over the row that has come to stand there
-//   landing    the camera comes down to the next forest's floor; the row it came as sinks into the mist and goes, the
-//              new back row comes out of it; then its mycelium grows
+//              (HAND_FADE, on into the landing, so its trunks come in with the ground)
+//   landing    the camera comes down to the next forest's floor; once its forest is wholly in, the row it came as
+//              sinks into the mist and goes (ROW_GO), the new back row comes out of it; then its mycelium grows
 //
 // With reduced motion nothing moves: the next forest fades in over the old one, then the far woods are a row on. A
 // next slice that can't be loaded leaves the forest shown where it is.
@@ -40,7 +41,7 @@ export const PREFETCH = 0.6;
 export const EDIT_MIST = 0.8;
 /** seconds the camera rises, flies, comes down (an edit's quicker) */
 export const RISE = 2;
-export const FLY = 5;
+export const FLY = 5.5;
 export const LAND = 2.2;
 export const EDIT_RISE = 1.2;
 export const EDIT_FLY = 3;
@@ -54,6 +55,12 @@ export const JOURNEY_ZOOM = 1;
 /** how far through the flight the next slice takes over (in rows), and where the forest left behind fades out */
 export const HANDOVER = 0.85;
 export const PASS: readonly [number, number] = [0.5, 0.8];
+/** seconds the next forest takes to fade in over the row it was, from HANDOVER on into the landing (an edit's
+ * quicker), so its trunks come in with the ground the camera comes down to; then the row it was sinks into the mist
+ * over ROW_GO seconds before it goes */
+export const HAND_FADE = 2.2;
+export const EDIT_HAND_FADE = 1.4;
+export const ROW_GO = 0.4;
 
 /** what the director needs of a slice: its forest's view, its clock and whether it runs, what its layers report */
 export interface Shown {
@@ -122,6 +129,8 @@ export class Director<S extends Shown> {
   private coming: S | null = null;
   private from: [number, number, number] = [0, 0, 1];
   private gap = 0;
+  /** seconds since the next forest took over */
+  private handed = 0;
 
   constructor(
     private forest: Forest<S>,
@@ -206,15 +215,15 @@ export class Director<S extends Shown> {
           f.current = s;
           f.dropSlice(old);
           this.leaving = null;
-        }
+          this.handed = 0;
+        } else this.handed += dt;
         f.forward = z - FAR_STEP;
         s.view.scale = 1 / (1 + FAR_STEP - z);
         s.view.focus = focus;
-        s.view.opacity = smoothstep(HANDOVER, FAR_STEP, z);
+        s.view.opacity = this.handing();
         if (k < 1) break;
         f.forward = 0;
         s.view.scale = 1;
-        s.view.opacity = 1;
         this.from = [f.cam.x, f.cam.y, f.zoom];
         this.enter('landing');
         break;
@@ -224,15 +233,24 @@ export class Director<S extends Shown> {
         const s = this.coming!;
         const [, y0] = this.from;
         f.cam.y = y0 + (f.homeY(f.cam.x) - y0) * smooth(k);
-        f.mist(s, FAR_FRONT - FAR_STEP, smoothstep(0, 0.3, k));
+        this.handed += dt;
+        s.view.opacity = this.handing();
+        // the row it was goes once the forest is wholly in
+        const fade = this.quick ? EDIT_HAND_FADE : HAND_FADE;
+        f.mist(s, FAR_FRONT - FAR_STEP, smoothstep(fade, fade + ROW_GO, this.handed));
         f.mist(s, FAR_BACK, 1 - smooth(k));
-        if (k < 1) break;
+        if (k < 1 || this.handed < fade + ROW_GO) break;
         f.settle(s);
         s.grows = true;
         this.land();
         break;
       }
     }
+  }
+
+  /** how far the next forest has faded in over the row it was */
+  private handing(): number {
+    return smooth(Math.min(1, this.handed / (this.quick ? EDIT_HAND_FADE : HAND_FADE)));
   }
 
   /** the slice shown grows; what comes next takes the front row; on once it stands there clear */

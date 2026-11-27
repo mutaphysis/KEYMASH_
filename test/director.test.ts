@@ -193,13 +193,18 @@ test('the journey: rise to the gap at the journey zoom, fly a row forward, the n
   while (d.phase === 'flying') run(d, f, 0.05);
   expect(d.phase).toBe('landing');
   expect(f.forward).toBe(0);
-  expect(next.view).toEqual({ ...still(), focus: next.view.focus });
+  // its forest still fading in over the row it was, on into the landing, as the ground comes into view
+  expect(next.view.scale).toBe(1);
+  expect(next.view.opacity).toBeGreaterThan(0);
+  expect(next.view.opacity).toBeLessThan(1);
+  expect(next.mist.get(FAR_FRONT - 1) ?? 0).toBe(0);
   expect(next.grows).toBe(false);
   run(d, f, LAND + 0.05);
   expect(f.cam.y).toBeCloseTo(f.homeY(), 5);
   expect(next.mist.get(FAR_FRONT - 1)).toBe(1);
   expect(next.mist.get(FAR_BACK)).toBe(0);
   expect(next.settled).toBe(true);
+  expect(next.view).toEqual({ ...still(), focus: next.view.focus });
   expect(next.grows).toBe(true);
   // its clock ran only from the landing on: a frame at most
   expect(next.clock.age).toBeLessThanOrEqual(0.05);
