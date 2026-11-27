@@ -68,14 +68,16 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
 - `roots.ts` — `readRoots(r, trees, soil)` → `Root[]` (per root its tree, points x, depth, radius and the moss's
   depth there (`ROOT_STRIDE`), its `along0`): 6–9 main roots per tree from under its foot (`TREE_SINK` + `START`),
   wandering, drooping, forking, rootlets; `steer` around stones and treasure, kept under `mossDepth` + `CLEAR`; each
-  claims a capsule chain ('root'). At most `ROOT_POINTS` in `ROOT_LINES`; grown by path length at `ROOT_GROW` with a
-  `ROOT_TIP` taper (#defined for roots.vert). Nothing of ground.ts at the top level (ground → world → roots cycle).
+  claims a capsule chain ('root'). At most `ROOT_POINTS` in `ROOT_LINES`; whole from the start (no growth). Nothing
+  of ground.ts at the top level (ground → world → roots cycle).
 - `hyphae.ts` — `readHyphae(r, trees, roots, soil, x0, x1)` → `Hyphae`: 08's net (sheath threads on each tree's
   longest fine roots, strands from their tips that wander, fork and fuse, a link of two cords between neighbouring
-  trees, spores, strands rising under the moss: `rises`, where F2's mushrooms go), every point timed by `birth`
-  after the roots; `pts` `HYPHA_STRIDE` floats (x, depth, radius, birth, arc, seed, link, moss), `strands`, `grown`,
-  `births` sorted for `coverage(h, age)` (0 … 1, the slice trigger's metric). Band from `mossDepth` + `UNDER_MOSS`
-  to `DEEP`; `steer` around what lies buried; each strand claims a capsule chain ('hypha').
+  trees, spores, strands rising under the moss: `rises`, where F2's mushrooms go; 3–6 loose `deep` strands from the
+  net's lower part down to `HYPHAE_DEEPEST`, steered down, never fusing, rarely forking), every point timed by
+  `birth` (along the roots at `ALONG` after `LAG`); `pts` `HYPHA_STRIDE` floats (x, depth, radius, birth, arc, seed,
+  link, moss, lead: how far its strand fades in, `LEAD_*`), `strands`, `grown`, `births` sorted for
+  `coverage(h, age)` (0 … 1, the slice trigger's metric). Band from `mossDepth` + `UNDER_MOSS` to `DEEP`; `steer`
+  around what lies buried; each strand claims a capsule chain ('hypha').
 - `ribbon.ts` — `Ribbons`, the one builder for floor-relative polylines (roots, hyphae, tunnels, burrows).
   - Points x, depth, radius + the consumer's `extra` floats → a vertex pair per point at radius · `widen` + `pad`
     (`Reach`) along the line's world normal, mitred (`MITER_LIMIT`), the inner side of a tight bend held short of
@@ -166,8 +168,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     slice); `trunks.ts` (`TrunkKind`: the trunks' pictures, counted textures; `treeAt()`, `HAZE`); `buried.ts`
     (`PASS`).
   - `roots.ts` — `RootKind`, given the trunks' kind (the bark is each tree's trunk picture): one `Ribbons` of every
-    root built at the shadow's reach; shadow pass whole, then the bark per tree from the back (`trisOf` its lines),
-    narrowed in roots.vert; grown on the slice's clock (`ROOT_GROW`).
+    root with caps (`aEnds`: roots.frag fades a fork in out of its parent), built at the shadow's reach; shadow pass
+    whole, then the bark per tree from the back (`trisOf` its lines), narrowed in roots.vert.
   - `hyphae.ts` — `HyphaeKind`: one `Ribbons` of every strand, thread + `GLOW`; `frame()` reports
     `'hyphae.coverage'`.
   - `curve.ts` the strip-along-a-curve mesh helpers, `picture.ts` `meanColor` (each band of a picture measured once)

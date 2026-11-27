@@ -20,7 +20,7 @@ const THREAD: RGB = [0.82, 0.79, 0.68];
 const LIGHT: RGB = [0.24, 0.56, 0.44];
 const SAP: RGB = [0.95, 0.6, 0.2];
 const WIRE: RGBA = [0.6, 1, 0.95, 0.8];
-/** the floats per point after x, depth and radius: birth, arc, seed, link, moss */
+/** the floats per point after x, depth and radius: birth, arc, seed, link, moss, lead */
 const EXTRA = HYPHA_STRIDE - 3;
 
 export class HyphaeKind implements LayerKind {
@@ -41,7 +41,7 @@ class HyphaeLayer implements Layer {
   private floor: Ground | null = null;
 
   setup(gl: GL): void {
-    this.mesh = ribbonMesh(gl, this.ribbons, [1, 1, 1, 1, 1]);
+    this.mesh = ribbonMesh(gl, this.ribbons, Array<number>(EXTRA).fill(1));
     this.net = null;
   }
 

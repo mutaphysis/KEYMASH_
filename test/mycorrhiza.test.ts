@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readGround } from '../src/modes/mycelium/ground';
-import { coverage, HYPHA_STRIDE, HYPHAE_POINTS, HYPHAE_STRANDS } from '../src/modes/mycelium/hyphae';
+import { coverage, HYPHA_STRIDE, HYPHAE_DEEPEST, HYPHAE_POINTS, HYPHAE_STRANDS } from '../src/modes/mycelium/hyphae';
 import { ROOT_LINES, ROOT_POINTS, ROOT_STRIDE } from '../src/modes/mycelium/roots';
 import { Ribbons } from '../src/modes/mycelium/ribbon';
 import { HYPHAE, readWorld, ROOTS, TREES } from '../src/modes/mycelium/world';
@@ -31,22 +31,31 @@ test('roots: from their tree, never through what lies buried, within their buffe
   }
 });
 
-test('the net: under the moss, above its deepest, around what lies buried, a link between every two neighbours', () => {
+test('the net: under the moss, a few loose strands below it, around what lies buried, a link between every two neighbours', () => {
+  let deepNets = 0;
   for (const src of TEXTS) {
     const w = readWorld(src);
     const h = w.get(HYPHAE);
     const trees = w.get(TREES);
     expect(h.pts.length / HYPHA_STRIDE).toBeLessThanOrEqual(HYPHAE_POINTS);
     expect(h.strands.length).toBeLessThanOrEqual(HYPHAE_STRANDS);
-    for (let j = 0; j < h.pts.length; j += HYPHA_STRIDE) {
-      const [x, d, r] = [h.pts[j]!, h.pts[j + 1]!, h.pts[j + 2]!];
-      expect(Number.isFinite(x + d + r)).toBe(true);
-      expect(d).toBeGreaterThan(w.soil.mossDepth(x) - 1);
-      expect(d).toBeLessThanOrEqual(820);
-      // a thread may brush a stone, never run through it
-      const hit = w.soil.nearest(x, d, 40, BURIED);
-      if (hit) expect(hit.dist).toBeGreaterThan(-r - 0.5);
-    }
+    // the net keeps above 820; a few loose strands wander on below it
+    const below = new Set<number>();
+    for (const [s, [f, n]] of h.strands.entries())
+      for (let j = f; j < f + n; j++) {
+        const v = j * HYPHA_STRIDE;
+        const [x, d, r] = [h.pts[v]!, h.pts[v + 1]!, h.pts[v + 2]!];
+        expect(Number.isFinite(x + d + r)).toBe(true);
+        expect(d).toBeGreaterThan(w.soil.mossDepth(x) - 1);
+        expect(d).toBeLessThanOrEqual(HYPHAE_DEEPEST);
+        if (d > 820) below.add(s);
+        // a thread may brush a stone, never run through it
+        const hit = w.soil.nearest(x, d, 40, BURIED);
+        if (hit) expect(hit.dist).toBeGreaterThan(-r - 0.5);
+      }
+    // (forks of the loose strands count too, so a few more than the 3–6 that set out)
+    expect(below.size).toBeLessThan(40);
+    if (below.size) deepNets++;
     // a link is two cords, one from each tree
     const cords = h.strands.filter(([f]) => h.pts[f * HYPHA_STRIDE + 6] === 1).length;
     expect(cords).toBeGreaterThanOrEqual(2 * (trees.length - 1) - 2);
@@ -56,6 +65,7 @@ test('the net: under the moss, above its deepest, around what lies buried, a lin
       for (const b of h.rises.slice(i + 1)) expect(Math.abs(a.x - b.x)).toBeGreaterThanOrEqual(150);
     }
   }
+  expect(deepNets).toBeGreaterThan(TEXTS.length / 2);
 });
 
 test('the net grows after the roots it lives on, and its coverage runs from 0 to 1 with its slice’s age', () => {
@@ -90,7 +100,7 @@ test('every root and strand fits the layers’ ribbon buffers: none is left out 
   for (const src of TEXTS) {
     const g = readGround(src);
     const w = readWorld(src);
-    const roots = new Ribbons(ROOT_POINTS, ROOT_LINES, { extra: ROOT_STRIDE - 3 });
+    const roots = new Ribbons(ROOT_POINTS, ROOT_LINES, { extra: ROOT_STRIDE - 3, caps: true });
     for (const r of w.get(ROOTS))
       expect(roots.add(g, r.pts, 0, r.pts.length / ROOT_STRIDE, { widen: 3, pad: 4 }, undefined, r.along0)).toBeGreaterThanOrEqual(0);
     const h = w.get(HYPHAE);

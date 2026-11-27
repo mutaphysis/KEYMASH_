@@ -13,12 +13,14 @@ in vec2 vWorld;
 in float vAcross;
 in float vBirth;
 in float vArc;
+in float vAlong;
 in float vDepth;
 in float vMoss;
 in float vLink;
 flat in float vWidth;
 flat in float vSeed;
 flat in float vHalf;
+flat in float vLead;
 
 uniform float uGrow;  // seconds the net has been growing: points born later aren't there yet
 uniform float uTime;  // seconds, for the pulses
@@ -29,12 +31,19 @@ uniform vec3 uSap;    // the links' beads' colour
 
 out vec4 o;
 
-/** the beads' period along a strand (view units) and speed (periods a second) */
+/** the beads' period along a strand (view units) and speed (periods a second), and how much of a period one is long */
 const float BEAD = 260.0;
 const float RUN = 0.35;
-/** a link's beads: their period along it (view units), speed (periods a second) */
+const float BEAD_LONG = 0.14;
+/** a link's beads: their period along it (view units), speed (periods a second), length (share of a period) */
 const float SAP = 120.0;
 const float FLOW = 0.75;
+const float SAP_LONG = 0.32;
+
+/** a bead `share` of a period long at the start of each period: a smooth swell, rising as softly as it falls */
+float swell(float wave, float share) {
+  return 0.5 - 0.5 * cos(6.2831853 * clamp(wave / share, 0.0, 1.0));
+}
 
 void main() {
   float px = pxOf(vWorld);
@@ -57,16 +66,18 @@ void main() {
   // beads of light running outward, some strands at a time
   float run = vArc / BEAD - uTime * RUN + vSeed * 13.0;
   float wave = fract(run);
-  float pulse = uPulse * smoothstep(0.0, 0.03, wave) * (1.0 - smoothstep(0.03, 0.14, wave));
+  float pulse = uPulse * swell(wave, BEAD_LONG);
   pulse *= step(0.6, hash12(vec2(floor(run), vSeed * 77.0))) * (1.0 - vLink);
   // the sap: gated by the link's own arc only, so a bead crosses where its two cords met
   float flow = vArc / SAP - uTime * FLOW;
   float bead = fract(flow);
-  float sap = uPulse * vLink * smoothstep(0.0, 0.05, bead) * (1.0 - smoothstep(0.05, 0.32, bead));
+  float sap = uPulse * vLink * swell(bead, SAP_LONG);
   sap *= 0.35 + 0.65 * step(0.3, hash12(vec2(floor(flow), 5.0)));
 
-  // out of the moss above, into the dark deep down
-  float fade = smoothstep(vMoss - 20.0, vMoss + 50.0, vDepth) * mix(1.0, 0.4, smoothstep(300.0, 850.0, vDepth));
+  // out of the moss above, into the dark deep down (dim, never gone: the loose strands below the net stay in sight);
+  // in from the strand's start where it fades in at all (softly where it leaves a root; a fork is joined, none)
+  float fade = smoothstep(vMoss - 20.0, vMoss + 50.0, vDepth) * mix(1.0, 0.55, smoothstep(300.0, 850.0, vDepth));
+  if (vLead > 0.0) fade *= smoothstep(0.0, vLead, vAlong);
   float a = clamp(thread + fuzz, 0.0, 1.0) * fade * 0.85;
   Surface s = surface(vec4(uThread * a, a), SOIL, vWorld, vDepth, px);
   vec3 rgb = lit(s);

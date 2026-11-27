@@ -455,8 +455,8 @@ calm pixels: `bun scripts/perf.ts --label base` before, `--label after --compare
 `scripts/perf/out/{base,after}/`. Items that change the picture: the same compare for frame cost. Browser captures
 with `KEYMASH_-mycelium-demos/capture.ts` (copied to `scripts/capture-demo.ts`, never committed).
 
-**Queue (picked by the user):** A1, A2, A3, F3 done (F3's polish awaiting review) → **F1 done, awaiting review**
-→ A5.
+**Queue (picked by the user):** A1, A2, A3, F3 done (F3's polish awaiting review) → **F1 done, first review's changes
+in (roots whole from the start, soft fork and strand starts, smooth beads, loose deep strands), awaiting review** → A5.
 
 **Branches:** `mycelium/integration`; `mycelium/01…20-*`, the original feature branches, reference only (ported item
 by item; their worktrees and demos stay until their item is done).

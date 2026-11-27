@@ -5,7 +5,8 @@
 //           finer scale the thinner the root), wrapped round a cylinder: lit from above, dark at the sides. Out of the
 //           light down here: graded like the trunk, stained toward the soil with clinging earth, lit as a thing in
 //           the soil (lit(): soaked with it in rain, dark with it by night), darker with depth
-// Both fade in as the root leaves the moss under its trunk's foot.
+// Both fade in as the root leaves the moss under its trunk's foot, and a fork out of its parent, so thinner roots
+// join thicker ones softly instead of with a cut edge. A tip just ends, thin as it has tapered.
 
 #include "env.glsl"
 
@@ -13,13 +14,13 @@ in vec2 vWorld;
 in float vSide;
 in float vRibbon;
 in float vAlong;
+in vec2 vEnds;
 in float vRad;
 in float vDepth;
 in float vMoss;
 in vec2 vNormal;
 
 uniform int uPass;        // 0 bark, 1 shadow
-uniform float uGrow;      // as roots.vert
 uniform sampler2D uTree;  // the trunk's picture, premultiplied
 uniform vec4 uBark;       // the band of bark in it: centre u, top v, half width, height (in its uv)
 uniform vec4 uGrade;      // the trunk's tint, saturation
@@ -32,13 +33,19 @@ uniform vec2 uDrift;      // where the noise is read: each program its own
 out vec4 o;
 const vec3 ROOT_BROWN = vec3(0.42, 0.29, 0.19);
 const float ROOT_LIGHT = 0.3; // no root lighter than this, whatever its trunk
+/** a fork fades in over its own radii plus this (view units of path), on a short root (a rootlet) over no more than
+ * this share of its length */
+const float FORK_FADE = 10.0;
+const float FADE_SHARE = 0.35;
 
 void main() {
   float px = pxOf(vWorld);
-  if (vAlong > uGrow) discard;
   float a = abs(vSide);
-  // roots leave the trunk's foot in the moss: fade them in as they reach the soil under it
+  // roots leave the trunk's foot in the moss: fade them in as they reach the soil under it; a fork (it starts on
+  // its parent, path length past 0) out of the parent
   float emerge = smoothstep(vMoss - 5.0, vMoss + 40.0, vDepth);
+  float span = FADE_SHARE * (vEnds.y - vEnds.x);
+  if (vEnds.x > 0.0) emerge *= smoothstep(vEnds.x, vEnds.x + min(FORK_FADE + 2.0 * vRad, span), vAlong);
   if (uPass == 1) {
     // soft, from the middle out to the ribbon's edge; the lower side darker: the hollow the root lies in
     float k = 1.0 - smoothstep(0.0, 1.0, abs(vRibbon));

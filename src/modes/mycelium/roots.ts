@@ -22,10 +22,6 @@ export const ROOT_STRIDE = 4;
 /** at most this many points over every root, in at most this many roots (a ribbon buffer of their own: ribbon.ts) */
 export const ROOT_POINTS = 12000;
 export const ROOT_LINES = 2400;
-/** how fast the roots grow in (view units of path a second), and how long a growing tip tapers: a root is whole at
- * path length l after (l + ROOT_TIP) / ROOT_GROW seconds of its slice's age; the fungus follows by that */
-export const ROOT_GROW = 170;
-export const ROOT_TIP = 60;
 const TREE_POINTS = ROOT_POINTS / 8;
 /** where the main roots leave the foot: this far under the trunk's sunk foot (TREE_SINK), in the moss that hides it.
  * Added in readRoots: ground.ts reads the world, which reads this, so nothing of ground.ts is read at the top level */

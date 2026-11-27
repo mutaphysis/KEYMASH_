@@ -1,11 +1,12 @@
 // The trees' roots (roots.ts) at the `soil.roots` anchor, over the soil and under the trunks, whose feet hide where
-// they leave: one ribbon buffer (ribbon.ts) built at the shadow's width, drawn twice: every root's soft shadow first
-// (so no root's shadow darkens another's bark), then the bark, tree by tree from the back, each in its own trunk's
-// picture (the trunks' kind holds it: the slice's trunks layer stands the same trees). They grow in on their slice's
-// clock; with reduced motion they are grown already.
+// they leave: one ribbon buffer (ribbon.ts) built at the shadow's width, with caps (so each vertex knows where its
+// root starts: roots.frag fades a fork in out of its parent), drawn twice: every root's
+// soft shadow first (so no root's shadow darkens another's bark), then the bark, tree by tree from the back, each in
+// its own trunk's picture (the trunks' kind holds it: the slice's trunks layer stands the same trees). A forest's
+// roots are there whole from the start; the mycelium grows along them.
 import { TREE_PAGES } from '../assets';
 import type { Ground } from '../ground';
-import { ROOT_GROW, ROOT_LINES, ROOT_POINTS, ROOT_STRIDE } from '../roots';
+import { ROOT_LINES, ROOT_POINTS, ROOT_STRIDE } from '../roots';
 import type { Root } from '../roots';
 import { Ribbons } from '../ribbon';
 import { trunkFrame } from '../trees';
@@ -40,7 +41,7 @@ export class RootKind implements LayerKind {
 }
 
 class RootLayer implements Layer {
-  private ribbons = new Ribbons(ROOT_POINTS, ROOT_LINES, { extra: ROOT_STRIDE - 3 });
+  private ribbons = new Ribbons(ROOT_POINTS, ROOT_LINES, { extra: ROOT_STRIDE - 3, caps: true });
   private mesh: RibbonMesh | null = null;
   /** the roots laid out (their identity: an edit's ground swaps them halfway), the floor they lie on */
   private roots: readonly Root[] | null = null;
@@ -88,8 +89,7 @@ class RootLayer implements Layer {
     if (!r.triCount || !this.mesh) return;
     const gl = ctx.gl;
     const ro = ctx.p.roots;
-    const grow = ctx.clock.gentle ? 1e9 : ctx.clock.age * ROOT_GROW;
-    ro.use(ctx.common, { uGrow: grow, uDim: DIM, uBarkScale: BARK_SCALE, uBuilt: [SHADOW_WIDEN, SHADOW_PAD] });
+    ro.use(ctx.common, { uDim: DIM, uBarkScale: BARK_SCALE, uBuilt: [SHADOW_WIDEN, SHADOW_PAD] });
     gl.bindVertexArray(this.mesh.tris);
     ro.set({ uPass: 1, uWiden: SHADOW_WIDEN, uPad: SHADOW_PAD, uDark: SHADOW });
     gl.drawElements(gl.TRIANGLES, r.triCount, gl.UNSIGNED_SHORT, 0);
