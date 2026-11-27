@@ -334,7 +334,7 @@ type Anchor = 'sky' | 'far' | 'ridge' | 'soil.back' | 'ground' | 'soil.voids' | 
 | wind | crowns, fall, plants, flecks, fog, rain/snow slant | one `gustAt(x)` | env.glsl + TS twin |
 | fog | floor relief | pools in hollows already; also around molehills/logs via `topAt` | surface |
 
-## 7. Branch verdicts and integration order
+## 7. Branch verdicts
 
 | branch | verdict |
 | --- | --- |
@@ -352,23 +352,7 @@ type Anchor = 'sky' | 'far' | 'ridge' | 'soil.back' | 'ground' | 'soil.voids' | 
 | 14 webs | port onto surface + sun |
 | 06 snails, 13 critters | port onto `Surface.walks()`; one walker core (13's IK) for both |
 
-**Phase 0 — foundation, no visual change** (each a commit, `main` stays shippable):
-lexicon + named streams → `World`/`Feature` staging (wrap `readGround`'s terrain, trees, crown, buried as the first
-features) → `SoilSpace` (buried as first claimant) + `Surface` (trunk feet) with tests → `Clock` + anchors + `Layer`
-(port buried, trees, canopy-adjacent draws as the first layers; pixels identical: `bun scripts/perf.ts` pictures `cmp`
-equal) → `env.glsl` + `Climate` with today's constant air.
-
-**Phase 1 — climate**: 09 → 11 → 03 + 19 (one sun) → 02 (one wind) → 12 → 17 → 20.
-
-**Phase 2 — soil**: 07 pools → 08 roots + hyphae → 10 moles → 18 worms (+ soil map voids, `tube.glsl`, cut rules).
-
-**Phase 3 — surface**: 16 deadwood → 15 undergrowth (+ one mushroom system with 08's fruits) → molehills/casts as
-claims → 14 webs → 13 critters → 06 snails on the walk graph.
-
-**Phase 4 — runtime interactions**: `WorldNow` (mole dug section, worm heads, standing mushrooms, `topAt`), then the
-dynamic rules of section 6 one by one.
-
-Budget rules for every phase: `readWorld` ≤ 20 ms for the demos (measured in the test), per-frame CPU per layer
+Budget rules for every item: `readWorld` ≤ 20 ms for the demos (measured in the test), per-frame CPU per layer
 ≤ 0.3 ms, no frame-time regression in `bun scripts/perf.ts` beyond what the feature costs on its own.
 
 ## 8. Decisions (user, 26 Nov)
@@ -416,89 +400,63 @@ What the architecture needs for it (Phase 0 builds the API, not the transition):
 - **Assets**: the next slice's trunks are fetched while the current one is still growing (the trigger is predictable
   from the coverage curve), so the fog never waits on the network.
 
-## 10. Priorities (effort × effect) — to pick from before building
+## 10. Items (effort × effect)
 
-**Phase 0 is done** on `mycelium/integration` (no pixel changed: all 36 scene, overdraw and wireframe pictures of
-`bun scripts/perf.ts` byte-identical to `main`, frame time within noise; 94 tests): `lexicon.ts`, `world.ts` (stages,
-named streams, slices), `space.ts` (soil and floor registries), `climate.ts` (simulation from words, every rate 0,
-push, slices), `layer.ts` + `slice.ts` + `layers/` (sky, ridge, ground, trunks, buried as layers at 15 named anchors,
-one clock per slice, per-slice views and metrics, trunk textures counted per slice), `env.glsl` routing the air.
+Phase 0 (the foundation: lexicon, world, space, climate, layers, slices, `env.glsl`) is done, pixels identical to
+`main`. Effort: S ≤ ½ day, M about a day, L more. Effect: how much the picture or the experience gains, judged from
+the demos and the feedback so far. Each item is described here once; §11 only orders them.
 
-Effort: S ≤ ½ day of agent work, M about a day, L more. Effect: how much the picture or the experience gains, judged
-from the demos and the feedback so far. "Unblocks" names what depends on it.
+### Architecture (no visible feature on its own)
 
-### Architecture still to build (no visible feature on its own)
-
-| # | item | effort | unblocks |
-| --- | --- | --- | --- |
-| A1 | **`lit()` in `env.glsl`**: one lighting function every lit shader calls (key light, night, wet darkening and sheen, snow on up-facing, sun flecks), fed from `ClimateNow` (the air is routed already) | M | all climate ports (09, 11, 12, 17, 19, 20, 03) without four branches editing the same shaders |
-| A2 | **One wind**: `gustAt(x)` in GLSL and TS on `ClimateNow.windTime` | S | 02 leaves, crown sway, 15 plants, 19 flecks, 20 fog, rain/snow slant |
-| A3 | **Floor-relative ribbon builder** (polyline + radius → mesh, growth by path length) | S | 08 roots/hyphae, 10 tunnels, 18 burrows |
-| A4 | **Soil map**: the soil space baked to a texture (voids, wetness, disturbed earth) that `ground.frag` reads | M | 07 water, 10 tunnels, 18 burrows cutting real holes; roots/hyphae under water |
-| A5 | **Director + transition** (zoom through fog to slice n+1 when the hyphae fill the soil; text edits the same way). Slices, per-slice views (scale, offset, veil) and metrics exist; the director, the fog travel and reading slice n+1 behind it don't | M | the forest moving on; replaces `mixGround` easing |
-| A6 | **Front air pass**: rain, snow, shafts in front of the lowest leaves, masked | M | 12, 17, 03 look complete |
-| A7 | **Walker core** on `Surface.walks()` (13's IK legs, one gait engine for beetles, ants, snails) | M–L | 13, 06 |
-| A8 | **Per-layer assets**, fetched with the slice that needs them | S | 15, 16, 13, 06 atlases off the first download |
-
-### Feature ports (onto the foundation)
-
-| # | feature | effort | effect | needs |
+| # | item | effort | unblocks | state |
 | --- | --- | --- | --- | --- |
-| F1 | **08 roots + hyphae** (one mycorrhizal net; the mode's namesake; the slice trigger reads its coverage) | L | high | A3; A4 for water |
-| F2 | **15 undergrowth + library mushrooms** where the hyphae surface | M | high | F1 (placement), A2 |
-| F3 | **09 far woods v2 + season air** (fills `SEASON_AIR`) | S–M | high | A1 |
-| F4 | **11 night + fireflies** (fills the `DAY` air table, foxfire glow) | M | high | A1, F1 for the glow |
-| F5 | **16 deadwood** (logs, stumps on the surface registry; walkable) | S–M | medium–high | — |
-| F6 | **03 rays + 19 flecks** as one sun | M | high | A1, A6 |
-| F7 | **12 rain** | M | high | A1, A2, A6 |
-| F8 | **17 snow** (pack on `topAt`) | M–L | high | A1, A2, A6 |
-| F9 | **20 ground fog** (also the transition's medium) | S–M | medium–high; 1.4 ms | A1; feeds A5 |
-| F10 | **02 falling leaves + crown sway** | M | medium–high | A2 |
-| F11 | **07 groundwater** | M–L | medium | A4 |
-| F12 | **14 dew webs** | S–M | low–medium (a find) | — |
-| F13 | **13 beetles/ants + 06 snails** | L | medium (zoomed in) | A7 |
-| F14 | **10 moles** (needs a photographic mole) | M | low–medium | A3, A4 |
-| F15 | **18 earthworms** | M | low–medium | A3, A4 |
-| F16 | **Leaf fall and bare winter crowns** (user question, 26 Nov; plan only). Today every crown keeps its full, opaque canopy all year: winter only recolours it (birch pale ochre, oak brown, beech copper-tan, maple reddish brown). Real winter: birch and maple bare, beech holds dry leaves (marcescent, most on young trees and low boughs), oak some. Needs: leaf density per tree as a live function of the climate's season and its kind (thinning through autumn as F10's leaves fall, filling again in spring now that seasons turn), crowns that open (cut-out density in `crown.frag`, the body/fringe split and the shade map following density), and **bare branches** behind the leaves — the library has no crown or twig imagery (the canopy strips are leaves only, by design), so either new library pictures (scripts/forest/12-library.ts) or procedural branching; the sky, far woods (F3) and sunflecks (F6) show through bare crowns | L | high in winter | live season (done), F10, F3; new assets or procedural branches |
+| A1 | **`lit()` in `env.glsl`**: one lighting function every lit shader calls (key light; night, wet, snow in `*Weather` program twins; sun flecks hook), fed from `ClimateNow` | M | climate ports | done |
+| A2 | **One wind**: `wind.ts` + `wind.glsl`, the same field on `ClimateNow.windTime` | S | 02 leaves, sway, 15 plants, 19 flecks, 20 fog, slant | done |
+| A3 | **Ribbon builder** (`ribbon.ts` + `ribbon.glsl`: floor-relative polylines → mesh, growth by path length) | S | 08 roots/hyphae, 10 tunnels, 18 burrows | done |
+| A4 | **Soil map**: the soil space baked to a texture (voids, wetness, disturbed earth) that `ground.frag` reads | M | 07 water, 10 tunnels, 18 burrows cutting real holes; roots/hyphae under water | |
+| A5 | **Director + transition**: zoom through fog to slice n+1 when the hyphae fill the soil; text edits the same way. Slices, views and metrics exist; the director, the fog travel and reading slice n+1 behind it don't | M | the forest moving on; replaces `mixGround` easing | |
+| A6 | **Front air pass**: rain, snow, shafts in front of the lowest leaves, masked | M | 12, 17, 03 look complete | |
+| A7 | **Walker core** on `Surface.walks()` (13's IK legs, one gait engine for beetles, ants, snails) | M–L | 13, 06 | |
+| A8 | **Per-layer assets**, fetched with the slice that needs them | S | 15, 16, 13, 06 atlases off the first download | |
 
-### Suggested order
+### Feature ports
 
-1. **A1, A2, A3** (small, unblock most), then **F3** (far woods + season air: the biggest visible change for its
-   effort, and the first real use of the climate tables).
-2. **F1** (roots + hyphae), then **A5** (slices + director + transition) with **F9** fog as its medium — the loop
-   you described: grow until full, travel through the fog, a new slice.
-3. **F2** (undergrowth + mushrooms where the hyphae surface), **F5** (deadwood).
-4. Climate looks: **F4** night, **F6** sun, **A6** front pass, **F7** rain, **F8** snow, **F10** leaves.
-5. Underground extras: **A4** soil map, **F11** water, **F14** moles, **F15** worms; surface finds: **F12** webs, **A7** +
-   **F13** walkers.
+| # | feature | effort | effect | needs | state |
+| --- | --- | --- | --- | --- | --- |
+| F1 | **08 roots + hyphae**: one mycorrhizal net, the mode's namesake; the slice trigger reads its coverage | L | high | A3; A4 for water | |
+| F2 | **15 undergrowth + library mushrooms** where the hyphae surface (08's procedural mycena go) | M | high | F1, A2 | |
+| F3 | **09 far woods v2 + season air** | S–M | high | A1 | done (a floor per far row; until F4/F7/F8/F9 fill their air, dusk, night and storm keep the season's sky; `veil.frag` fades to plain air until A5; the shade map's light is fixed until F6) |
+| F4 | **11 night + fireflies** (the `DAY` air, foxfire glow) | M | high | A1, F1 for the glow | |
+| F5 | **16 deadwood** (logs, stumps on the surface registry; walkable) | S–M | medium–high | — | |
+| F6 | **03 rays + 19 flecks** as one sun | M | high | A1, A6 | |
+| F7 | **12 rain** | M | high | A1, A2, A6 | |
+| F8 | **17 snow** (pack on `topAt`) | M–L | high | A1, A2, A6 | |
+| F9 | **20 ground fog** (also the transition's medium) | S–M | medium–high; 1.4 ms | A1; feeds A5 | |
+| F10 | **02 falling leaves + crown sway** | M | medium–high | A2 | |
+| F11 | **07 groundwater** | M–L | medium | A4 | |
+| F12 | **14 dew webs** | S–M | low–medium (a find) | — | |
+| F13 | **13 beetles/ants + 06 snails** | L | medium (zoomed in) | A7 | |
+| F14 | **10 moles** (needs a photographic mole) | M | low–medium | A3, A4 | |
+| F15 | **18 earthworms** | M | low–medium | A3, A4 | |
+| F16 | **Leaf fall and bare winter crowns** (user question, 26 Nov). Today winter only recolours a full, opaque canopy. Real winter: birch and maple bare, beech holds dry leaves (most on young trees and low boughs), oak some. Needs leaf density per tree as a live function of season and kind (thinning as F10's leaves fall, filling in spring), crowns that open (cut-out density in `crown.frag`, body/fringe split and shade map following it), and bare branches behind the leaves: the library has none, so new library pictures (`scripts/forest/12-library.ts`) or procedural branching | L | high in winter | F10, F3; assets or procedural branches | |
 
-05 far woods is dropped (superseded by 09); 08's procedural mycena and 01 are folded into F1/F2.
+05 far woods is dropped (superseded by 09); 01 and 08's procedural mycena fold into F1/F2.
 
 ## 11. Working state (keep this current: it is what a restart resumes from)
 
-**Process (user, 26 Nov):** one item at a time, in the order picked; each on its own branch off `mycelium/integration`
-in its own worktree under `/Users/mutaphysis/Code/KEYMASH_-wt/`; the integrator verifies (checks, pixel identity where
-the item promises it, a real-browser capture), rebases the item onto `mycelium/integration` and fast-forwards it
-(`git rebase mycelium/integration` in the item's worktree, rerun the checks, then `git merge --ff-only` in
-integration: history stays linear, no merge commits; user, 26 Nov), puts review media in
-`KEYMASH_-mycelium-demos/<item>/` (+ `meta.json`, `bun build.ts`) and **stops for the user's review before the next
-item**. Nothing merges into `main`.
+**Process (user, 26–27 Nov):** one item at a time, in the queue's order. The integrator builds each item itself
+(no subagents) directly on `mycelium/integration` in `/Users/mutaphysis/Code/KEYMASH_-wt/integration`, a commit per
+working step: history stays linear, no item branches, worktrees or merge commits. Each item ends with the checks, a
+look at the real picture, review media in `KEYMASH_-mycelium-demos/<item>/` (+ a short `meta.json`, `bun build.ts`),
+and **a stop for the user's review before the next item**. Nothing merges into `main`.
 
-**Queue (picked by the user):**
+**Checks:** `bun run typecheck`, `bun run lint`, `bun run format:check`, `bun test`. Items that must not change
+calm pixels: `bun scripts/perf.ts --label base` before, `--label after --compare base` after, `cmp` every picture in
+`scripts/perf/out/{base,after}/`. Items that change the picture: the same compare for frame cost. Browser captures
+with `KEYMASH_-mycelium-demos/capture.ts` (copied to `scripts/capture-demo.ts`, never committed).
 
-| # | item | branch | state |
-| --- | --- | --- | --- |
-| 1 | A1 `lit()` in env.glsl | `mycelium/a1-lit` | merged, reviewed (calm pixels identical; weather in `*Weather` program twins; snow on the floor reads as a ribbon until F8) |
-| 2 | A2 one wind | `mycelium/a2-wind` | merged, reviewed (calm pixels identical; GPU = TS within 7e-6) |
-| 3 | A3 floor-relative ribbon builder | `mycelium/a3-ribbon` | merged, reviewed (calm pixels identical; world y baked on the CPU from heightAt; 18's worms 0.08 ms a frame) |
-| 4 | F3 far woods v2 + season air | `mycelium/f3-farwoods` | merged, polished after the first review (a floor per far row hides the trees' feet; the sky's mist band no longer steps into a dark line; far trunks opaque, depth only by fog); frame time −7 … +7 % against before F3 (crowns +0.20 ms); **awaiting user review**. Known until later items: DAY/WEATHER/FOG air `null` until F4/F7/F8/F9, so dusk, night and storm keep the season's sky; `veil.frag` fades to plain air (A5); shade map's light fixed until F6 |
-| 5 | F1 roots + hyphae (mycorrhizal net, coverage metric) | – | queued |
-| 6 | A5 director + fog transition to the next slice | – | queued |
+**Queue (picked by the user):** A1, A2, A3, F3 done and reviewed up to F3's polish (awaiting its review) →
+**F1 in progress** → A5.
 
-**Verification recipe** (every item): `bun run typecheck`, `bun run lint`, `bun run format:check`, `bun test`; for items
-that must not change calm pixels: `bun scripts/perf.ts --label base` before, `--label after --compare base` after, `cmp`
-every picture in `scripts/perf/out/{base,after}/`; a real-browser shot with `KEYMASH_-mycelium-demos/capture.ts`
-(copied to `scripts/capture-demo.ts`, never committed).
-
-**Branches:** `mycelium/integration` (the foundation; Phase 0 merged: p0-lexicon, p0-world, p0-climate, p0-render);
-`mycelium/01…20-*` the original feature branches (reference only, ported item by item); `mycelium/p0-*` merged, can go.
+**Branches:** `mycelium/integration`; `mycelium/01…20-*`, the original feature branches, reference only (ported item
+by item; their worktrees and demos stay until their item is done).
