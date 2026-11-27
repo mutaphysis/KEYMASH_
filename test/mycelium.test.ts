@@ -132,11 +132,11 @@ test("an edit swaps the world's parts and space halfway, with what lies buried a
   }
 });
 
-test('readGround stays cheap: well under a few milliseconds a text', () => {
-  const texts = Array.from({ length: 100 }, (_, i) => `grove ${i} ${'y'.repeat(i % 50)}`);
+test('readGround stays within its budget: 20 ms a text (integration.md §7)', () => {
+  const texts = Array.from({ length: 40 }, (_, i) => `grove ${i} ${'y'.repeat(i % 50)}`);
   for (const t of texts) readGround(t);
   const t0 = performance.now();
   for (const t of texts) readGround(t);
-  // about 0.1 ms on a laptop (0.2 ms before the soil had its grid); 2 ms more than before is the budget
-  expect((performance.now() - t0) / texts.length).toBeLessThan(2.2);
+  // about 13 ms on a laptop, nearly all of it the roots and the mycelium growing (0.1 ms before them)
+  expect((performance.now() - t0) / texts.length).toBeLessThan(20);
 });

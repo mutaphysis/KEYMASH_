@@ -3,7 +3,7 @@ import { hash, mulberry32 } from '../src/lang/rng';
 import { readGround, WORLD } from '../src/modes/mycelium/ground';
 import { treeSeason } from '../src/modes/mycelium/crown';
 import { FAR_MAX, FAR_RAG, FAR_REACH, FAR_ROWS, FAR_SWING, farBox, farFloorAt, readFar } from '../src/modes/mycelium/far';
-import { BURIED, CLIMATE, CROWN, FAR, FEATURES, partOf, readWorld, saltOf, TREES } from '../src/modes/mycelium/world';
+import { BURIED, CLIMATE, CROWN, FAR, FEATURES, HYPHAE, partOf, readWorld, ROOTS, saltOf, TREES } from '../src/modes/mycelium/world';
 import type { Feature, Stage } from '../src/modes/mycelium/world';
 
 const feature = (id: string, stage: Stage, read: Feature['read'] = () => id, after?: string[]): Feature => ({ id, stage, after, read });
@@ -140,13 +140,13 @@ test("streams: main's salts kept, every other name its own, the same numbers wha
   expect(more.terrain).toEqual(w.terrain);
 });
 
-test('the features claim their space: buried things in the soil, trunks on the floor', () => {
+test('the features claim their space: buried things, roots and threads in the soil, trunks on the floor', () => {
   for (const src of ['', 'a', 'under the spruces', '🍄🐌🪲', ...Array.from({ length: 20 }, (_, i) => `dig ${i}`)]) {
     const w = readWorld(src);
     const buried = w.get(BURIED);
-    expect(w.soil.claims.length).toBe(buried.length);
-    for (const [i, c] of w.soil.claims.entries()) {
-      expect(c.owner).toBe('buried');
+    const things = w.soil.claims.filter((c) => c.owner === 'buried');
+    expect(things.length).toBe(buried.length);
+    for (const [i, c] of things.entries()) {
       expect(c.shape).toMatchObject({ kind: 'disc', x: buried[i]!.x, depth: buried[i]!.depth });
       // nothing starts inside another
       if (c.shape.kind === 'disc') {
@@ -154,6 +154,14 @@ test('the features claim their space: buried things in the soil, trunks on the f
         if (hit) expect(hit.dist).toBeGreaterThan(c.shape.r);
       }
     }
+    // a capsule chain per root and per strand of the net, after what lies buried
+    const roots = w.soil.claims.filter((c) => c.owner === 'roots');
+    const threads = w.soil.claims.filter((c) => c.owner === 'hyphae');
+    expect(roots.length).toBe(w.get(ROOTS).length);
+    expect(threads.length).toBe(w.get(HYPHAE).strands.length);
+    expect(roots.every((c) => c.kind === 'root' && c.shape.kind === 'capsules')).toBe(true);
+    expect(threads.every((c) => c.kind === 'hypha' && c.shape.kind === 'capsules')).toBe(true);
+    expect(w.soil.claims.length).toBe(things.length + roots.length + threads.length);
     const trees = w.get(TREES);
     const trunks = w.surface.claims.filter((c) => c.kind === 'trunk');
     expect(trunks.length).toBe(trees.length);

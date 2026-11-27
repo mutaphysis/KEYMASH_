@@ -20,8 +20,12 @@ import { readFar } from './far';
 import type { FarWoods } from './far';
 import { heightAt, readTerrain, TREE_SINK, WORLD } from './ground';
 import type { Terrain } from './ground';
+import { readHyphae } from './hyphae';
+import type { Hyphae } from './hyphae';
 import { readWords } from './lexicon';
 import type { Words } from './lexicon';
+import { readRoots } from './roots';
+import type { Root } from './roots';
 import { createSoil, createSurface } from './space';
 import type { SoilSpace, Surface } from './space';
 import { readTrees, TREE_SCALE, TRUNKS, trunkFrame } from './trees';
@@ -211,8 +215,24 @@ export const BURIED: Feature<Buried[]> = {
   read: (w) => readBuried(w.stream('buried'), w.terrain.bands, WORLD.x0, WORLD.x1, w.soil),
 };
 
+/** the trees' roots, around what lies buried (it claimed its room first) */
+export const ROOTS: Feature<Root[]> = {
+  id: 'roots',
+  stage: 'soil',
+  after: ['buried'],
+  read: (w) => readRoots(w.stream('roots'), w.get(TREES), w.soil),
+};
+
+/** the mycelium on the roots' fine tips, threading between them and what lies buried */
+export const HYPHAE: Feature<Hyphae> = {
+  id: 'hyphae',
+  stage: 'soil',
+  after: ['roots'],
+  read: (w) => readHyphae(w.stream('hyphae'), w.get(TREES), w.get(ROOTS), w.soil, WORLD.x0, WORLD.x1),
+};
+
 /** every feature of the forest, in the order they run within their stage */
-export const FEATURES: readonly Feature[] = [TREES, CROWN, FAR, CLIMATE, BURIED];
+export const FEATURES: readonly Feature[] = [TREES, CROWN, FAR, CLIMATE, BURIED, ROOTS, HYPHAE];
 
 /** features in the order they run, checked: ids unique, every `after` known and run earlier */
 function plan(features: readonly Feature[]): Feature[] {
