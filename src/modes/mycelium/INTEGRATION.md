@@ -423,7 +423,7 @@ the demos and the feedback so far. Each item is described here once; §11 only o
 
 | # | feature | effort | effect | needs | state |
 | --- | --- | --- | --- | --- | --- |
-| F1 | **08 roots + hyphae**: one mycorrhizal net, the mode's namesake; the slice trigger reads its coverage | L | high | A3; A4 for water | |
+| F1 | **08 roots + hyphae**: one mycorrhizal net, the mode's namesake; the slice trigger reads its coverage | L | high | A3; A4 for water | done (soil features on the soil space, under `mossDepth`, claims per root and strand; layers on the ribbon builder, lit by `lit()`; `hyphae.coverage` 0 → 1 over ~15–20 s; `rises` for F2; readGround 13 ms; +0.25 ms a frame grown; 08's mycena dropped; water waits for A4) |
 | F2 | **15 undergrowth + library mushrooms** where the hyphae surface (08's procedural mycena go) | M | high | F1, A2 | |
 | F3 | **09 far woods v2 + season air** | S–M | high | A1 | done (a floor per far row; until F4/F7/F8/F9 fill their air, dusk, night and storm keep the season's sky; `veil.frag` fades to plain air until A5; the shade map's light is fixed until F6) |
 | F4 | **11 night + fireflies** (the `DAY` air, foxfire glow) | M | high | A1, F1 for the glow | |
@@ -455,8 +455,8 @@ calm pixels: `bun scripts/perf.ts --label base` before, `--label after --compare
 `scripts/perf/out/{base,after}/`. Items that change the picture: the same compare for frame cost. Browser captures
 with `KEYMASH_-mycelium-demos/capture.ts` (copied to `scripts/capture-demo.ts`, never committed).
 
-**Queue (picked by the user):** A1, A2, A3, F3 done and reviewed up to F3's polish (awaiting its review) →
-**F1 in progress** → A5.
+**Queue (picked by the user):** A1, A2, A3, F3 done (F3's polish awaiting review) → **F1 done, awaiting review**
+→ A5.
 
 **Branches:** `mycelium/integration`; `mycelium/01…20-*`, the original feature branches, reference only (ported item
 by item; their worktrees and demos stay until their item is done).
