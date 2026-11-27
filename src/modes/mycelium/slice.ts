@@ -1,15 +1,15 @@
 // A slice of forest: everything drawn from one Ground. A layer of every kind (layer.ts) with its meshes, the canopy and
 // its shade map, the forest's order and the depth slots, its own clock (growth starts when the slice is made) and the
 // metrics its layers report. The renderer (render.ts) keeps what slices share and draws them back to front, each
-// through its view (SliceView) of the one camera; two can exist at once, so a slice can zoom away into the fog while
-// the next comes out of it. A slice is disposed as a whole: its GL objects and what it held of its kinds' (trunks).
+// through its views of the one camera: its background (the sky, the far woods) through `back`, the forest itself
+// through `view`, so on the way to the next slice (director.ts) the forest can fly past while the far woods stay. A
+// slice is disposed as a whole: its GL objects and what it held of its kinds' (trunks).
 //
 // Depth: each slice is drawn on its own, after a depth clear, over the whole depth range (its canopy first, front to
 // back, then its layers at their slots): the slices never compare depths, the one drawn later lies over the one before.
-// One that fades out as a whole (opacity < 1) is drawn into a target of its own and laid over the picture with that
-// opacity; its veil is its own sky over it, in banks of fog (shaders/veil.frag), so it can thin out into the fog the
-// director (director.ts) travels through to the next slice. A slice shows one ground all its life: another text, or the
-// forest moving on, is another slice.
+// While a journey splits it, its two parts are drawn apart (every slice's background, then every slice's forest),
+// each with its own opacity: one below 1 is drawn into a target of its own and laid over the picture with it. A
+// slice shows one ground all its life: another text, or the forest moving on, is another slice.
 import { CANOPIES, CANOPY, LEAF_FILL, LEAF_FILLS } from './assets';
 import type { Assets } from './assets';
 import { CROWN_OPAQUE, CROWN_PIECES, treeSeason } from './crown';
@@ -68,17 +68,23 @@ export const SHADE_RECT = [WORLD.x0, WORLD.bottom, 1 / (SHADE_W * SHADE_TEXEL), 
 export const SHADE_GRID = [SHADE_COLS, SHADE_ROWS, 0.5 / SHADE_W, 0.5 / SHADE_H];
 
 /**
- * How a slice sees the renderer's camera: scaled by `scale` about the world point `focus` (2: twice as large, as if
- * flown toward it), moved by `offset` view units; `veil` 0 … 1 of the way faded into the air, `opacity` how much of it
- * lies over the slices drawn before it. The identity (1, any focus, 0, 0, 1) draws the camera as it is.
+ * How a part of a slice sees the renderer's camera: scaled by `scale` about the world point `focus` (2: twice as
+ * large, as if flown toward it), moved by `offset` view units; `opacity` how much of it lies over what is drawn before
+ * it. The identity (1, any focus, 0, 0, 1) draws the camera as it is.
  */
 export interface SliceView {
   scale: number;
   focus: [number, number];
   offset: [number, number];
-  veil: number;
   opacity: number;
 }
+
+/** what of a slice to draw: all of it at once, or apart while a journey moves them apart: its background (the sky
+ * and the far woods, at BACK) and its forest (everything else) */
+export type Part = 'all' | 'back' | 'fore';
+const BACK: readonly Anchor[] = ['sky', 'far'];
+
+const identity = (v: SliceView) => v.scale === 1 && v.offset[0] === 0 && v.offset[1] === 0 && v.opacity === 1;
 
 /** what the renderer lends its slices */
 export interface Stage {
@@ -188,8 +194,10 @@ function shadeBox(v: Float32Array, at: number, count: number, stride: number): [
 export class Slice {
   /** its clock: the renderer's time, its own age */
   readonly clock: Clock;
-  /** how it sees the camera; the identity unless a transition moves it */
-  readonly view: SliceView = { scale: 1, focus: [0, 0], offset: [0, 0], veil: 0, opacity: 1 };
+  /** how its forest sees the camera, and its background (the sky, the far woods); the identity unless a journey
+   * moves them */
+  readonly view: SliceView = { scale: 1, focus: [0, 0], offset: [0, 0], opacity: 1 };
+  readonly back: SliceView = { scale: 1, focus: [0, 0], offset: [0, 0], opacity: 1 };
   /** how far it has come, by name ('<layer id>.<what>', 0 … 1), reported by its layers each frame (FrameCtx) */
   readonly metrics = new Map<string, number>();
 
@@ -504,9 +512,14 @@ export class Slice {
     for (const l of this.layers) l.frame?.(f);
   }
 
-  /** what its layers draw with this frame: its view of the camera `base` in uCam, its ground's values in the shared
-   * uniforms (layer.ts, Shared) */
-  private look(base: View, climate: ClimateNow): DrawCtx {
+  /** whether a journey moves its parts: then they are drawn apart */
+  get split(): boolean {
+    return !identity(this.view) || !identity(this.back);
+  }
+
+  /** what its layers draw with this frame: its view `view` of the camera `base` in uCam, its ground's values in the
+   * shared uniforms (layer.ts, Shared) */
+  private look(base: View, climate: ClimateNow, view: SliceView): DrawCtx {
     const s = this.stage;
     const c = s.common;
     const ctx = (this.ctx ??= {
@@ -530,7 +543,7 @@ export class Slice {
     // scaled by k about the focus f, moved by o: a world point p shows where f + (p - f) k + o would without it, so
     // this slice's camera looks at cam - o / k + (f - cam)(1 - 1 / k), k times closer. Written so the identity gives
     // the camera exactly
-    const { scale: k, focus: f, offset: o } = this.view;
+    const { scale: k, focus: f, offset: o } = view;
     const v = ctx.view;
     v.x = c.uCam[0] = base.x - o[0] / k + (f[0] - base.x) * (1 - 1 / k);
     v.y = c.uCam[1] = base.y - o[1] / k + (f[1] - base.y) * (1 - 1 / k);
@@ -545,17 +558,28 @@ export class Slice {
   }
 
   /**
-   * Draws the slice into target `into`, through its view of the camera `base`: first what its layers prepare in
-   * targets of their own (the sky), then in `into` the canopy, opaque, front to back, writing depth, unblended (a tiled
-   * GPU then removes hidden pixels itself); then the layers back to front, premultiplied over what lies behind, tested
-   * against it but not writing it; then its veil.
+   * Draws the slice, or a part of it, into target `into`, through its view of the camera `base`. All of it: first what
+   * its layers prepare in targets of their own (the sky), then in `into` the canopy, opaque, front to back, writing
+   * depth, unblended (a tiled GPU then removes hidden pixels itself); then the layers back to front, premultiplied over
+   * what lies behind, tested against it but not writing it. Its background (through `back`): the sky prepared and the
+   * layers at BACK, nothing to test against. Its forest (through `view`): the canopy and every other layer, over what
+   * the target holds.
    */
-  draw(base: View, climate: ClimateNow, into: Target): void {
+  draw(base: View, climate: ClimateNow, into: Target, part: Part = 'all'): void {
     const gl = this.stage.gl;
-    const ctx = this.look(base, climate);
-    for (const l of this.layers) l.prepare?.(ctx);
+    const ctx = this.look(base, climate, part === 'back' ? this.back : this.view);
+    if (part !== 'fore') for (const l of this.layers) l.prepare?.(ctx);
     gl.bindFramebuffer(gl.FRAMEBUFFER, into.fbo);
     gl.viewport(0, 0, into.w, into.h);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    let last: Layer | null = null;
+    if (part === 'back') {
+      gl.disable(gl.DEPTH_TEST);
+      gl.depthMask(false);
+      for (const a of BACK) last = this.drawAt(ctx, a, -1, last);
+      return;
+    }
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LESS);
     gl.depthMask(true);
@@ -564,19 +588,12 @@ export class Slice {
     this.drawCanopy(ctx);
     gl.depthMask(false);
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    let last: Layer | null = null;
     for (const a of ANCHORS) {
+      if (part === 'fore' && BACK.includes(a)) continue;
       // the tree anchors, per tree in the forest's order, where its trunk stands among its crown's pieces
       if (a === 'tree.behind') {
         for (const s of this.order) if (s.piece < 0) for (const ta of TREE_ANCHORS) last = this.drawAt(ctx, ta, s.tree, last);
       } else if (!isTreeAnchor(a)) last = this.drawAt(ctx, a, -1, last);
-    }
-    if (this.view.veil > 0) {
-      gl.disable(gl.DEPTH_TEST);
-      ctx.p.veil.use(ctx.common, { uVeil: this.view.veil });
-      gl.bindVertexArray(ctx.empty);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
   }
 
@@ -664,7 +681,7 @@ export class Slice {
 
   /** every draw's edges, in its layer's colour, over the finished picture, through its view of the camera `base` */
   wire(base: View, climate: ClimateNow): void {
-    const ctx = this.look(base, climate);
+    const ctx = this.look(base, climate, this.view);
     for (const l of this.painted) {
       if (l === 'canopy') edges(ctx, this.wireCrownVao, WIRE_CROWN, 0, this.pieceCount * this.wireCrownIdx);
       else l.wire(ctx);

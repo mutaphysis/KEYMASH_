@@ -62,8 +62,7 @@ const PROGRAMS = {
   ...WEATHER,
   // slice.ts: bakes a layer of the shade map (full screen over the world)
   shade: ['screen.vert', 'shade.frag'],
-  // slice.ts: a slice thinning out into the air, and one laid over the others with its opacity
-  veil: ['screen.vert', 'veil.frag'],
+  // render.ts: a part of a slice laid over the picture with its opacity
   fade: ['screen.vert', 'fade.frag'],
   // render.ts
   post: ['screen.vert', 'post.frag'],

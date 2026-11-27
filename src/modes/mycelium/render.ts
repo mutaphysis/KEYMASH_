@@ -25,7 +25,7 @@ import { heightAt } from './ground';
 import { WORLD } from './ground';
 import type { Ground } from './ground';
 import { AIR, MOON, airOf, climateOf, enterSlice, litOf, settled, stepClimate } from './climate';
-import type { Air, Climate, ClimatePush, ClimateNow } from './climate';
+import type { Air, Climate, ClimateNow } from './climate';
 import { windOf } from './wind';
 import { freeTarget, target } from './gl';
 import type { Target } from './gl';
@@ -42,7 +42,7 @@ import { BuriedKind } from './layers/buried';
 import { RootKind } from './layers/roots';
 import { HyphaeKind } from './layers/hyphae';
 import { Leaves, SHADE_GRID, SHADE_RECT, Slice } from './slice';
-import type { Stage } from './slice';
+import type { Part, Stage } from './slice';
 
 const WIRE_POST: RGBA = [1, 0.35, 0.85, 0.9];
 /** view units from the top of the stage to the bottom, whatever its size */
@@ -72,8 +72,6 @@ export class ForestRenderer {
   readonly slices: Slice[] = [];
   /** the slice shown (the newest): the climate follows its text; the director (director.ts) moves it on */
   current: Slice | null = null;
-  /** the director's push on the climate (the fog of a journey to the next slice), held each frame; null: none */
-  push: ClimatePush | null = null;
 
   private cv: HTMLCanvasElement;
   private gl: GL | null;
@@ -341,7 +339,7 @@ export class ForestRenderer {
     this.budget.frame(dt);
     // the climate goes on, the air, the light and the wind every program shares follow it
     const climate = this.climate;
-    stepClimate(climate, current.ground.climate, dt, this.gentle, undefined, this.push ?? undefined);
+    stepClimate(climate, current.ground.climate, dt, this.gentle);
     airOf(climate, this.air);
     litOf(climate, this.common);
     windOf(climate, this.common);
@@ -355,18 +353,35 @@ export class ForestRenderer {
     b.hh = this.viewH / 2;
     b.hw = (b.hh * this.W) / this.H;
     b.aspect = this.W / this.H;
+    // a slice drawn whole; while a journey moves slices apart, every slice's background first (the far woods of the
+    // one leaving under those of the one coming), then every slice's forest. A part with an opacity is drawn into a
+    // target of its own, cleared, and laid over the picture with it; one at 0 not at all
+    const part =
+      (p: Part, v: 'back' | 'view') =>
+      (sl: Slice): [Slice, Part, number] => [sl, p, sl[v].opacity];
+    const split = this.slices.length > 1 || this.slices.some((sl) => sl.split);
+    const draws = split
+      ? [...this.slices.map(part('back', 'back')), ...this.slices.map(part('fore', 'view'))]
+      : this.slices.map(part('all', 'view'));
     let aside = false;
-    for (const sl of this.slices) {
-      // one laid over the others with an opacity is drawn on its own first
-      const into = sl.view.opacity < 1 ? (this.aside = this.sized(gl, this.aside)) : t;
-      aside ||= into !== t;
-      sl.draw(b, climate, into);
+    for (const [sl, part, opacity] of draws) {
+      if (opacity <= 0) continue;
+      let into = t;
+      if (opacity < 1) {
+        into = this.aside = this.sized(gl, this.aside);
+        aside = true;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, into.fbo);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      }
+      sl.draw(b, climate, into, part);
       if (into === t) continue;
       gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
+      gl.viewport(0, 0, t.w, t.h);
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      s.p.fade.use(null, { uScene: into.tex, uOpacity: sl.view.opacity });
+      s.p.fade.use(null, { uScene: into.tex, uOpacity: opacity });
       gl.bindVertexArray(s.empty);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }

@@ -1,24 +1,27 @@
 import { expect, test } from 'bun:test';
 import {
-  ARRIVE,
+  CLOSER,
   Director,
-  EDIT_LEAVE,
+  EDIT_PASS,
   EDIT_SETTLE,
-  FROM,
   FULL_DWELL,
-  HOLD,
-  LEAVE,
+  PAN,
+  PASS,
   PAST,
   PREFETCH,
+  SIDESTEP,
   STAY,
 } from '../src/modes/mycelium/director';
 import type { Forest, Load, Shown } from '../src/modes/mycelium/director';
-import type { ClimatePush } from '../src/modes/mycelium/climate';
 import type { Ground } from '../src/modes/mycelium/ground';
+import type { SliceView } from '../src/modes/mycelium/slice';
 
-/** a slice as the director sees it: its view, its age, its net's coverage (set by the test) */
+const view = (): SliceView => ({ scale: 1, focus: [0, 0], offset: [0, 0], opacity: 1 });
+
+/** a slice as the director sees it: its views, its age, its net's coverage (set by the test) */
 class FakeSlice implements Shown {
-  view = { scale: 1, focus: [0, 0] as [number, number], offset: [0, 0] as [number, number], veil: 0, opacity: 1 };
+  view = view();
+  back = view();
   clock = { age: 0 };
   metrics = new Map<string, number>([['hyphae.coverage', 0]]);
   constructor(readonly g: Ground) {}
@@ -28,7 +31,6 @@ class FakeForest implements Forest<FakeSlice> {
   current: FakeSlice | null;
   slices: FakeSlice[] = [];
   dropped: FakeSlice[] = [];
-  push: ClimatePush | null = null;
   cam = { x: 120, y: -40 };
   constructor(g: Ground) {
     this.current = new FakeSlice(g);
@@ -58,7 +60,7 @@ const settle = async () => {
   for (let i = 0; i < 3; i++) await Promise.resolve();
 };
 
-/** steps the director (and the slice's clock) by dt, n times */
+/** steps the director (and the current slice's clock) by dt for `seconds` */
 function run(d: Director<FakeSlice>, f: FakeForest, seconds: number, dt = 0.05) {
   for (let t = 0; t < seconds - 1e-9; t += dt) {
     if (f.current) f.current.clock.age += dt;
@@ -80,59 +82,82 @@ test('a slice grows undisturbed; the next one is read once its net is past PREFE
   expect(d.phase).toBe('growing');
 });
 
-test('moves on once the net is whole for FULL_DWELL and the slice shown STAY: leaving, fog, arriving, growing', async () => {
+test('moves on once the net is whole for FULL_DWELL and the slice shown STAY: the forest flies past, the far woods stay', () => {
+  const f = new FakeForest(ground('a0'));
+  const { load } = loader();
+  const d = new Director(f, load, 'a', false);
+  const first = f.current!;
+  first.metrics.set('hyphae.coverage', 1);
+  run(d, f, FULL_DWELL);
+  run(d, f, STAY - FULL_DWELL - 0.2);
+  expect(d.phase).toBe('growing');
+  run(d, f, 0.4);
+  expect(d.phase).toBe('passing');
+  // toward the camera's centre, faster and faster, fading out; the far woods only come a little closer
+  expect(first.view.focus).toEqual([120, -40]);
+  run(d, f, PASS / 2);
+  expect(first.view.scale).toBeGreaterThan(1);
+  expect(first.view.scale).toBeLessThan(1 + (PAST - 1) / 2);
+  expect(first.view.opacity).toBeLessThan(1);
+  expect(first.back.opacity).toBe(1);
+  run(d, f, PASS / 2 + 0.1);
+  expect(d.phase).toBe('waiting');
+  expect(first.view.scale).toBeCloseTo(PAST, 5);
+  expect(first.view.opacity).toBe(0);
+  expect(first.back).toMatchObject({ scale: CLOSER, opacity: 1, offset: [0, 0] });
+});
+
+test('the next slice comes in from the side the view turns to, over the old far woods, and stands where the view looks', async () => {
   const f = new FakeForest(ground('a0'));
   const { asked, load } = loader();
   const d = new Director(f, load, 'a', false);
   const first = f.current!;
-  first.metrics.set('hyphae.coverage', 1);
-  run(d, f, FULL_DWELL - 0.5);
-  expect(d.phase).toBe('growing');
-  // whole long enough, but not shown STAY yet; then it leaves
-  run(d, f, STAY - FULL_DWELL);
-  expect(d.phase).toBe('growing');
-  run(d, f, 0.6);
-  expect(d.phase).toBe('leaving');
-  // it zooms toward the camera's centre and thins into the fog; the climate's fog rises
-  expect(first.view.focus).toEqual([120, -40]);
-  run(d, f, LEAVE / 2);
-  expect(first.view.scale).toBeGreaterThan(1);
-  expect(first.view.veil).toBeGreaterThan(0);
-  expect(f.push?.weight).toBe(1);
-  run(d, f, LEAVE / 2 + 0.1);
-  expect(d.phase).toBe('fog');
-  expect(first.view.veil).toBe(1);
-  expect(first.view.scale).toBeCloseTo(PAST, 5);
-  // the fog waits for the next slice
-  run(d, f, HOLD * 3);
-  expect(d.phase).toBe('fog');
+  d.moveOn();
+  run(d, f, PASS + 0.1);
+  // the next slice isn't here yet: only the far woods
+  expect(d.phase).toBe('waiting');
+  run(d, f, 2);
+  expect(d.phase).toBe('waiting');
   asked.find((a) => a.slice === 1)!.resolve(ground('a1'));
   await settle();
-  run(d, f, 0.1);
-  expect(d.phase).toBe('arriving');
-  expect(f.dropped).toEqual([first]);
+  run(d, f, 0.05);
+  expect(d.phase).toBe('panning');
   const next = f.current!;
-  expect((next as FakeSlice).g).toEqual(ground('a1'));
-  expect(next.view.veil).toBeGreaterThan(0.9);
-  expect(next.view.scale).toBeGreaterThanOrEqual(FROM);
+  expect(next.g).toEqual(ground('a1'));
   expect(d.slice).toBe(1);
-  run(d, f, ARRIVE + 0.1);
+  run(d, f, PAN / 2);
+  // halfway: the old far woods slid one way, the new forest and far woods coming from the other, fading in
+  const side = Math.sign(next.view.offset[0]);
+  expect(side).not.toBe(0);
+  expect(Math.sign(first.back.offset[0])).toBe(-side);
+  expect(Math.abs(next.view.offset[0])).toBeLessThan(SIDESTEP);
+  expect(next.back.offset).toEqual(next.view.offset);
+  expect(next.back.opacity).toBeGreaterThan(0);
+  expect(next.back.opacity).toBeLessThan(1);
+  expect(next.view.opacity).toBeGreaterThan(0.3);
+  run(d, f, PAN / 2 + 0.1);
   expect(d.phase).toBe('growing');
-  expect(next.view).toMatchObject({ scale: 1, veil: 0 });
-  // the push is let go (the climate eases out of the fog)
-  expect(f.push?.weight).toBe(0);
+  expect(f.dropped).toEqual([first]);
+  expect(next.view).toMatchObject({ scale: 1, offset: [0, 0], opacity: 1 });
+  expect(next.back).toMatchObject({ scale: 1, offset: [0, 0], opacity: 1 });
+  // the next journey turns the other way
+  d.moveOn();
+  run(d, f, PASS + 0.1);
+  asked.find((a) => a.slice === 2)!.resolve(ground('a2'));
+  await settle();
+  run(d, f, PAN / 2);
+  expect(Math.sign(f.current!.view.offset[0])).toBe(-side);
 });
 
-test('an edit leaves at once, quicker; the fog holds while the typing goes on; the newest text wins, its slice 0', async () => {
+test('an edit leaves at once, quicker; nothing is read while the typing goes on; the newest text wins, its slice 0', async () => {
   const f = new FakeForest(ground('a0'));
   const { asked, load } = loader();
   const d = new Director(f, load, 'a', false);
   d.edit('ab');
   run(d, f, 0.05);
-  expect(d.phase).toBe('leaving');
-  run(d, f, EDIT_LEAVE + 0.05);
-  expect(d.phase).toBe('fog');
-  // still typing: no text read while it changes
+  expect(d.phase).toBe('passing');
+  run(d, f, EDIT_PASS + 0.05);
+  expect(d.phase).toBe('waiting');
   const before = asked.length;
   for (const s of ['abc', 'abcd', 'abcde']) {
     d.edit(s);
@@ -140,13 +165,12 @@ test('an edit leaves at once, quicker; the fog holds while the typing goes on; t
   }
   expect(asked.length).toBe(before);
   run(d, f, EDIT_SETTLE);
-  expect(asked.at(-1)!.src).toBe('abcde');
-  expect(asked.at(-1)!.slice).toBe(0);
+  expect(asked.at(-1)).toMatchObject({ src: 'abcde', slice: 0 });
   expect(asked.map((a) => a.src)).not.toContain('abcd');
   asked.at(-1)!.resolve(ground('abcde0'));
   await settle();
-  run(d, f, HOLD);
-  expect(d.phase).toBe('arriving');
+  run(d, f, 0.05);
+  expect(d.phase).toBe('panning');
   expect(d.src).toBe('abcde');
   expect(d.slice).toBe(0);
 });
@@ -162,7 +186,7 @@ test('an edit back to the text shown is no edit; a prefetched next slice is drop
   run(d, f, 0.1);
   expect(asked.map((a) => a.slice)).toEqual([1]);
   d.edit('b');
-  run(d, f, EDIT_LEAVE + EDIT_SETTLE + 0.2);
+  run(d, f, EDIT_PASS + EDIT_SETTLE + 0.2);
   expect(asked.map((a) => [a.src, a.slice])).toEqual([
     ['a', 1],
     ['b', 0],
@@ -171,46 +195,46 @@ test('an edit back to the text shown is no edit; a prefetched next slice is drop
   asked[0]!.resolve(ground('a1'));
   asked[1]!.resolve(ground('b0'));
   await settle();
-  run(d, f, HOLD);
-  expect((f.current as FakeSlice).g).toEqual(ground('b0'));
+  run(d, f, 0.05);
+  expect(f.current!.g).toEqual(ground('b0'));
 });
 
-test('a next slice that fails to load brings the old one back out of the fog', async () => {
+test('a next slice that fails to load brings the old forest back where it was', async () => {
   const f = new FakeForest(ground('a0'));
   const { asked, load } = loader();
   const d = new Director(f, load, 'a', false);
   const first = f.current!;
   d.edit('b');
-  run(d, f, EDIT_LEAVE + EDIT_SETTLE + 0.2);
+  run(d, f, EDIT_PASS + EDIT_SETTLE + 0.2);
   asked[0]!.reject(new Error('offline'));
   await settle();
-  run(d, f, HOLD);
-  expect(d.phase).toBe('arriving');
-  expect(f.dropped).toEqual([]);
-  run(d, f, ARRIVE + 0.1);
+  run(d, f, 0.05);
+  expect(d.phase).toBe('panning');
+  run(d, f, PAN + 0.1);
   expect(d.phase).toBe('growing');
+  expect(f.dropped).toEqual([]);
   expect(f.current).toBe(first);
-  expect(first.view).toMatchObject({ scale: 1, veil: 0 });
+  expect(first.view).toMatchObject({ scale: 1, offset: [0, 0], opacity: 1 });
+  expect(first.back).toMatchObject({ scale: 1, offset: [0, 0], opacity: 1 });
   expect(d.src).toBe('a');
 });
 
-test('reduced motion: nothing zooms, the slices only fade through the fog', async () => {
+test('reduced motion: nothing moves, the forests only fade', async () => {
   const f = new FakeForest(ground('a0'));
   const { asked, load } = loader();
   const d = new Director(f, load, 'a', true);
   const first = f.current!;
-  first.metrics.set('hyphae.coverage', 1);
-  run(d, f, STAY + 0.1);
-  expect(d.phase).toBe('leaving');
-  run(d, f, LEAVE + 0.1);
+  d.moveOn();
+  run(d, f, PASS / 2);
   expect(first.view.scale).toBe(1);
-  expect(first.view.veil).toBe(1);
+  expect(first.view.opacity).toBeLessThan(1);
+  run(d, f, PASS / 2 + 0.1);
   asked[0]!.resolve(ground('a1'));
   await settle();
-  run(d, f, HOLD);
-  expect(f.current!.view.scale).toBe(1);
-  run(d, f, ARRIVE / 2);
-  expect(f.current!.view.scale).toBe(1);
-  expect(f.current!.view.veil).toBeGreaterThan(0);
-  expect(f.current!.view.veil).toBeLessThan(1);
+  run(d, f, PAN / 2);
+  const next = f.current!;
+  expect(next.view.offset).toEqual([0, 0]);
+  expect(first.back.offset).toEqual([0, 0]);
+  expect(next.view.opacity).toBeGreaterThan(0);
+  expect(next.view.opacity).toBeLessThan(1);
 });

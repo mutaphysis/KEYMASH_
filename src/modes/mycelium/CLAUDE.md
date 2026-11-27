@@ -5,7 +5,8 @@ Under construction: the whole text → a photographic forest floor seen from the
 conventions: the root `CLAUDE.md`.
 
 No language and no cheat-sheet cards yet. A slice shows one ground all its life: another text, or the forest moving
-on, is a journey through the fog to another slice (`director.ts`), never an easing between grounds.
+on, is a journey to another slice (`director.ts`: the forest flies past, the view turns aside into the next one, the
+far woods staying in sight), never an easing between grounds. Dev builds: Space starts a journey.
 
 A new feature: a file in `layers/` (kind + layer), one entry in `kinds`, its programs in `PROGRAMS`, its wire colour
 in its legend; it reads the season and the weather from `ctx.climate`, never from the ground, and the wind from
@@ -136,7 +137,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     opacity); `ready` and the programs (a hot relink re-bakes every slice's shade).
   - The kinds of layers (`kinds`: their pictures as textures; the trunks' kind counts who stands a trunk (each
     slice's trunks and far woods) and frees its textures with the last, so `addTrunks()` before `setGround()`).
-  - The one `ClimateNow` (`settled`, `stepClimate` toward the current slice's text with the director's `push`,
+  - The one `ClimateNow` (`settled`, `stepClimate` toward the current slice's text,
     `airOf`, `litOf` and `windOf` into `common`, the uniforms every program shares: `Shared` in layer.ts, one owner
     per group); `ongoing()` the climate as a next slice reads it (`enterSlice`, `climateOf`).
   - `slices` in drawing order, `current`, `setGround(g)` (shown alone: the start), `addSlice(g)` / `dropSlice(s)`
@@ -148,10 +149,13 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   - The depth slots (`assignSlots()` from the anchors: one per anchor a layer draws at, one per piece and trunk;
     `depth(slot)` through `depthRange`, every vertex shader puts z at 0).
   - Its `clock` (`age` from when it was made: all growth); `metrics` (named 0 … 1 values its layers report, e.g.
-    `'hyphae.coverage'`, for whatever decides to move on); its `view` (`SliceView`: scale about a focus, offset,
-    veil, opacity; `look()` turns it into `uCam`, the identity exactly the camera).
-  - `draw(base, climate, into)`: its layers' `prepare` first (their own targets), then it binds `into`; each slice
-    is drawn after a depth clear, so slices never compare depths.
+    `'hyphae.coverage'`, for whatever decides to move on); its views (`SliceView`: scale about a focus, offset,
+    opacity): `view` its forest's, `back` its background's (the sky, the far woods: `BACK` anchors); `look()` turns
+    one into `uCam`, the identity exactly the camera; `split` while a journey moves them.
+  - `draw(base, climate, into, part)`: `'all'` its layers' `prepare` first (their own targets), then it binds `into`;
+    `'back'` the prepare and the `BACK` anchors only, `'fore'` the canopy and the rest. Each slice (or forest part) is
+    drawn after a depth clear, so slices never compare depths. render.ts draws whole slices, or while split every
+    `back` part then every `fore` part, a part with an opacity through its own target and `fade`.
 - `layer.ts` — `ANCHORS`: sky, far, ridge, floor.back, ground, soil.voids/roots/fungi, air.back, the tree anchors per
   tree in the forest's order (behind / trunk / front, at the trunk's depth), floor.front, soil.front, air.front, each
   documented. `Clock`, `Shared`, `DrawCtx` (gl, programs, common, clock, climate, ground, view, `at(anchor, tree)`,
@@ -209,14 +213,14 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   - `crown` (the pieces' shapes from `uPieces` / `uPieceShape` / `uPieceCount`, their column shade and occlusion,
     skipping pieces that can't reach a pixel: used by `shade.frag` to bake and by `crown.frag` for `pieceSd`),
     `shademap` (`shadeAt(p, layer)`), `leaves` (leaf fill, per-kind season palettes), then each stage's `main()`;
-    `veil` / `fade` a slice thinning into the fog (its own sky in drifting banks, then the climate's air graded down
-    the screen, the same for every slice at 1) or laid over the others; `wire.*` for the debug wireframe,
+    `fade` a part of a slice laid over the picture with its opacity; `wire.*` for the debug wireframe,
     `wireFar` / `wireFarFloor` the far trees' and floors' edges.
 - `director.ts` — `Director`: moves the forest on (README "The forest moves on", "The director"): watches the current
   slice's `hyphae.coverage` and age, prefetches the next slice at `PREFETCH`, moves on when whole for `FULL_DWELL` and
-  shown `STAY` or at an `edit()`; phases `growing` → `leaving` → `fog` → `arriving`, each slice's `view` (scale about
-  the camera's centre, veil) and the climate's fog `push`; a failed load brings the old slice back. Pure: `Forest`
-  (the renderer) and `Load` (the player) are interfaces, `test/director.test.ts` drives it with fakes.
+  shown `STAY`, at an `edit()` or `moveOn()` (Space); phases `growing` → `passing` (forest scales to `PAST`, fades;
+  background to `CLOSER`) → `waiting` → `panning` (`SIDESTEP` aside, alternating sides; new background cross-fades,
+  new forest fades in from that side); a failed load brings the old slice back. Pure: `Forest` (the renderer) and
+  `Load` (the player) are interfaces, `test/director.test.ts` drives it with fakes.
 - `player.ts` — drag/scroll pans, pinch/ctrl+scroll zooms; starts the first slice once its trunks are here, then
   steps the director each frame and loads slices for it (`readGround` with the climate going on, `fetchTrunks`); in
   dev builds a grid corner button toggles the wireframe.

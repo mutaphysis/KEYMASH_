@@ -78,8 +78,14 @@ export class ForestPlayer implements ModePlayer {
     if (import.meta.env.DEV) this.debug = this.debugTools();
   }
 
-  /** dev builds: a corner button that toggles the renderer's wireframe, and a legend of its colours */
+  /** dev builds: a corner button that toggles the renderer's wireframe, and a legend of its colours; the Space key
+   * moves the forest on now (the director's journey, to look at it), unless it is typed into the editor */
   private debugTools(): NonNullable<ForestPlayer['debug']> {
+    window.addEventListener('keydown', (e) => {
+      if (e.code !== 'Space' || !this.running || (e.target as HTMLElement | null)?.closest?.('textarea, input')) return;
+      e.preventDefault();
+      this.director?.moveOn();
+    });
     const legend = document.createElement('div');
     legend.className = wireLegend;
     const button = document.createElement('km-button');
