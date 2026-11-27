@@ -65,6 +65,17 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   on a slow swell); `stepWind` steps that clock (faster in a stronger breeze) and `windDrift` (how far the breeze
   carried the air), called by stepClimate, never with reduced motion; `windOf` the uniforms; `WIND_DEFINES` its
   tuning as #defines; `test/wind.test.ts` reads wind.glsl's functions and holds them to wind.ts'.
+- `roots.ts` — `readRoots(r, trees, soil)` → `Root[]` (per root its tree, points x, depth, radius and the moss's
+  depth there (`ROOT_STRIDE`), its `along0`): 6–9 main roots per tree from under its foot (`TREE_SINK` + `START`),
+  wandering, drooping, forking, rootlets; `steer` around stones and treasure, kept under `mossDepth` + `CLEAR`; each
+  claims a capsule chain ('root'). At most `ROOT_POINTS` in `ROOT_LINES`; grown by path length at `ROOT_GROW` with a
+  `ROOT_TIP` taper (#defined for roots.vert). Nothing of ground.ts at the top level (ground → world → roots cycle).
+- `hyphae.ts` — `readHyphae(r, trees, roots, soil, x0, x1)` → `Hyphae`: 08's net (sheath threads on each tree's
+  longest fine roots, strands from their tips that wander, fork and fuse, a link of two cords between neighbouring
+  trees, spores, strands rising under the moss: `rises`, where F2's mushrooms go), every point timed by `birth`
+  after the roots; `pts` `HYPHA_STRIDE` floats (x, depth, radius, birth, arc, seed, link, moss), `strands`, `grown`,
+  `births` sorted for `coverage(h, age)` (0 … 1, the slice trigger's metric). Band from `mossDepth` + `UNDER_MOSS`
+  to `DEEP`; `steer` around what lies buried; each strand claims a capsule chain ('hypha').
 - `ribbon.ts` — `Ribbons`, the one builder for floor-relative polylines (roots, hyphae, tunnels, burrows).
   - Points x, depth, radius + the consumer's `extra` floats → a vertex pair per point at radius · `widen` + `pad`
     (`Reach`) along the line's world normal, mitred (`MITER_LIMIT`), the inner side of a tight bend held short of
@@ -87,7 +98,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   - `FEATURES` = `TREES` (claims trunk feet, `FEET` measured per `TRUNKS` picture), `CROWN` (after trees; lays the
     front trunks' bark walks up to under its leaves), `FAR` (after trees: `readFar` on the 'far' stream), `CLIMATE`
     (`readClimate` for slice 0, the session's `ongoing` climate after; the one place the crown's season may move),
-    `BURIED` (soil; claims discs).
+    `BURIED` (soil; claims discs), `ROOTS` (soil, after buried), `HYPHAE` (soil, after roots).
   - A feature reads where things stand; looks that depend on the climate are worked out at draw time from the live
     climate.
   - `readGround(src)` is slice 0: the terrain + `buried`/`trees`/`crown`/`climate` + `parts` (by feature id,
@@ -154,6 +165,11 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   - `ridge.ts`; `ground.ts` (also owns the floor's shared uniforms: strip, soils, moss carpets; `uGroundAt` per
     slice); `trunks.ts` (`TrunkKind`: the trunks' pictures, counted textures; `treeAt()`, `HAZE`); `buried.ts`
     (`PASS`).
+  - `roots.ts` — `RootKind`, given the trunks' kind (the bark is each tree's trunk picture): one `Ribbons` of every
+    root built at the shadow's reach; shadow pass whole, then the bark per tree from the back (`trisOf` its lines),
+    narrowed in roots.vert; grown on the slice's clock (`ROOT_GROW`).
+  - `hyphae.ts` — `HyphaeKind`: one `Ribbons` of every strand, thread + `GLOW`; `frame()` reports
+    `'hyphae.coverage'`.
   - `curve.ts` the strip-along-a-curve mesh helpers, `picture.ts` `meanColor` (each band of a picture measured once)
     and `gain`.
 - `shaders/` — one GLSL piece per file, `#include`d and compiled by `src/engine/shaders.ts`.
@@ -185,7 +201,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   - `ribbon` — what ribbon.ts' meshes' shaders share, any stage: `ribbonTip` growth by path length with a tapered
     tip, `ribbonPos` a vertex moved in toward the line, `ribbonDist` the distance from a stretch of the line with
     round ends, `ribbonCover` the line antialiased (fwidth passed in), `ribbonMargin` its margin fading; the attribute
-    block to declare in its comment; nothing uses it until F1.
+    block to declare in its comment; `roots` and `hyphae` use it.
   - `crown` (the pieces' shapes from `uPieces` / `uPieceShape` / `uPieceCount`, their column shade and occlusion,
     skipping pieces that can't reach a pixel: used by `shade.frag` to bake and by `crown.frag` for `pieceSd`),
     `shademap` (`shadeAt(p, layer)`), `leaves` (leaf fill, per-kind season palettes), then each stage's `main()`;
@@ -198,7 +214,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
 
 - Headless Chromium on the real GPU (ANGLE Metal), a Vite server with COOP/COEP (5 µs timers), opens
   `scripts/perf/index.html`, calls `window.bench()` (`scripts/perf/bench.ts`: the real `ForestRenderer`, budget
-  pinned to one rung, camera `VIEWS` home/wide/close/canopy/crowns/soil), writes `scripts/perf/out/<label>/`
+  pinned to one rung, camera `VIEWS` home/wide/close/canopy/crowns/soil, one `GROWN` step of 30 simulated seconds
+  first so the roots and the mycelium are drawn whole), writes `scripts/perf/out/<label>/`
   (gitignored: report.md, result.json, scene + overdraw pictures, `--trace` a Chrome trace).
 - `scripts/perf/gltrace.ts` (`traced()`, `GLTrace`) patches the WebGL2 context the renderer gets: draws grouped by
   program (its name in `PROGRAMS` of `shaders/index.ts`, snake_case: `crown_fringe`; found by the fragment stage's

@@ -39,6 +39,8 @@ import { RidgeKind } from './layers/ridge';
 import { GroundKind } from './layers/ground';
 import { TrunkKind } from './layers/trunks';
 import { BuriedKind } from './layers/buried';
+import { RootKind } from './layers/roots';
+import { HyphaeKind } from './layers/hyphae';
 import { Leaves, SHADE_GRID, SHADE_RECT, Slice } from './slice';
 import type { Stage } from './slice';
 
@@ -138,13 +140,15 @@ export class ForestRenderer {
   /** the climate as it is now, one for every slice, stepped toward the current slice's text each frame */
   private climate: ClimateNow | null = null;
   /** the kinds of layers, in the order they draw at one anchor; the trunks' also keep their textures, which the far
-   * woods use too */
+   * woods and the roots' bark use too */
   private trunks = new TrunkKind();
   private kinds: LayerKind[] = [
     new SkyKind(),
     new FarKind(this.trunks),
     new RidgeKind(),
     new GroundKind(this.common),
+    new RootKind(this.trunks),
+    new HyphaeKind(),
     this.trunks,
     new BuriedKind(),
   ];

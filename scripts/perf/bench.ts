@@ -23,6 +23,9 @@ import type { Draw, GLTrace } from './gltrace';
 const DT = 1 / 60;
 /** frames drawn before measuring anything: shaders compiled, textures resident, the GPU clocked up */
 const WARM = 5;
+/** simulated seconds of one step before those: what grows on a slice's clock (the roots, the mycelium) is drawn
+ * whole, as a forest stands most of its life, not as it starts */
+const GROWN = 30;
 /** configurations measured between two measurements of the base */
 const BASE_EVERY = 3;
 
@@ -240,6 +243,7 @@ function counted(px: Uint8Array): { fragments: number; covered: number; deepest:
 
 async function scenario(o: BenchOptions, main: Rig, text: string, view: string): Promise<ScenarioResult> {
   VIEWS[view]!(main.r);
+  main.r.frame(GROWN);
   for (let i = 0; i < WARM; i++) main.r.frame(DT);
   main.trace.sync();
 
