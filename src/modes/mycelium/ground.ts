@@ -9,6 +9,7 @@ import type { Tree } from './trees';
 import type { Climate } from './climate';
 import type { SoilSpace, Surface } from './space';
 import { BURIED, CLIMATE, CROWN, readWorld, TREES } from './world';
+import type { WorldOptions } from './world';
 
 /** The world in view units (3.75 per cm, the assets' scale, ASSETS.md); y up, the forest floor near y = 0. 10 m wide.
  * Its top reaches a little into the tallest trees' crowns (render.ts, crown.ts): the view never goes above the trees. */
@@ -56,9 +57,10 @@ const RIDGE_DOME = 200;
 /** where two cushions meet, their outlines round into each other over about this many view units */
 const RIDGE_MERGE = 12;
 
-/** the ground of a text: its terrain, and what the world's features read on it */
-export function readGround(src: string): Ground {
-  const w = readWorld(src);
+/** the ground of a text: its terrain, and what the world's features read on it. Slice 0 (the default) is the forest
+ * the text always had; a later slice another, in the climate going on (world.ts readWorld) */
+export function readGround(src: string, options: WorldOptions = {}): Ground {
+  const w = readWorld(src, options);
   return {
     ...w.terrain,
     buried: w.get(BURIED),
@@ -163,24 +165,3 @@ export const STRIP_H = (STRIP_TILE * textures.ground.h) / textures.ground.w;
 export const SOIL_TILE = (textures['soil-0'].w * STRIP_TILE) / textures.ground.w;
 /** a trunk's foot stands this far under the floor's curve, about 7 cm into the dense moss (render.ts) */
 export const TREE_SINK = 45;
-
-/** a ground on its way from `a` to `b` (k 0 … 1); both from readGround, so their shapes match */
-export function mixGround(a: Ground, b: Ground, k: number): Ground {
-  const m = (x: number, y: number) => x * (1 - k) + y * k; // exactly a at 0, exactly b at 1
-  const row = <T extends number[]>(x: T, y: T) => x.map((v, i) => m(v, y[i]!)) as T;
-  return {
-    waves: a.waves.map((w, i) => row(w, b.waves[i]!)),
-    bumps: a.bumps.map((w, i) => row(w, b.bumps[i]!)),
-    bands: row(a.bands, b.bands),
-    drift: row(a.drift, b.drift),
-    moss: a.moss.map((w, i) => row(w, b.moss[i]!)),
-    ridge: a.ridge.map((w, i) => row(w, b.ridge[i]!)),
-    buried: k < 0.5 ? a.buried : b.buried,
-    trees: k < 0.5 ? a.trees : b.trees,
-    crown: k < 0.5 ? a.crown : b.crown,
-    climate: k < 0.5 ? a.climate : b.climate,
-    parts: k < 0.5 ? a.parts : b.parts,
-    soil: k < 0.5 ? a.soil : b.soil,
-    surface: k < 0.5 ? a.surface : b.surface,
-  };
-}

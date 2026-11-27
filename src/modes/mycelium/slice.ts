@@ -7,12 +7,14 @@
 // Depth: each slice is drawn on its own, after a depth clear, over the whole depth range (its canopy first, front to
 // back, then its layers at their slots): the slices never compare depths, the one drawn later lies over the one before.
 // One that fades out as a whole (opacity < 1) is drawn into a target of its own and laid over the picture with that
-// opacity; its veil is the climate's air over it (shaders/veil.frag), so it can thin out into the fog.
+// opacity; its veil is its own sky over it, in banks of fog (shaders/veil.frag), so it can thin out into the fog the
+// director (director.ts) travels through to the next slice. A slice shows one ground all its life: another text, or the
+// forest moving on, is another slice.
 import { CANOPIES, CANOPY, LEAF_FILL, LEAF_FILLS } from './assets';
 import type { Assets } from './assets';
 import { CROWN_OPAQUE, CROWN_PIECES, treeSeason } from './crown';
 import { TREES_MAX, TREE_SCALE } from './trees';
-import { WORLD, mixGround } from './ground';
+import { WORLD } from './ground';
 import type { Ground } from './ground';
 import { weathered } from './climate';
 import type { ClimateNow, RGB } from './climate';
@@ -26,8 +28,6 @@ import { HAZE, SHADE_TRUNK, TREE_STRIDE, TREE_VERTS, TrunkLayer, treeAt } from '
 import { gain, meanColor } from './layers/picture';
 
 const WIRE_CROWN: RGBA = [1, 0.45, 0.35, 0.85];
-/** seconds a ground needs to settle into an edited one */
-const MORPH = 0.6;
 /** each canopy piece's outline: its underside in this many segments, between two straight sides */
 const CROWN_COLS = 40;
 /** columns per piece (the sides' tops, the underside's points) and vertices (three per column: the ribbon's inner
@@ -205,10 +205,8 @@ export class Slice {
   /** the forest's draws in painter's order (forestOrder) */
   private order: Step[] = [];
 
-  /** the ground drawn now, the one it eases toward, and how long that still takes */
+  /** the ground it shows, all its life */
   private shown: Ground;
-  private goalG: Ground;
-  private morph = 0;
 
   private crownVao: WebGLVertexArrayObject | null = null;
   private crownVbo: WebGLBuffer | null = null;
@@ -239,7 +237,7 @@ export class Slice {
     g: Ground,
   ) {
     this.clock = { time: 0, dt: 0, age: 0, gentle: stage.gentle };
-    this.shown = this.goalG = g;
+    this.shown = g;
     this.layers = stage.kinds.map((k) => k.slice());
     this.trunks = this.layers.find((l) => l instanceof TrunkLayer)!;
     for (const a of ANCHORS) {
@@ -255,12 +253,9 @@ export class Slice {
     this.build(g);
   }
 
-  /** the ground drawn now, and the one it eases toward (the text's) */
+  /** the ground it shows */
   get ground(): Ground {
     return this.shown;
-  }
-  get goal(): Ground {
-    return this.goalG;
   }
 
   private live(): GL | null {
@@ -319,15 +314,6 @@ export class Slice {
     if (!gl) return;
     gl.deleteTexture(this.shadeTex);
     gl.deleteFramebuffer(this.shadeFbo);
-  }
-
-  /** an edited text's ground, eased in (the same forest's, so the shapes match; at once with reduced motion) */
-  ease(g: Ground): void {
-    this.goalG = g;
-    if (!this.clock.gentle) return void (this.morph = MORPH);
-    this.shown = g;
-    this.morph = 0;
-    this.build(g);
   }
 
   /** a ground's meshes: every layer's, then the canopy's; the slots of its steps, and its shade */
@@ -503,18 +489,13 @@ export class Slice {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  /** the frame's work on the CPU: its clock (the renderer's time, its age), an edit easing in, each tree's season
-   * from the climate, its layers' frame() and the metrics they report */
+  /** the frame's work on the CPU: its clock (the renderer's time, its age), each tree's season from the climate, its
+   * layers' frame() and the metrics they report */
   frame(time: number, dt: number, climate: ClimateNow): void {
     const clock = this.clock;
     clock.time = time;
     clock.dt = dt;
     clock.age += dt;
-    if (this.morph > 0) {
-      this.morph = Math.max(0, this.morph - dt);
-      this.shown = this.morph > 0 ? mixGround(this.shown, this.goalG, 1 - Math.exp(-dt * 7)) : this.goalG;
-      this.build(this.shown);
-    }
     const g = this.shown;
     g.trees.forEach((t, i) => (this.seasons[i] = treeSeason(climate.season, t)));
     const f = (this.fctx ??= { clock, climate, ground: g, metrics: this.metrics });

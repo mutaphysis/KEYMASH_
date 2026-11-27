@@ -422,7 +422,7 @@ async function bench(o: BenchOptions): Promise<BenchResult> {
     const g = readGround(text);
     const trunks = await fetchTrunks(g.trees.map((t) => t.trunk));
     main.r.addTrunks(trunks);
-    main.r.setGround(g, true);
+    main.r.setGround(g);
     main.r.home();
     if (firstFrame < 0) {
       const t1 = performance.now();

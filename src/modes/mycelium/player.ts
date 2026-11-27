@@ -1,15 +1,18 @@
 // MYCELIUM_ play mode: reads the ground from the text, draws it on its own WebGL canvas (the shared #stage already
-// has a 2D context), and lets the camera be dragged (or scrolled) around the forest floor. Edits ease the ground
-// into its new shape.
+// has a 2D context), and lets the camera be dragged (or scrolled) around the forest floor. The director moves the
+// forest on to its next slice once the mycelium has filled it, and to an edited text's forest, through the fog; this
+// reads those slices for it and fetches their trunks.
 import type { AudioEngine } from '../../engine/audio';
 import type { ModePlayer, PlayerHost } from '../types';
 import { $ } from '../../ui/dom';
 import { VERSION_LABEL } from '../../version';
 import { fetchAssets, fetchTrunks } from './assets';
 import type { Assets, Trunk } from './assets';
+import { Director } from './director';
 import { readGround, WORLD } from './ground';
 import type { Ground } from './ground';
 import { ForestRenderer } from './render';
+import type { Slice } from './slice';
 import { t } from './messages';
 import { debugCorner, stage3d, wireLegend } from './theme.css';
 
@@ -38,8 +41,8 @@ export class ForestPlayer implements ModePlayer {
   private raf = 0;
   private lastFrame = 0;
   private run = 0;
-  /** counts edits: a forest whose trunks arrive after a newer edit is dropped */
-  private edit = 0;
+  /** moves the forest on (director.ts): one per start */
+  private director: Director<Slice> | null = null;
   /** the fingers (or the mouse) on the stage, where their centre and spread were last, and the camera's speed in CSS px/s */
   private touches = new Map<number, { x: number; y: number }>();
   private gesture: { x: number; y: number; spread: number; t: number } | null = null;
@@ -165,7 +168,8 @@ export class ForestPlayer implements ModePlayer {
       this.uploaded = assets;
     }
     this.r.addTrunks(trunks);
-    this.r.setGround(g, true);
+    this.r.setGround(g);
+    this.director = new Director(this.r, (s, n) => this.load(s, n), src, this.r.gentle);
     this.r.home();
     this.vx = this.vy = 0;
     this.r.frame(0); // the shaders compile behind the boot text
@@ -202,18 +206,17 @@ export class ForestPlayer implements ModePlayer {
     const top = this.codeview.scrollTop;
     this.codeview.textContent = src;
     this.codeview.scrollTop = top;
-    // the new forest may stand other trunks: it eases in once they are here (the newest edit wins; a failed download
-    // keeps the forest shown, the next edit tries again)
-    const g = readGround(src);
-    const run = this.run;
-    const edit = ++this.edit;
-    fetchTrunks(trunksOf(g))
-      .then((trunks) => {
-        if (run !== this.run || edit !== this.edit) return;
-        this.r.addTrunks(trunks);
-        this.r.setGround(g);
-      })
-      .catch(() => {});
+    // the edited text's forest comes through the fog (the director: the newest edit wins once the typing pauses; a
+    // failed download brings the forest shown back, the next edit tries again)
+    this.director?.edit(src);
+  }
+
+  /** slice `slice` of text `src`, for the director: its ground (a later slice of the same text in the climate going
+   * on, an edited text's first in its own), shown once its trunks are here */
+  private async load(src: string, slice: number): Promise<Ground> {
+    const g = readGround(src, { slice, ongoing: slice > 0 ? this.r.ongoing() : null });
+    this.r.addTrunks(await fetchTrunks(trunksOf(g)));
+    return g;
   }
 
   /** centre and spread (mean distance from the centre) of the fingers down */
@@ -287,6 +290,7 @@ export class ForestPlayer implements ModePlayer {
       this.vy *= k;
       if (Math.hypot(this.vx, this.vy) < 4) this.vx = this.vy = 0;
     }
+    this.director?.frame(dt);
     this.r.frame(dt);
   }
 }

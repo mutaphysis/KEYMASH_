@@ -414,7 +414,7 @@ the demos and the feedback so far. Each item is described here once; §11 only o
 | A2 | **One wind**: `wind.ts` + `wind.glsl`, the same field on `ClimateNow.windTime` | S | 02 leaves, sway, 15 plants, 19 flecks, 20 fog, slant | done |
 | A3 | **Ribbon builder** (`ribbon.ts` + `ribbon.glsl`: floor-relative polylines → mesh, growth by path length) | S | 08 roots/hyphae, 10 tunnels, 18 burrows | done |
 | A4 | **Soil map**: the soil space baked to a texture (voids, wetness, disturbed earth) that `ground.frag` reads | M | 07 water, 10 tunnels, 18 burrows cutting real holes; roots/hyphae under water | |
-| A5 | **Director + transition**: zoom through fog to slice n+1 when the hyphae fill the soil; text edits the same way. Slices, views and metrics exist; the director, the fog travel and reading slice n+1 behind it don't | M | the forest moving on; replaces `mixGround` easing | |
+| A5 | **Director + transition**: zoom through fog to slice n+1 when the hyphae fill the soil; text edits the same way | M | the forest moving on; replaces `mixGround` easing | done (`director.ts`: growing → leaving → fog → arriving; next slice prefetched at 60 % of the net; edits through the fog once typing pauses; `mixGround`, `Slice.ease`, `refloor` removed; `veil.frag` fades into the slice's sky, then view-independent fog; timing first-pass, to retune for the story; F9's ground fog will thicken the medium) |
 | A6 | **Front air pass**: rain, snow, shafts in front of the lowest leaves, masked | M | 12, 17, 03 look complete | |
 | A7 | **Walker core** on `Surface.walks()` (13's IK legs, one gait engine for beetles, ants, snails) | M–L | 13, 06 | |
 | A8 | **Per-layer assets**, fetched with the slice that needs them | S | 15, 16, 13, 06 atlases off the first download | |
@@ -425,7 +425,7 @@ the demos and the feedback so far. Each item is described here once; §11 only o
 | --- | --- | --- | --- | --- | --- |
 | F1 | **08 roots + hyphae**: one mycorrhizal net, the mode's namesake; the slice trigger reads its coverage | L | high | A3; A4 for water | done (soil features on the soil space, under `mossDepth`, claims per root and strand; layers on the ribbon builder, lit by `lit()`; `hyphae.coverage` 0 → 1 over ~15–20 s; `rises` for F2; readGround 13 ms; +0.25 ms a frame grown; 08's mycena dropped; water waits for A4) |
 | F2 | **15 undergrowth + library mushrooms** where the hyphae surface (08's procedural mycena go) | M | high | F1, A2 | |
-| F3 | **09 far woods v2 + season air** | S–M | high | A1 | done (a floor per far row; until F4/F7/F8/F9 fill their air, dusk, night and storm keep the season's sky; `veil.frag` fades to plain air until A5; the shade map's light is fixed until F6) |
+| F3 | **09 far woods v2 + season air** | S–M | high | A1 | done (a floor per far row; until F4/F7/F8/F9 fill their air, dusk, night and storm keep the season's sky; the shade map's light is fixed until F6) |
 | F4 | **11 night + fireflies** (the `DAY` air, foxfire glow) | M | high | A1, F1 for the glow | |
 | F5 | **16 deadwood** (logs, stumps on the surface registry; walkable) | S–M | medium–high | — | |
 | F6 | **03 rays + 19 flecks** as one sun | M | high | A1, A6 | |
@@ -455,8 +455,9 @@ calm pixels: `bun scripts/perf.ts --label base` before, `--label after --compare
 `scripts/perf/out/{base,after}/`. Items that change the picture: the same compare for frame cost. Browser captures
 with `KEYMASH_-mycelium-demos/capture.ts` (copied to `scripts/capture-demo.ts`, never committed).
 
-**Queue (picked by the user):** A1, A2, A3, F3 done (F3's polish awaiting review) → **F1 done, first review's changes
-in (roots whole from the start, soft fork and strand starts, smooth beads, loose deep strands), awaiting review** → A5.
+**Queue (picked by the user):** A1, A2, A3, F3, F1 done and reviewed (F3's polish awaiting review; F1's timing and
+speeds may be retuned with the director, for a dramatic story) → **A5 done, awaiting review**. Nothing queued after
+A5: the user picks next from §10 (suggested: F9 ground fog as the journey's medium, F2 mushrooms where the net rises).
 
 **Branches:** `mycelium/integration`; `mycelium/01…20-*`, the original feature branches, reference only (ported item
 by item; their worktrees and demos stay until their item is done).

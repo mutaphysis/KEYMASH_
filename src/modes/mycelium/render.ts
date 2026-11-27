@@ -24,8 +24,8 @@ import type { Assets, Trunk } from './assets';
 import { heightAt } from './ground';
 import { WORLD } from './ground';
 import type { Ground } from './ground';
-import { AIR, MOON, airOf, litOf, settled, stepClimate } from './climate';
-import type { Air, ClimateNow } from './climate';
+import { AIR, MOON, airOf, climateOf, enterSlice, litOf, settled, stepClimate } from './climate';
+import type { Air, Climate, ClimatePush, ClimateNow } from './climate';
 import { windOf } from './wind';
 import { freeTarget, target } from './gl';
 import type { Target } from './gl';
@@ -68,11 +68,12 @@ export class ForestRenderer {
   zoom = 1;
   /** debug: draw every draw's edges over the picture (dev builds' wireframe button) */
   wire = false;
-  /** the slices, in the order they are drawn (back to front: a later one lies over the ones before). A transition
-   * may reorder them, so the one fading out lies over the one coming out of the fog */
+  /** the slices, in the order they are drawn (back to front: a later one lies over the ones before) */
   readonly slices: Slice[] = [];
-  /** the slice of the forest the text asks for (the newest): edits ease it, the climate follows its text */
+  /** the slice shown (the newest): the climate follows its text; the director (director.ts) moves it on */
   current: Slice | null = null;
+  /** the director's push on the climate (the fog of a journey to the next slice), held each frame; null: none */
+  push: ClimatePush | null = null;
 
   private cv: HTMLCanvasElement;
   private gl: GL | null;
@@ -229,14 +230,21 @@ export class ForestRenderer {
     this.trunks.addTrunks(trunks);
   }
 
-  /** a new ground (its trunks added already): eased into the current slice (an edit), or a new slice in place of
-   * every other (`now`, or nothing shown yet), the climate settled at the text's */
-  setGround(g: Ground, now = false): void {
-    if (this.current && !now) return this.current.ease(g);
+  /** a new ground (its trunks added already) shown alone, in place of every slice, the climate settled at its text's:
+   * the start. Later forests come through the director (addSlice, dropSlice) */
+  setGround(g: Ground): void {
     const s = this.addSlice(g);
     if (!s) return;
     for (const o of this.slices.filter((o) => o !== s)) this.dropSlice(o);
     this.climate = settled(g.climate);
+  }
+
+  /** the climate going on, as the next slice of the forest reads it (world.ts ongoing): a re-target under way
+   * arrives first (enterSlice). Null before anything is shown */
+  ongoing(): Climate | null {
+    if (!this.climate) return null;
+    enterSlice(this.climate);
+    return climateOf(this.climate);
   }
 
   /** a new slice for ground `g` (its trunks added already), drawn over the others; it becomes the current one. Null
@@ -333,7 +341,7 @@ export class ForestRenderer {
     this.budget.frame(dt);
     // the climate goes on, the air, the light and the wind every program shares follow it
     const climate = this.climate;
-    stepClimate(climate, current.goal.climate, dt, this.gentle);
+    stepClimate(climate, current.ground.climate, dt, this.gentle, undefined, this.push ?? undefined);
     airOf(climate, this.air);
     litOf(climate, this.common);
     windOf(climate, this.common);

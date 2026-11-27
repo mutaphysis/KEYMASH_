@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { heightAt, mixGround, mossAt, readGround, ridgeAt, RIDGE_RISE, WORLD } from '../src/modes/mycelium/ground';
+import { heightAt, mossAt, readGround, ridgeAt, RIDGE_RISE, WORLD } from '../src/modes/mycelium/ground';
 import { BURIED_MAX, isTreasure, reach, TREASURE_MAX } from '../src/modes/mycelium/buried';
 import { CROWN_PIECES, LAYERS } from '../src/modes/mycelium/crown';
 import { TREE_SCALE, TREES_MAX, TREES_MIN, TRUNKS } from '../src/modes/mycelium/trees';
@@ -42,15 +42,10 @@ test('the moss hill behind: cushions show over the floor, about RIDGE_RISE high,
   }
 });
 
-test('the same text, the same ground; an edit eases from one ground into the other', () => {
+test('the same text, the same ground; another text, another', () => {
   const a = readGround('under the spruces');
-  const b = readGround('under the spruces!');
   expect(readGround('under the spruces')).toEqual(a);
-  expect(b).not.toEqual(a);
-  expect(mixGround(a, b, 0)).toEqual(a);
-  expect(mixGround(a, b, 1)).toEqual(b);
-  const half = mixGround(a, b, 0.5);
-  for (let x = WORLD.x0; x <= WORLD.x1; x += 50) expect(Number.isFinite(heightAt(half, x))).toBe(true);
+  expect(readGround('under the spruces!')).not.toEqual(a);
 });
 
 test('buried things: a handful of different treasures, stones, inside the world, under the moss, none overlapping', () => {
@@ -112,23 +107,6 @@ test('trees fill the world, neighbours differ, and the canopy fits the shaders: 
     const [first, last] = [trees[0]!, trees.at(-1)!];
     expect(crown.pieces.some((p) => p.tree === 0 && first.x + (p.dx - p.left) * TREE_SCALE < WORLD.x0 - 100)).toBe(true);
     expect(crown.pieces.some((p) => p.tree === trees.length - 1 && last.x + (p.dx + p.right) * TREE_SCALE > WORLD.x1 + 100)).toBe(true);
-  }
-});
-
-test("an edit swaps the world's parts and space halfway, with what lies buried and the trees", () => {
-  const a = readGround('under the spruces');
-  const b = readGround('under the spruces!');
-  for (const k of [0, 0.3, 0.49] as const) {
-    const m = mixGround(a, b, k);
-    expect(m.parts).toBe(a.parts);
-    expect(m.soil).toBe(a.soil);
-    expect(m.surface).toBe(a.surface);
-  }
-  for (const k of [0.5, 0.8, 1] as const) {
-    const m = mixGround(a, b, k);
-    expect(m.parts).toBe(b.parts);
-    expect(m.soil).toBe(b.soil);
-    expect(m.surface).toBe(b.surface);
   }
 });
 

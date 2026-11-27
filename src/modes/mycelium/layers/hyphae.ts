@@ -4,7 +4,6 @@
 import type { RGB } from '../climate';
 import type { Ground } from '../ground';
 import { HYPHA_STRIDE, HYPHAE_POINTS, HYPHAE_STRANDS, coverage } from '../hyphae';
-import type { Hyphae } from '../hyphae';
 import { Ribbons } from '../ribbon';
 import { HYPHAE, partOf } from '../world';
 import type { GL } from '../../../engine/gl';
@@ -36,13 +35,9 @@ export class HyphaeKind implements LayerKind {
 class HyphaeLayer implements Layer {
   private ribbons = new Ribbons(HYPHAE_POINTS, HYPHAE_STRANDS, { extra: EXTRA, caps: true });
   private mesh: RibbonMesh | null = null;
-  /** the net laid out (its identity: an edit's ground swaps it halfway), the floor it lies on */
-  private net: Hyphae | null = null;
-  private floor: Ground | null = null;
 
   setup(gl: GL): void {
     this.mesh = ribbonMesh(gl, this.ribbons, Array<number>(EXTRA).fill(1));
-    this.net = null;
   }
 
   dispose(gl: GL | null): void {
@@ -50,15 +45,12 @@ class HyphaeLayer implements Layer {
     this.mesh = null;
   }
 
+  /** the slice's net, a ribbon per strand (once per slice; again into a new buffer after a lost context) */
   build(g: Ground, gl: GL | null): void {
     const net = partOf(g, HYPHAE);
     const r = this.ribbons;
-    if (net !== this.net) {
-      this.net = net;
-      r.clear();
-      for (const [first, count] of net.strands) if (r.add(g, net.pts, first, count, { widen: 1, pad: GLOW }) < 0) break;
-    } else if (g !== this.floor) r.refloor(g);
-    this.floor = g;
+    r.clear();
+    for (const [first, count] of net.strands) if (r.add(g, net.pts, first, count, { widen: 1, pad: GLOW }) < 0) break;
     if (gl && this.mesh) uploadRibbons(gl, this.mesh, r);
   }
 

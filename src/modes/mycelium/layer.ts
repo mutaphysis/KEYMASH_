@@ -155,7 +155,7 @@ export interface DrawCtx {
    * steps them), so a layer reads them here, never from the ground (its `climate` and `crown.season` are where the
    * text started them) */
   climate: ClimateNow;
-  /** the ground drawn: during an edit, on its way to the new one (mixGround) */
+  /** the ground the slice shows */
   ground: Ground;
   /** the slice's view of the camera: what uCam holds */
   view: View;
@@ -204,8 +204,8 @@ export interface LayerKind {
 }
 
 /**
- * A kind's layer in one slice. setup() makes its GL objects (again after a lost context), build() fills them for a
- * ground (the slice's, and each frame while an edit eases it in; gl null without a context: the CPU side only),
+ * A kind's layer in one slice. setup() makes its GL objects (again after a lost context), build() fills them for the
+ * slice's ground (once; again after a lost context; gl null without a context: the CPU side only),
  * frame() is its work on the CPU each frame, draw() runs at each of its anchors: premultiplied over what lies behind
  * (the frame turns that blend on), tested against the canopy's depth, writing none. dispose() frees its GL objects
  * and lets go of what it held of its kind's (gl null when the context is lost).

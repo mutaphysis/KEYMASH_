@@ -13,9 +13,9 @@
 // and depth and resolving each vertex's y in the shader shears it there). Each vertex carries its own depth below the
 // floor, for a look that fades out toward the floor. The floor is heightAt sampled every FLOOR_STEP units once per
 // ground, linear between (within 0.01 units of it; the drawn floor is linear between columns 8 units apart):
-// heightAt itself, three times a point, was most of the time a rebuild took. While the terrain eases (mixGround), the
-// layer's build() runs every frame, and refloor(g) lays every line on the eased floor again: as buried things and
-// trunk feet are, so all three agree with the floor and each other.
+// heightAt itself, three times a point, was most of the time a rebuild took. Buried things and trunk feet are laid
+// on the floor the same way, so all three agree with it and each other. A slice's floor never changes: another
+// ground is another slice (director.ts), its ribbons built anew.
 //
 // Nothing is clamped to the floor or the moss: a mole's shaft opens into its hill, a worm's head pokes out of its
 // mouth. Where a line may run is its reader's (under SoilSpace.mossDepth); how its look fades toward the floor its
@@ -78,8 +78,8 @@ export interface Reach {
 /**
  * A buffer of ribbons, preallocated for `points` points in at most `lines` lines; rebuilding allocates nothing.
  * add() reserves a line's room (`room` points, its count by default: a growing line reserves what it will reach) and
- * writes it; set() writes it again in place (more points, a crawl) without touching the others; refloor() writes
- * every line again on another floor. A line's points past its count repeat its last pair (no area). clear() forgets
+ * writes it; set() writes it again in place (more points, a crawl) without touching the others. A line's points past
+ * its count repeat its last pair (no area). clear() forgets
  * every line (a new forest). Upload from `verts` the floats between dirtyLo and dirtyHi; the index lists whole when
  * `topology` changed, else the indices between triLo/triHi and edgeLo/edgeHi (a quad's diagonal turned over: see
  * write). gl.ts uploadRibbons does it all.
@@ -209,7 +209,7 @@ export class Ribbons {
   /**
    * Adds a line: `count` points of `pts` from point `first` (pointStride floats each), on floor `g`, reaching
    * `reach` out; `room` points reserved (at least count); path length starting at `along0`. Returns its id, or -1
-   * when the buffer is full (the line is left out). `pts` is kept for refloor(): change it only with set().
+   * when the buffer is full (the line is left out). `pts` is kept for set()'s rewrite: change it only with set().
    */
   add(
     g: Pick<Ground, 'waves' | 'bumps'>,
@@ -277,11 +277,6 @@ export class Ribbons {
     this.srcCount[id] = count;
     this.srcAlong[id] = along0;
     this.write(id, g);
-  }
-
-  /** every line again on floor `g`, from the points it was given (the terrain eased) */
-  refloor(g: Pick<Ground, 'waves' | 'bumps'>): void {
-    for (let id = 0; id < this.lineCount; id++) this.write(id, g);
   }
 
   /** the triangle indices of lines `a` … `b` - 1 (added one after the other): the first, how many. A layer drawing a

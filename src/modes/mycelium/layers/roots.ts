@@ -7,7 +7,6 @@
 import { TREE_PAGES } from '../assets';
 import type { Ground } from '../ground';
 import { ROOT_LINES, ROOT_POINTS, ROOT_STRIDE } from '../roots';
-import type { Root } from '../roots';
 import { Ribbons } from '../ribbon';
 import { trunkFrame } from '../trees';
 import { ROOTS, partOf } from '../world';
@@ -43,9 +42,6 @@ export class RootKind implements LayerKind {
 class RootLayer implements Layer {
   private ribbons = new Ribbons(ROOT_POINTS, ROOT_LINES, { extra: ROOT_STRIDE - 3, caps: true });
   private mesh: RibbonMesh | null = null;
-  /** the roots laid out (their identity: an edit's ground swaps them halfway), the floor they lie on */
-  private roots: readonly Root[] | null = null;
-  private floor: Ground | null = null;
   /** per tree its lines (first, end), and the trees from the back */
   private lines: [number, number][] = [];
   private back: number[] = [];
@@ -54,8 +50,6 @@ class RootLayer implements Layer {
 
   setup(gl: GL): void {
     this.mesh = ribbonMesh(gl, this.ribbons, [ROOT_STRIDE - 3]);
-    // a new buffer: lay everything out again
-    this.roots = null;
   }
 
   dispose(gl: GL | null): void {
@@ -63,24 +57,19 @@ class RootLayer implements Layer {
     this.mesh = null;
   }
 
-  /** a new forest's roots, laid out tree by tree; the same roots on an easing floor, laid on it again */
+  /** the slice's roots, laid out tree by tree (once per slice; again into a new buffer after a lost context) */
   build(g: Ground, gl: GL | null): void {
-    const roots = partOf(g, ROOTS);
     const r = this.ribbons;
-    if (roots !== this.roots) {
-      this.roots = roots;
-      r.clear();
-      this.lines = g.trees.map(() => [0, 0]);
-      for (const root of roots) {
-        const id = r.add(g, root.pts, 0, root.pts.length / ROOT_STRIDE, { widen: SHADOW_WIDEN, pad: SHADOW_PAD }, undefined, root.along0);
-        if (id < 0) break;
-        const l = this.lines[root.tree]!;
-        if (l[1] === l[0]) l[0] = id;
-        l[1] = id + 1;
-      }
-      this.back = g.trees.map((_, i) => i).sort((a, b) => g.trees[b]!.depth - g.trees[a]!.depth);
-    } else if (g !== this.floor) r.refloor(g);
-    this.floor = g;
+    r.clear();
+    this.lines = g.trees.map(() => [0, 0]);
+    for (const root of partOf(g, ROOTS)) {
+      const id = r.add(g, root.pts, 0, root.pts.length / ROOT_STRIDE, { widen: SHADOW_WIDEN, pad: SHADOW_PAD }, undefined, root.along0);
+      if (id < 0) break;
+      const l = this.lines[root.tree]!;
+      if (l[1] === l[0]) l[0] = id;
+      l[1] = id + 1;
+    }
+    this.back = g.trees.map((_, i) => i).sort((a, b) => g.trees[b]!.depth - g.trees[a]!.depth);
     if (gl && this.mesh) uploadRibbons(gl, this.mesh, r);
   }
 

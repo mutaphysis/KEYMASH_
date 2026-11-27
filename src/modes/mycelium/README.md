@@ -91,13 +91,17 @@ The whole text seeds the ground. The same text always gives the same ground; any
   the moss: where the net comes up, and where mushrooms will (still to come). The net grows for about 15–20 s; how
   much of it has grown is what will tell the forest when to move on (integration.md §9).
 
-Editing while it runs eases the old ground into the new one (about half a second; at once with reduced motion);
-what lies buried, the trees and the canopy are swapped for the new text's halfway through, once the new forest's
-trunks are downloaded.
-
-**Note:** a different text doesn't need a smooth transition to its ground. Later the forest will drop away and be
-recreated for the new text, so there is no need to make changes between texts smooth now (the easing above is a
-stopgap, and seeding texture details by the text is fine even where it jumps).
+**The forest moves on** (`director.ts`). Once the mycelium has filled the soil and stood a while (whole for 8 s, the
+forest shown 20 s at least), the forest flies past into fog: it grows toward the camera's centre, faster and faster,
+while it thins into its own sky in banks of fog, the climate's fog rising; for a moment there is nothing but fog,
+and out of it comes the next slice of the text's forest (other trees, other roots, the same climate going on),
+growing from 70 % of its size to whole while the fog clears, and its mycelium starts growing anew. The next slice is
+read and its trunks fetched while the net is still growing (at 60 %), so the fog never waits on the network.
+Editing goes the same way, a little quicker, to the edited text's forest: the fog holds while the typing goes on and
+the newest text comes out of it once it has paused half a second; the climate eases toward the new text's (its
+season can change colour in the fog). A forest that can't be downloaded brings the one shown back out of the fog.
+With reduced motion nothing zooms: the forests only fade through the fog. A forest shows one ground all its life:
+there is no easing between two grounds any more.
 
 Drag (or scroll) to look around, the camera moves left, right, up and down; pinch (or ctrl + scroll, a trackpad pinch)
 zooms between twice as far and four times as close.
@@ -215,14 +219,22 @@ of every kind with its meshes, the canopy and its shade map, the forest's order 
 a whole, freeing its GL objects and the trunks only it stood. The renderer (`render.ts`) keeps what slices share:
 the camera, the budget and targets, the programs (and their hot relink), each kind's pictures as textures, the one
 climate, post and the wireframe. Slices are drawn in the order of `slices` (a later one lies over the ones before);
-`current` is the forest the text asks for (edits ease its ground with `mixGround`, the climate follows its text).
-Each is drawn through its view of the camera (`SliceView`: scaled about a focus point, moved by an offset, a veil of
-the climate's air over it, an opacity): one place turns that into the camera uniform, the identity draws the camera
-as it is. Each slice is drawn after a depth clear over the whole depth range, so two slices never compare depths;
-one with an opacity below 1 is drawn into a target of its own and laid over the picture with it. A move to a new
-forest is then: `addSlice(g)` (it becomes `current`), put the old one last in `slices`, and each frame ease both
-views (the new one coming out of the fog: veil from 1 to 0, scale toward 1; the old one scaling past it, its opacity
-toward 0), then `dropSlice(old)`.
+`current` is the forest shown (the climate follows its text). Each is drawn through its view of the camera
+(`SliceView`: scaled about a focus point, moved by an offset, a veil of fog over it, an opacity): one place turns
+that into the camera uniform, the identity draws the camera as it is. Each slice is drawn after a depth clear over
+the whole depth range, so two slices never compare depths; one with an opacity below 1 is drawn into a target of its
+own and laid over the picture with it. Its veil (`veil.frag`) is first its own sky (what its far woods fade into) laid
+over it in banks drifting with the wind, then toward the end the fog itself: the climate's air graded down the
+screen, its banks in screen space, so two slices fully veiled look the same whatever their views.
+
+**The director** (`director.ts`, pure: the tests drive it with a fake forest and loader) moves the forest on. It
+watches the current slice's `hyphae.coverage` and age; past `PREFETCH` it asks the player for the next slice (the
+player reads it with `readGround(src, { slice, ongoing })`, the climate going on taken from the renderer, and fetches
+its trunks); whole for `FULL_DWELL` and shown `STAY`, or at an edit, it moves on in four phases: `growing` →
+`leaving` (the slice's view scales about the camera's centre up to `PAST`, its veil to 1; a `ClimatePush` toward fog,
+held on the renderer) → `fog` (`HOLD` at least, until the next slice is loaded; an edit's text once unchanged for
+`EDIT_SETTLE`), where `addSlice` puts the new slice in, fully veiled, and `dropSlice` disposes of the old → `arriving`
+(the new one's veil to 0, its scale from `FROM` to 1, the push let go) → `growing`.
 
 **Layers and anchors.** A layer (`layer.ts`, `layers/*.ts`) comes in two halves: its kind, once per renderer
 (`LayerKind`: where it draws, and what every slice's layer of it shares: its pictures as textures), and its layer
@@ -289,8 +301,8 @@ number never break it.
 A layer keeps a `Ribbons` per look, sized once for the points and lines it can hold (at most 32,768 pairs: 16-bit
 indices), and its GL side, `ribbonMesh(gl, ribbons, extra)` (gl.ts): a vertex buffer, a vertex array for the
 triangles and one for the edges. In `build(g)` it `clear()`s and `add()`s its lines (a growing line reserves the room
-it will reach; a fork passes its parent's path length there as `along0`); while an edit eases the floor, the same
-lines on the eased one are `refloor(g)`; a line that moves (a crawling worm, a tunnel being dug) is written again in
+it will reach; a fork passes its parent's path length there as `along0`); a slice's floor never changes, so that is
+once per slice; a line that moves (a crawling worm, a tunnel being dug) is written again in
 place each frame with `set()`, nothing allocated, the others untouched. `uploadRibbons` sends what changed. It draws
 the triangles' vertex array, `triCount` indices (a group of lines with something of its own, a tree's roots in its
 bark: `trisOf(first, end)`), and in `wire()` the edges' with `edgeCount`. A vertex is `pos` (2: in the world, at full

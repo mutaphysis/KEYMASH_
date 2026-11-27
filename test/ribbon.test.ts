@@ -295,18 +295,6 @@ test('a range update writes one line as a full rebuild would, and leaves the oth
   }
 });
 
-test('refloor lays every line on another floor as a build there would', () => {
-  const rnd = mulberry32(8);
-  const lines = [walk(rnd, 50, -900, 200, 0.6, 1), walk(rnd, 70, 300, 400, 0.6, 1)];
-  const r = new Ribbons(200, 4, { extra: 1, caps: true });
-  for (const l of lines) r.add(ground, l, 0, l.length / 4, { widen: 3, pad: 4 });
-  r.refloor(other);
-  const fresh = new Ribbons(200, 4, { extra: 1, caps: true });
-  for (const l of lines) fresh.add(other, l, 0, l.length / 4, { widen: 3, pad: 4 });
-  expect(Array.from(r.verts)).toEqual(Array.from(fresh.verts));
-  expect(Array.from(r.tris)).toEqual(Array.from(fresh.tris));
-});
-
 test('rebuilding allocates nothing: the same arrays, written in place, the same bytes for the same lines', () => {
   const rnd = mulberry32(13);
   const lines = Array.from({ length: 8 }, () => walk(rnd, 40, -1500 + rnd() * 3000, 100 + rnd() * 400, 0.8, 2));
@@ -320,7 +308,6 @@ test('rebuilding allocates nothing: the same arrays, written in place, the same 
   const first = r.verts.slice();
   build(other);
   r.set(3, other, lines[3]!, 0, 20);
-  r.refloor(ground);
   build(ground);
   expect([r.verts, r.tris, r.edges]).toEqual(arrays);
   expect(r.verts.buffer).toBe(arrays[0]!.buffer as ArrayBuffer);
@@ -409,13 +396,9 @@ test('rebuild cost: an 08-sized net of roots and hyphae once a forest, 18’s wo
     return (performance.now() - t) / n;
   };
   const netMs = time(net, 20);
-  const refloorMs = time(() => {
-    R.refloor(ground);
-    H.refloor(ground);
-  }, 20);
   const wormMs = time(frame, 400);
   console.log(
-    `ribbons: 08 net (${R.vertexCount + H.vertexCount} vertices) built in ${netMs.toFixed(2)} ms, refloored in ${refloorMs.toFixed(2)} ms; ` +
+    `ribbons: 08 net (${R.vertexCount + H.vertexCount} vertices) built in ${netMs.toFixed(2)} ms; ` +
       `18 worms (${W.vertexCount} vertices) a frame in ${wormMs.toFixed(3)} ms`,
   );
   expect(wormMs).toBeLessThan(0.3);
