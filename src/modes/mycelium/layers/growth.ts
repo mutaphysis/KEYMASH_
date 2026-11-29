@@ -1,13 +1,14 @@
-// What grows out of the moss (undergrowth.ts) at the `floor.back` anchor: before the floor, so its moss closes over
-// their feet. The hill's plants, then the floor's clump by clump, then the mushrooms where the net has come up, all
-// in one draw (shaders/growth.frag). Per plant or mushroom a column of rows from its foot up, rebuilt each frame on
-// the CPU: bent by the one wind (wind.ts swayAt), browned by the season as it is now, a summer plant gone in winter,
-// a mushroom at its moment in its life on its slice's clock. It reports how far the forest has fruited
-// ('growth.fruit'): the director waits for the mushrooms before it moves on.
+// What grows out of the moss (undergrowth.ts). The plants at the `floor.back` anchor, before the floor, so its moss
+// closes over their feet: the hill's, then the floor's clump by clump. The mushrooms at `floor.front`, after the
+// floor: each stands down in the moss at a depth of its own, its foot cut away along a ragged line, so the floor's
+// own moss shows in front of it (shaders/growth.frag). Per plant or mushroom a column of rows from its foot up,
+// rebuilt each frame on the CPU: bent by the one wind (wind.ts swayAt), browned by the season as it is now, a summer
+// plant gone in winter, a mushroom at its moment in its life on its slice's clock. It reports how far the forest has
+// fruited ('growth.fruit'): the director waits for the mushrooms before it moves on.
 import { GROWTH } from '../assets';
 import type { Assets, GrowthKey } from '../assets';
 import { atlases, frames } from '../assets/manifest.json';
-import { heightAt, ridgeAt } from '../ground';
+import { STRIP_H, STRIP_LIFT, STRIP_MOSS, heightAt, mossAt, ridgeAt } from '../ground';
 import { PLANTS_MAX, SHROOMS_MAX, browned, fruited, lifeAt, summerShows } from '../undergrowth';
 import type { GrowthFrame } from '../undergrowth';
 import { swayAt } from '../wind';
@@ -18,16 +19,21 @@ import { edges, freeMesh } from '../layer';
 import type { Anchor, DrawCtx, FrameCtx, Layer, LayerKind, RGBA, WireMaterial } from '../layer';
 
 /** rows per plant from its foot to its top (the wind bends it along them); floats per vertex: position, uv, the next
- * picture's uv, how far toward it, height over the foot, atlas; light, browning, haze, alpha */
+ * picture's uv, how far toward it, height over the foot, atlas; light, browning, haze, alpha; where the moss in front
+ * cuts it off (world y; far below for a plant) */
 const ROWS = 6;
-const STRIDE = 13;
+const STRIDE = 14;
+const SIZES = [2, 2, 2, 1, 1, 1, 4, 1];
 const SPRITES = PLANTS_MAX + SHROOMS_MAX;
 /** how far a plant's foot stands below the curve, into the moss (view units, give or take a third): its stems vanish
- * among the tufts instead of standing on top of them; a mushroom's less, it is short. On the hill, whose moss is
- * drawn before them, a plant's foot fades out instead (growth.frag) */
+ * among the tufts instead of standing on top of them. On the hill, whose moss is drawn before them, a plant's foot
+ * fades out instead (growth.frag) */
 const PLANT_SINK = 20;
-const SHROOM_SINK = 9;
 const HILL_SINK = 12;
+/** the moss in front of a mushroom covers its foot this far up (view units), along a ragged line (growth.frag), and
+ * never higher than this under the floor's curve, where the strip's moss is solid */
+const SHROOM_COVER = 12;
+const SOLID = 4;
 /** how far the wind bends a plant's top at full sway, for one that sways fully: a share of its height; a mushroom
  * bends this much less */
 const WIND_BEND = 0.2;
@@ -37,14 +43,16 @@ const HILL_LIGHT = 0.82;
 const HILL_HAZE = 0.14;
 /** the library photographed its plants in a studio's light: toned down to the forest's */
 const GAIN = 0.82;
-/** the mushrooms are painted: less saturated and darker, so they sit among the photographs */
-const DRAWN: [number, number] = [0.72, 0.86];
+/** the mushrooms are painted, an illustration over the photographs: they keep their colour (a touch more saturated)
+ * and their brightness */
+const DRAWN: [number, number] = [1.08, 1];
+const NO_CUT = -1e5;
 const WIRE: RGBA = [0.7, 1, 0.2, 0.9];
 
 /** the atlases, shared by every slice (GROWTH order) */
 export class GrowthKind implements LayerKind {
   readonly id = 'growth';
-  readonly anchors: readonly Anchor[] = ['floor.back'];
+  readonly anchors: readonly Anchor[] = ['floor.back', 'floor.front'];
   tex: WebGLTexture[] = [];
 
   setup(): void {}
@@ -63,9 +71,11 @@ class GrowthLayer implements Layer {
   private vbo: WebGLBuffer | null = null;
   private mesh: WebGLVertexArrayObject | null = null;
   private wireVao: WebGLVertexArrayObject | null = null;
-  /** sprites in the buffer this frame, and how many floats */
+  /** sprites in the buffer this frame (the plants first), how many floats, whether this frame's are uploaded */
+  private plants = 0;
   private count = 0;
   private floats = 0;
+  private uploaded = false;
 
   constructor(private kind: GrowthKind) {}
 
@@ -83,8 +93,9 @@ class GrowthLayer implements Layer {
         lines.push(a, a + 2, a + 1, a + 3, a + 1, a + 2);
       }
     }
-    this.mesh = vao(gl, this.vbo, [2, 2, 2, 1, 1, 1, 4], new Uint16Array(idx));
-    this.wireVao = vao(gl, this.vbo, [2, 2, 2, 1, 1, 1, 4], new Uint16Array(lines));
+    this.mesh = vao(gl, this.vbo, SIZES, new Uint16Array(idx));
+    this.wireVao = vao(gl, this.vbo, SIZES, new Uint16Array(lines));
+    this.uploaded = false;
   }
 
   dispose(gl: GL | null): void {
@@ -113,29 +124,35 @@ class GrowthLayer implements Layer {
       // its own sink from its phase: some stand deeper in the moss than others
       const foot = p.hill ? ridgeAt(g, p.x) - HILL_SINK : heightAt(g, p.x) - PLANT_SINK * (0.7 + 0.6 * (p.phase / 6.3));
       const bend = p.sway * WIND_BEND * swayAt(f.climate, p.x, p.phase);
-      const look: RGBA = p.hill
-        ? [HILL_LIGHT, Math.min(1, p.turns * brown), HILL_HAZE, alpha]
-        : [1, Math.min(1, p.turns * brown), 0, alpha];
-      o = this.sprite(p.frame, p.frame, 0, p.x, foot, p.scale, p.flip, p.tilt, bend, 0, look, o);
+      const wither = Math.min(1, p.turns * brown);
+      const look: RGBA = p.hill ? [HILL_LIGHT, wither, HILL_HAZE, alpha] : [1, wither, 0, alpha];
+      o = this.sprite(p.frame, p.frame, 0, p.x, foot, p.scale, p.flip, p.tilt, bend, 0, look, NO_CUT, o);
     }
+    this.plants = o / (ROWS * 2 * STRIDE);
     for (const m of shrooms) {
       const life = lifeAt(m, age, gentle);
       if (!life) continue;
       const fr = frames[life.a];
-      // a rotting one sinks back into the moss, fading as it goes
-      const foot = heightAt(g, life.x) - SHROOM_SINK - life.sink * fr.h * fr.s * m.scale;
+      // standing its own depth down in the moss (ground.ts: where the strip's moss ends), the moss in front covering
+      // its foot; a rotting one sinks further in, fading as it goes
+      const top = heightAt(g, life.x);
+      const rest = top - m.deep * STRIP_H * (STRIP_MOSS * mossAt(g, life.x) - STRIP_LIFT);
+      const foot = rest - life.sink * fr.h * fr.s * m.scale;
+      const cut = Math.min(rest + SHROOM_COVER, top - SOLID);
       const bend = SHROOM_BEND * WIND_BEND * swayAt(f.climate, life.x, m.seed % 7);
       const look: RGBA = [1, 0, 0, 1 - life.sink * life.sink];
-      o = this.sprite(life.a, life.b, life.k, life.x, foot, m.scale, m.flip, 0, bend, 1, look, o);
+      o = this.sprite(life.a, life.b, life.k, life.x, foot, m.scale, m.flip, 0, bend, 1, look, cut, o);
     }
     this.floats = o;
     this.count = o / (ROWS * 2 * STRIDE);
+    this.uploaded = false;
   }
 
   /**
    * One plant or mushroom at offset o: its picture `a` (and `b`, the next of its life, k of the way to it, the same
    * size), its foot at (x, foot), times its library size, mirrored, leaning; its top bent `bend` of its height
-   * sideways, more the higher up (and dipping a little, so it bends rather than stretches). Returns the next offset.
+   * sideways, more the higher up (and dipping a little, so it bends rather than stretches); cut off below `cut`.
+   * Returns the next offset.
    */
   private sprite(
     a: GrowthFrame,
@@ -149,6 +166,7 @@ class GrowthLayer implements Layer {
     bend: number,
     atlas: number,
     look: RGBA,
+    cut: number,
     o: number,
   ): number {
     const v = this.verts;
@@ -183,19 +201,27 @@ class GrowthLayer implements Layer {
         v[o++] = atlas;
         v.set(look, o);
         o += 4;
+        v[o++] = cut;
       }
     }
     return o;
   }
 
-  draw(_at: Anchor, ctx: DrawCtx): void {
+  /** the plants at floor.back, the mushrooms at floor.front; the frame's mesh uploaded at the first */
+  draw(at: Anchor, ctx: DrawCtx): void {
     const gl = ctx.gl;
     if (!this.count || !this.vbo || this.kind.tex.length < GROWTH.length) return;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.verts, 0, this.floats);
+    const [first, n] = at === 'floor.back' ? [0, this.plants] : [this.plants, this.count - this.plants];
+    if (!n) return;
+    if (!this.uploaded) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.verts, 0, this.floats);
+      this.uploaded = true;
+    }
     ctx.p.growth.use(ctx.common, { uPlants: this.kind.tex[0]!, uShrooms: this.kind.tex[1]!, uGain: GAIN, uDrawn: DRAWN });
     gl.bindVertexArray(this.mesh);
-    gl.drawElements(gl.TRIANGLES, this.count * (ROWS - 1) * 6, gl.UNSIGNED_SHORT, 0);
+    const per = (ROWS - 1) * 6;
+    gl.drawElements(gl.TRIANGLES, n * per, gl.UNSIGNED_SHORT, first * per * 2);
   }
 
   legend(): WireMaterial[] {

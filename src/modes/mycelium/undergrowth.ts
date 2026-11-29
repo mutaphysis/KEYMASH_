@@ -37,6 +37,9 @@ export interface Shroom {
   x: number;
   scale: number;
   flip: boolean;
+  /** how deep in the moss its foot stands: a share of the moss's depth there (MOSS_DEEP), some at the front of the
+   * carpet, some further in, the moss in front covering its foot (layers/growth.ts) */
+  deep: number;
   /** seconds into its slice's life that its first life starts (after the net has reached the moss under it), and
    * how long it stands grown */
   delay: number;
@@ -135,6 +138,9 @@ const WANDER = 70;
 /** seconds after the net has reached the moss that a troop's first mushroom starts to come up: the strand spreads
  * under it first */
 const FRUIT_LAG: readonly [number, number] = [0.8, 2.5];
+/** how deep in the moss a mushroom's foot stands, a share of the moss's depth there (ground.ts: the strip's moss,
+ * 36–95 view units): never on top of it, never below it */
+export const MOSS_DEEP: readonly [number, number] = [0.15, 0.55];
 
 /** the floor's clumps: one per this many view units, give or take */
 const CLUMP_SPACING = 115;
@@ -259,6 +265,7 @@ export function readShrooms(
         x,
         scale,
         flip: r() < 0.5,
+        deep: span(...MOSS_DEEP),
         delay: delay + (i === 0 ? 0 : span(0.8, 4)),
         hold: span(25, 45),
         seed: Math.floor(r() * 2 ** 31),

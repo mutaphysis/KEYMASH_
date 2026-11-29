@@ -197,9 +197,10 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     whole, then the bark per tree from the back (`trisOf` its lines), narrowed in roots.vert.
   - `hyphae.ts` — `HyphaeKind`: one `Ribbons` of every strand, thread + `GLOW`; `frame()` reports
     `'hyphae.coverage'`.
-  - `growth.ts` — `GrowthKind` (the `GROWTH` atlases) at `floor.back`: per frame (`frame()`) a column of `ROWS` rows
-    per plant and mushroom rebuilt on the CPU (`swayAt` bend, live browning, `lifeAt`), uploaded in `draw()`, one
-    draw; reports `'growth.fruit'`.
+  - `growth.ts` — `GrowthKind` (the `GROWTH` atlases): the plants at `floor.back`, the mushrooms at `floor.front`
+    (each `deep` in the moss, cut below a ragged line `SHROOM_COVER` over its foot: `aCut`). Per frame (`frame()`) a
+    column of `ROWS` rows per plant and mushroom rebuilt on the CPU (`swayAt` bend, live browning, `lifeAt`),
+    uploaded at the first of its two draws; reports `'growth.fruit'`.
   - `curve.ts` the strip-along-a-curve mesh helpers, `picture.ts` `meanColor` (each band of a picture measured once)
     and `gain`.
 - `shaders/` — one GLSL piece per file, `#include`d and compiled by `src/engine/shaders.ts`.

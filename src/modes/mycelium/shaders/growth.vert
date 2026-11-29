@@ -10,6 +10,7 @@ layout(location = 3) in float aMix;   // how far it has gone from the one to the
 layout(location = 4) in float aFoot;  // view units above its foot
 layout(location = 5) in float aAtlas; // 0 the plants, 1 the mushrooms
 layout(location = 6) in vec4 aLook;   // its light, how far it has browned, how far it has faded into the air, alpha
+layout(location = 7) in float aCut;   // world y the moss in front covers it up to (a mushroom's: far below for a plant)
 
 out vec2 vWorld;
 out vec2 vUV;
@@ -18,6 +19,7 @@ out float vFoot;
 flat out float vMix;
 flat out float vAtlas;
 flat out vec4 vLook;
+flat out float vCut;
 
 void main() {
   vWorld = aPos;
@@ -27,5 +29,6 @@ void main() {
   vMix = aMix;
   vAtlas = aAtlas;
   vLook = aLook;
+  vCut = aCut;
   gl_Position = toClip(aPos);
 }
