@@ -279,10 +279,16 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   animation does too, with its timings named, not inline.
 - `player.ts` — drag/scroll pans, pinch/ctrl+scroll zooms (not while the director travels); starts the first slice
   once its trunks are here, then steps the director each frame and loads slices for it (`readGround` with the
-  climate going on and the `stand`, `fetchTrunks`); in dev builds a grid corner button toggles the wireframe.
+  climate going on and the `stand`, `fetchTrunks`); in dev builds the debug menu (`debug.ts`, loaded by a dynamic import there only).
 
 ## Perf harness (`bun scripts/perf.ts`)
 
+- `debug.ts` (+ `debug.css.ts`) — `DebugMenu`, dev builds only: a corner button opening a popover (the browser's own:
+  `popoverTargetElement`, no open/close code) with the climate's sliders (live until moved, then pinned into
+  `ForestRenderer.debug.climate`, a `ClimateChange` the frame applies over the text's with `climateWith`; `snapClimate()`
+  for at once), the clock (`debug.rates`), the wind's scale (`debug.wind`), each layer kind and the canopy on or off
+  (`debug.hidden`, which the slices skip by kind id), the wireframe and its legend, a journey, the live values read
+  out. A new knob: one entry in its section; the renderer applies it in `frame()`.
 - Headless Chromium on the real GPU (ANGLE Metal), a Vite server with COOP/COEP (5 µs timers), opens
   `scripts/perf/index.html`, calls `window.bench()` (`scripts/perf/bench.ts`: the real `ForestRenderer`, budget
   pinned to one rung, camera `VIEWS` home/wide/close/canopy/crowns/soil, one `GROWN` step of 30 simulated seconds

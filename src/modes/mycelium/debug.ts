@@ -1,0 +1,310 @@
+// MYCELIUM_'s debug menu, dev builds only (player.ts imports it under import.meta.env.DEV, so it never reaches a
+// production chunk): a corner button opening a popover (the browser's own: no open or close code here, Escape and a
+// click outside close it) with every knob the forest has, to look at one thing at a time.
+//
+// - Climate: each slider shows the live value and follows it; moving one pins it (the renderer's goal takes it over
+//   the text's, eased like an edit, or at once), its section's reset hands it back to the text.
+// - Clock: the day, the year and the weather's spells run at a speed of your choosing (RATES are all 0: a forest
+//   stands still), and what the weather leaves (wet, soak, snow pack) builds up.
+// - Wind: its breeze and gusts scaled.
+// - Layers: each kind of layer, and the canopy, drawn or not.
+// - View: the wireframe and its legend; a journey now (as Space does); the live values read out.
+import type { ClimateChange, ClimateNow, ClimateRates, Weather } from './climate';
+import type { ForestRenderer } from './render';
+import { t } from './messages';
+import { iconEl } from '../../ui/icon';
+import { checks, head, panel, readout, row, section, small, value } from './debug.css';
+import { debugCorner, wireLegend } from './theme.css';
+
+/** what the menu needs of its player */
+export interface DebugHost {
+  r: ForestRenderer;
+  wrap: HTMLElement;
+  /** the director, while one moves the forest on: a journey now */
+  director(): { moveOn(): void } | null;
+}
+
+type Key = 'day' | 'year' | 'cold' | Exclude<keyof Weather, 'snows'>;
+/** a climate slider: what it moves, its range, how its value reads */
+interface Knob {
+  key: Key;
+  min: number;
+  max: number;
+  step: number;
+  show: (v: number) => string;
+}
+
+const pct = (v: number) => `${Math.round(v * 100)}%`;
+const SEASONS = ['summer', 'turning', 'autumn', 'winter', 'spring'];
+const KNOBS: readonly Knob[] = [
+  {
+    key: 'day',
+    min: 0,
+    max: 0.999,
+    step: 0.002,
+    show: (v) => `${String(Math.floor(v * 24)).padStart(2, '0')}:${String(Math.floor((v * 1440) % 60)).padStart(2, '0')}`,
+  },
+  { key: 'year', min: 0, max: 3.99, step: 0.01, show: (v) => SEASONS[v >= 3.5 ? 4 : Math.floor(v)]! },
+  { key: 'cloud', min: 0, max: 1, step: 0.01, show: pct },
+  { key: 'fall', min: 0, max: 1, step: 0.01, show: pct },
+  { key: 'storm', min: 0, max: 1, step: 0.01, show: pct },
+  { key: 'fog', min: 0, max: 1, step: 0.01, show: pct },
+  { key: 'mist', min: 0, max: 1, step: 0.01, show: pct },
+  { key: 'dir', min: -1, max: 1, step: 0.01, show: (v) => (v > 0.05 ? '→' : v < -0.05 ? '←' : '·') + Math.abs(v).toFixed(2) },
+  { key: 'cold', min: 0, max: 1, step: 0.01, show: pct },
+];
+
+/** the clock's speeds: minutes a day takes, minutes a season takes, seconds an average weather spell lasts */
+const CLOCK = { day: 5, season: 3, spell: 40 };
+
+export class DebugMenu {
+  readonly button: HTMLElement;
+  private panel: HTMLElement;
+  private legend: HTMLElement;
+  private change: ClimateChange = {};
+  private snap = false;
+  private sliders = new Map<Key, { input: HTMLInputElement; out: HTMLElement; line: HTMLElement }>();
+  private snows!: HTMLInputElement;
+  private text!: HTMLElement;
+  private shown = 0;
+  private fps = 60;
+
+  constructor(private host: DebugHost) {
+    const button = document.createElement('km-button');
+    button.className = debugCorner;
+    button.setAttribute('variant', 'corner');
+    button.setAttribute('icon', 'lab');
+    button.style.display = 'none'; // shown while this mode plays
+    this.button = button;
+    this.panel = document.createElement('div');
+    this.panel.className = panel;
+    this.panel.popover = 'auto';
+    this.panel.id = 'mycelium-debug';
+    this.legend = document.createElement('div');
+    this.legend.className = wireLegend;
+    this.build();
+    host.wrap.append(button, this.legend, this.panel);
+    // km-button renders its inner <button> when connected: the invoker is that one
+    queueMicrotask(() => {
+      const b = (button as HTMLElement & { button: HTMLButtonElement }).button;
+      b.title = b.ariaLabel = t('debugMenu');
+      b.popoverTargetElement = this.panel;
+    });
+  }
+
+  /** the button belongs to this mode's stage: shown while it plays, the legend while the wireframe draws */
+  show(on: boolean): void {
+    this.button.style.display = on ? '' : 'none';
+    this.legend.classList.toggle('on', on && this.host.r.wire);
+    if (!on) this.panel.hidePopover();
+  }
+
+  /** each frame: the sliders follow what they don't pin, the readout the live climate (a few times a second) */
+  tick(dt: number): void {
+    if (dt > 0) this.fps += (1 / dt - this.fps) * 0.05;
+    if (!this.panel.matches(':popover-open')) return;
+    if ((this.shown += dt) < 0.2) return;
+    this.shown = 0;
+    const c = this.host.r.climateNow();
+    if (!c) return;
+    for (const k of KNOBS) {
+      const s = this.sliders.get(k.key)!;
+      const pinned = this.pinned(k.key) !== undefined;
+      const v = pinned ? Number(s.input.value) : this.live(c, k.key);
+      if (!pinned) s.input.value = String(v);
+      s.out.textContent = k.show(v);
+      s.line.classList.toggle('pinned', pinned);
+    }
+    if (this.change.weather?.snows === undefined) this.snows.checked = c.weather.snows;
+    const f = (v: number) => v.toFixed(2);
+    this.text.textContent = [
+      `night ${f(c.night)}  sun ${f(c.sun.strength)}  slant ${f(c.sun.slant)}`,
+      `rain ${f(c.rain)}  snow ${f(c.snow)}  fog ${f(c.fog)}  cloud ${f(c.cloud)}`,
+      `wet ${f(c.wet)}  soak ${c.soak.toFixed(0)}  pack ${f(c.pack)}`,
+      `season ${f(c.season)}  breeze ${f(c.wind.breeze)}  gust ${f(c.wind.gust)}`,
+      `${this.fps.toFixed(0)} fps`,
+    ].join('\n');
+  }
+
+  private live(c: ClimateNow, k: Key): number {
+    return k === 'day' || k === 'year' || k === 'cold' ? c[k] : c.weather[k];
+  }
+
+  private pinned(k: Key): number | undefined {
+    return k === 'day' || k === 'year' || k === 'cold' ? this.change[k] : this.change.weather?.[k];
+  }
+
+  /** the overrides to the renderer: the goal it eases to (or jumps to) */
+  private apply(): void {
+    const r = this.host.r;
+    const empty = this.change.day === undefined && this.change.year === undefined && this.change.cold === undefined;
+    r.debug.climate =
+      empty && !Object.keys(this.change.weather ?? {}).length ? null : { ...this.change, weather: { ...this.change.weather } };
+    if (this.snap) r.snapClimate();
+  }
+
+  private build(): void {
+    const climate = this.section(t('debugClimate'), () => {
+      this.change = {};
+      this.apply();
+    });
+    for (const k of KNOBS) {
+      const line = document.createElement('div');
+      line.className = row;
+      const input = document.createElement('input');
+      input.type = 'range';
+      input.min = String(k.min);
+      input.max = String(k.max);
+      input.step = String(k.step);
+      input.addEventListener('input', () => {
+        const v = Number(input.value);
+        if (k.key === 'day' || k.key === 'year' || k.key === 'cold') this.change[k.key] = v;
+        else this.change.weather = { ...this.change.weather, [k.key]: v };
+        this.apply();
+      });
+      const out = document.createElement('span');
+      out.className = value;
+      line.append(this.label(k.key), input, out);
+      climate.append(line);
+      this.sliders.set(k.key, { input, out, line });
+    }
+    const flags = document.createElement('div');
+    flags.className = checks;
+    this.snows = this.check(flags, t('debugSnows'), false, (on) => {
+      this.change.weather = { ...this.change.weather, snows: on };
+      this.apply();
+    });
+    this.check(flags, t('debugSnap'), false, (on) => {
+      this.snap = on;
+      if (on) this.host.r.snapClimate();
+    });
+    climate.append(flags);
+
+    // the clock: the simulation's rates, none by default
+    const clock = this.section(t('debugClock'));
+    const speeds = document.createElement('div');
+    speeds.className = checks;
+    const rates = { run: false, spells: false, build: false };
+    const set = (): void => {
+      const r: ClimateRates | null = rates.run
+        ? {
+            day: 1 / (CLOCK.day * 60),
+            year: 1 / (CLOCK.season * 60),
+            weather: rates.spells ? 1 / CLOCK.spell : 0,
+            wet: rates.build ? 0.2 : 0,
+            soak: rates.build ? 0.05 : 0,
+            pack: rates.build ? 0.1 : 0,
+          }
+        : null;
+      this.host.r.debug.rates = r;
+    };
+    this.check(speeds, t('debugRun', { day: CLOCK.day, season: CLOCK.season }), false, (on) => ((rates.run = on), set()));
+    this.check(speeds, t('debugSpells'), false, (on) => ((rates.spells = on), set()));
+    this.check(speeds, t('debugBuild'), false, (on) => ((rates.build = on), set()));
+    clock.append(speeds);
+
+    // the wind: scaled
+    const wind = this.section(t('debugWind'));
+    const line = document.createElement('div');
+    line.className = row;
+    const input = document.createElement('input');
+    input.type = 'range';
+    input.min = '0';
+    input.max = '4';
+    input.step = '0.05';
+    input.value = '1';
+    const out = document.createElement('span');
+    out.className = value;
+    out.textContent = '×1.00';
+    input.addEventListener('input', () => {
+      this.host.r.debug.wind = Number(input.value);
+      out.textContent = `×${Number(input.value).toFixed(2)}`;
+    });
+    const name = document.createElement('span');
+    name.textContent = t('debugBreeze');
+    line.append(name, input, out);
+    wind.append(line);
+
+    // the layers: each kind, and the canopy
+    const layers = this.section(t('debugLayers'));
+    const kinds = document.createElement('div');
+    kinds.className = checks;
+    const hidden = this.host.r.debug.hidden;
+    for (const id of ['canopy', ...this.host.r.layerIds()])
+      this.check(kinds, id, true, (on) => {
+        if (on) hidden.delete(id);
+        else hidden.add(id);
+      });
+    layers.append(kinds);
+
+    // the view
+    const view = this.section(t('debugView'));
+    const tools = document.createElement('div');
+    tools.className = checks;
+    this.check(tools, t('debugWire'), false, (on) => {
+      this.host.r.wire = on;
+      this.legend.classList.toggle('on', on);
+      this.fillLegend();
+    });
+    const go = document.createElement('button');
+    go.className = small;
+    go.textContent = t('debugJourney');
+    go.addEventListener('click', () => this.host.director()?.moveOn());
+    tools.append(go);
+    view.append(tools);
+    this.text = document.createElement('div');
+    this.text.className = readout;
+    view.append(this.text);
+  }
+
+  /** the wireframe's legend: its materials' colours and triangles (taken when it is turned on) */
+  private fillLegend(): void {
+    this.legend.replaceChildren(
+      ...this.host.r.wireLegend().map((m) => {
+        const line = document.createElement('div');
+        const [r, g, b, a] = m.color.map((c, i) => (i < 3 ? Math.round(c * 255) : c));
+        line.style.color = `rgba(${r},${g},${b},${a})`;
+        line.textContent = `■ ${m.name}  ${m.tris} △`;
+        return line;
+      }),
+    );
+  }
+
+  private section(title: string, reset?: () => void): HTMLElement {
+    const s = document.createElement('div');
+    s.className = section;
+    const h = document.createElement('div');
+    h.className = head;
+    const name = document.createElement('span');
+    name.textContent = title;
+    h.append(name);
+    if (reset) {
+      const b = document.createElement('button');
+      b.className = small;
+      b.append(iconEl('undo'));
+      b.title = t('debugReset');
+      b.addEventListener('click', reset);
+      h.append(b);
+    }
+    s.append(h);
+    this.panel.append(s);
+    return s;
+  }
+
+  private label(k: Key): HTMLElement {
+    const l = document.createElement('span');
+    l.textContent = k;
+    return l;
+  }
+
+  private check(into: HTMLElement, text: string, on: boolean, change: (on: boolean) => void): HTMLInputElement {
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = on;
+    box.addEventListener('change', () => change(box.checked));
+    label.append(box, text);
+    into.append(label);
+    return box;
+  }
+}

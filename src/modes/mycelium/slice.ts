@@ -102,6 +102,8 @@ export interface Stage {
   /** a vertex array with nothing in it, for full-screen triangles */
   empty: WebGLVertexArrayObject | null;
   lost: boolean;
+  /** the kinds of layers not drawn, by id, and 'canopy' (the debug menu's; empty, everything is) */
+  readonly hidden: ReadonlySet<string>;
 }
 
 /** the canopy's pictures, shared by every slice: per kind of leaves (trees.ts: LEAVES) its canopy strip and leaf
@@ -212,6 +214,8 @@ export class Slice {
   private trunks: TrunkLayer;
   /** who draws at each anchor (in kind order); the layers and the canopy in painter's order, for the wireframe */
   private placed = new Map<Anchor, Layer[]>();
+  /** each layer's kind's id (what the debug menu hides by) */
+  private ids = new Map<Layer, string>();
   private painted: (Layer | 'canopy')[] = [];
   /** the slot the frame drew at last (DrawCtx.at), and whether draws are kept to the leaves (DrawCtx.leaves) */
   private here = 0;
@@ -257,6 +261,7 @@ export class Slice {
     this.clock = { time: 0, dt: 0, age: 0, gentle: stage.gentle };
     this.shown = g;
     this.layers = stage.kinds.map((k) => k.slice());
+    this.layers.forEach((l, i) => this.ids.set(l, stage.kinds[i]!.id));
     this.trunks = this.layers.find((l) => l instanceof TrunkLayer)!;
     for (const a of ANCHORS) {
       if (a === 'tree.front') this.painted.push('canopy');
@@ -596,7 +601,7 @@ export class Slice {
     gl.depthMask(true);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.disable(gl.BLEND);
-    this.drawCanopy(ctx);
+    if (!this.stage.hidden.has('canopy')) this.drawCanopy(ctx);
     gl.depthMask(false);
     gl.enable(gl.BLEND);
     for (const a of ANCHORS) {
@@ -613,6 +618,7 @@ export class Slice {
     const ls = this.placed.get(a);
     if (!ls) return last;
     for (const l of ls) {
+      if (this.stage.hidden.size && this.stage.hidden.has(this.ids.get(l)!)) continue;
       ctx.tree = tree;
       ctx.follows = l === last;
       ctx.at(a, tree);

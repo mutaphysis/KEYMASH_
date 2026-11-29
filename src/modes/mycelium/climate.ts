@@ -422,6 +422,19 @@ function snowy(cold: number, year: number): boolean {
   return cold > 0 || seasonOf(year) >= WINTER_FROM;
 }
 
+/** what a climate's state may be changed to (the debug menu's overrides): the time, the season, the chill, the weather */
+export interface ClimateChange {
+  year?: number;
+  day?: number;
+  cold?: number;
+  weather?: Partial<Weather>;
+}
+
+/** `c` with `change` in its state, as a new climate, its values derived */
+export function climateWith(c: Climate, change: ClimateChange): Climate {
+  return climate(change.year ?? c.year, change.day ?? c.day, { ...c.weather, ...change.weather }, change.cold ?? c.cold, c.seed);
+}
+
 /** a climate standing in this state, its values derived */
 function climate(year: number, day: number, weather: Weather, cold: number, seed: number): Climate {
   const c: Climate = {

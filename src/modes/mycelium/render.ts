@@ -32,8 +32,8 @@ import type { Stand } from './world';
 import { FAR_FRONT, ahead, frontOf, onward, settled as settledWoods } from './far';
 import type { FarRow } from './far';
 import { forestRow } from './layers/far';
-import { AIR, MOON, airOf, climateOf, enterSlice, litOf, settled, stepClimate } from './climate';
-import type { Air, Climate, ClimateNow } from './climate';
+import { AIR, MOON, airOf, climateOf, climateWith, enterSlice, litOf, settled, stepClimate } from './climate';
+import type { Air, Climate, ClimateChange, ClimateNow, ClimateRates } from './climate';
 import { windOf } from './wind';
 import { freeTarget, target } from './gl';
 import type { Target } from './gl';
@@ -64,6 +64,15 @@ const FLOOR_AT = 0.38;
 const TOUCH = 3;
 /** how far out and in the camera zooms (1: VIEW_H tall) */
 const ZOOM = [0.5, 4] as const;
+
+/** what the debug menu (debug.ts) changes: the climate's state over the text's, the simulation's rates (null: RATES,
+ * standing still), the wind's breeze and gusts scaled, the kinds of layers not drawn (by id; 'canopy' the canopy) */
+export interface Debug {
+  climate: ClimateChange | null;
+  rates: ClimateRates | null;
+  wind: number;
+  hidden: Set<string>;
+}
 
 export class ForestRenderer {
   /** false: no WebGL2 */
@@ -174,6 +183,11 @@ export class ForestRenderer {
   private stage: Stage | null;
   /** the camera as the slices see it before their views */
   private base: View = { x: 0, y: 0, hw: 1, hh: 1, aspect: 1 };
+  /** the debug menu's overrides (debug.ts, dev builds only); as they start they change nothing */
+  readonly debug: Debug = { climate: null, rates: null, wind: 1, hidden: new Set() };
+  /** the climate the frame steps toward: the current text's with the debug menu's overrides, made again only when
+   * either changes */
+  private goalOf = { base: null as Climate | null, change: null as ClimateChange | null, goal: null as Climate | null };
 
   constructor(cv: HTMLCanvasElement) {
     this.cv = cv;
@@ -191,6 +205,7 @@ export class ForestRenderer {
       pw: null,
       empty: null,
       lost: false,
+      hidden: this.debug.hidden,
     };
     cv.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
@@ -254,6 +269,36 @@ export class ForestRenderer {
     if (!s) return;
     for (const o of this.slices.filter((o) => o !== s)) this.dropSlice(o);
     this.climate = settled(g.climate);
+  }
+
+  /** the climate the frame steps toward: `text`'s, with the debug menu's overrides (the same object while neither
+   * changes, so the climate doesn't re-target every frame) */
+  private goal(text: Climate): Climate {
+    const m = this.goalOf;
+    const change = this.debug.climate;
+    if (!change) return text;
+    if (m.base !== text || m.change !== change || !m.goal) {
+      m.base = text;
+      m.change = change;
+      m.goal = climateWith(text, change);
+    }
+    return m.goal;
+  }
+
+  /** the debug menu: the climate there at once, as a first forest's is (what lies wet or snowed on included) */
+  snapClimate(): void {
+    const current = this.current;
+    if (current && this.climate) this.climate = settled(this.goal(current.ground.climate));
+  }
+
+  /** the debug menu: the climate as it is now (read only) */
+  climateNow(): Readonly<ClimateNow> | null {
+    return this.climate;
+  }
+
+  /** the debug menu: the kinds of layers by id, in drawing order */
+  layerIds(): string[] {
+    return this.kinds.map((k) => k.id);
   }
 
   /** the climate going on, as the next slice of the forest reads it (world.ts ongoing): a re-target under way
@@ -409,7 +454,13 @@ export class ForestRenderer {
     this.budget.frame(dt);
     // the climate goes on, the air, the light and the wind every program shares follow it
     const climate = this.climate;
-    stepClimate(climate, current.ground.climate, dt, this.gentle);
+    const d = this.debug;
+    stepClimate(climate, this.goal(current.ground.climate), dt, this.gentle, d.rates ?? undefined);
+    if (d.wind !== 1) {
+      // after stepClimate, which derives the wind anew each frame: the scale never builds up
+      climate.wind.breeze *= d.wind;
+      climate.wind.gust = Math.min(1, climate.wind.gust * d.wind);
+    }
     airOf(climate, this.air);
     litOf(climate, this.common);
     windOf(climate, this.common);

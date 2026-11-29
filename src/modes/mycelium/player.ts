@@ -15,7 +15,8 @@ import { ForestRenderer } from './render';
 import type { Slice } from './slice';
 import type { Stand } from './world';
 import { t } from './messages';
-import { debugCorner, stage3d, wireLegend } from './theme.css';
+import { stage3d } from './theme.css';
+import type { DebugMenu } from './debug';
 
 /** view units per metre (3.75 per cm, ASSETS.md) */
 const PER_M = 375;
@@ -50,7 +51,8 @@ export class ForestPlayer implements ModePlayer {
   private vx = 0;
   private vy = 0;
   /** dev builds only: the wireframe button and its legend */
-  private debug: { button: HTMLElementTagNameMap['km-button']; legend: HTMLDivElement } | null = null;
+  /** dev builds: the debug menu, once loaded */
+  private debug: DebugMenu | null = null;
 
   constructor(_audio: AudioEngine, _host: PlayerHost) {
     this.canvas = document.createElement('canvas');
@@ -78,50 +80,20 @@ export class ForestPlayer implements ModePlayer {
       { passive: false },
     );
     this.loop = this.loop.bind(this);
-    if (import.meta.env.DEV) this.debug = this.debugTools();
+    if (import.meta.env.DEV) void this.debugTools();
   }
 
-  /** dev builds: a corner button that toggles the renderer's wireframe, and a legend of its colours; the Space key
-   * moves the forest on now (the director's journey, to look at it), unless it is typed into the editor */
-  private debugTools(): NonNullable<ForestPlayer['debug']> {
+  /** dev builds: the debug menu (debug.ts, loaded only here, so production never fetches it) behind a corner button;
+   * the Space key moves the forest on now (the director's journey, to look at it), unless it is typed into the editor */
+  private async debugTools(): Promise<void> {
     window.addEventListener('keydown', (e) => {
       if (e.code !== 'Space' || !this.running || (e.target as HTMLElement | null)?.closest?.('textarea, input')) return;
       e.preventDefault();
       this.director?.moveOn();
     });
-    const legend = document.createElement('div');
-    legend.className = wireLegend;
-    const button = document.createElement('km-button');
-    button.className = debugCorner;
-    button.setAttribute('variant', 'corner');
-    button.setAttribute('icon', 'grid');
-    button.button.title = t('debugWire');
-    button.button.setAttribute('aria-label', t('debugWire'));
-    button.style.display = 'none'; // shown while this mode plays
-    button.addEventListener('click', () => {
-      const on = (this.r.wire = !this.r.wire);
-      button.setAttribute('aria-pressed', String(on));
-      button.button.setAttribute('aria-pressed', String(on));
-      legend.classList.toggle('on', on);
-      legend.replaceChildren(
-        ...this.r.wireLegend().map((m) => {
-          const row = document.createElement('div');
-          const [r, g, b, a] = m.color.map((c, i) => (i < 3 ? Math.round(c * 255) : c));
-          row.style.color = `rgba(${r},${g},${b},${a})`;
-          row.textContent = `■ ${m.name}  ${m.tris} △`;
-          return row;
-        }),
-      );
-    });
-    this.wrap.append(button, legend);
-    return { button, legend };
-  }
-
-  /** the wireframe button belongs to this mode's stage: shown while it plays, the legend while the wireframe draws */
-  private showDebug(on: boolean): void {
-    if (!this.debug) return;
-    this.debug.button.style.display = on ? '' : 'none';
-    this.debug.legend.classList.toggle('on', on && this.r.wire);
+    const { DebugMenu } = await import('./debug');
+    this.debug = new DebugMenu({ r: this.r, wrap: this.wrap, director: () => this.director });
+    this.debug.show(this.running);
   }
 
   fit(): void {
@@ -140,7 +112,7 @@ export class ForestPlayer implements ModePlayer {
     this.active = true;
     this.src = src;
     this.canvas.classList.add('on');
-    this.showDebug(true);
+    this.debug?.show(true);
     this.fit();
     this.codeview.textContent = src;
     this.codeview.scrollTop = 0;
@@ -201,7 +173,7 @@ export class ForestPlayer implements ModePlayer {
     this.gesture = null;
     cancelAnimationFrame(this.raf);
     this.canvas.classList.remove('on', 'drag');
-    this.showDebug(false);
+    this.debug?.show(false);
     this.boot.classList.remove('on');
   }
 
@@ -308,5 +280,6 @@ export class ForestPlayer implements ModePlayer {
     }
     this.director?.frame(dt);
     this.r.frame(dt);
+    this.debug?.tick(dt);
   }
 }

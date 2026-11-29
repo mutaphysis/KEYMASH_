@@ -144,6 +144,14 @@ shown where it is. With reduced motion nothing moves: the next forest fades in o
 ground all its life: there is no easing between two grounds. In dev builds Space moves the forest on at once (not
 while typing in the editor).
 
+**Debug menu** (dev builds only, `debug.ts`; never in a production chunk): the flask button in the stage's corner opens
+a popover with every knob the forest has. The climate's sliders (time of day, season, cloud, how hard it falls and
+whether as snow, storm, fog, the morning's mist, the wind's direction, cold) show the live climate and follow it until
+moved: a moved one pins its value over the text's (eased like an edit, or at once), the section's reset hands it back.
+The clock lets the day, the year and the weather's spells run, and what the weather leaves (wet, soak, snow pack)
+build up; the wind's breeze and gusts scale; each kind of layer and the canopy can be turned off; the wireframe and its
+legend, a journey now, and the live climate read out (with the frame rate).
+
 Drag (or scroll) to look around, the camera moves left, right, up and down; pinch (or ctrl + scroll, a trackpad pinch)
 zooms between twice as far and four times as close.
 
