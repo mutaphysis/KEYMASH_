@@ -187,7 +187,7 @@ export class ForestRenderer {
   readonly debug: Debug = { climate: null, rates: null, wind: 1, hidden: new Set() };
   /** the climate the frame steps toward: the current text's with the debug menu's overrides, made again only when
    * either changes */
-  private goalOf = { change: null as ClimateChange | null, goal: null as Climate | null };
+  private goalOf = { change: null as ClimateChange | null, text: null as Climate | null, goal: null as Climate | null };
   /** what the text asks of the climate: the first forest's, then each edit's (Ground.carried false). A journey's next
    * forest reads the climate going on, a snapshot taken seconds before it takes over: as a goal, with the clocks
    * running, that lies in the past, and the climate (only ever running forward) went round a whole day to reach it */
@@ -272,8 +272,9 @@ export class ForestRenderer {
     const s = this.addSlice(g);
     if (!s) return;
     for (const o of this.slices.filter((o) => o !== s)) this.dropSlice(o);
-    this.climate = settled(g.climate);
+    // with the debug menu's pins, it starts where they are, not at the text's climate easing over to them
     this.text = g.climate;
+    this.climate = settled(this.goal(g.climate));
   }
 
   /** the climate the frame steps toward: `text`'s; with the debug menu's overrides, the climate as it was when they
@@ -284,9 +285,11 @@ export class ForestRenderer {
     const m = this.goalOf;
     const change = this.debug.climate;
     if (!change) return text;
-    if (m.change !== change || !m.goal) {
+    if (m.change !== change || m.text !== text || !m.goal) {
+      // a new text (a start, an edit): its own climate with the pins in it; a pin moved: the live one with them
+      m.goal = climateWith(m.text === text && this.climate ? climateOf(this.climate) : text, change);
       m.change = change;
-      m.goal = climateWith(this.climate ? climateOf(this.climate) : text, change);
+      m.text = text;
     }
     return m.goal;
   }
