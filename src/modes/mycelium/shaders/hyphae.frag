@@ -54,6 +54,11 @@ const float CLIMB_RUN = 0.6;
 const float CLIMB_RUSH = 4.0;
 const float CLIMB_LONG = 0.3;
 const float FEED = 0.4;
+/** how fast a fresh strand's glow dies down and a mushroom's flash fades (per second), and how many seconds a growing
+ * tip stays bright */
+const float FRESH_DECAY = 0.9;
+const float FLASH_DECAY = 2.5;
+const float TIP = 0.4;
 
 /** a bead `share` of a period long at the start of each period: a smooth swell, rising as softly as it falls */
 float swell(float wave, float share) {
@@ -79,8 +84,8 @@ void main() {
   fuzz = smoothstep(0.55, 0.95, fuzz) * exp(-d / (1.2 + vWidth)) * 0.55;
   float halo = exp(-d * d / (vHalf * vHalf * 0.12));
 
-  float fresh = exp(-age * 0.9);
-  float tip = smoothstep(0.4, 0.0, age);
+  float fresh = exp(-age * FRESH_DECAY);
+  float tip = smoothstep(TIP, 0.0, age);
   // beads of light running outward, some strands at a time
   float run = vArc / BEAD - uTime * RUN + vSeed * 13.0;
   float wave = fract(run);
@@ -101,7 +106,7 @@ void main() {
     float u = uGrow - fruit;
     float k = smoothstep(-BUILD, 0.0, u);
     float beads = swell(fract(vArc / CLIMB - (CLIMB_RUN * uGrow + CLIMB_RUSH * k * k)), CLIMB_LONG);
-    float flash = u >= 0.0 ? exp(-u * 2.5) : 0.0;
+    float flash = u >= 0.0 ? exp(-u * FLASH_DECAY) : 0.0;
     rise = uPulse * (beads * (u < 0.0 ? 1.6 * k : FEED) + 1.4 * flash);
   }
 

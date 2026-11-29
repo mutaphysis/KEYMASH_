@@ -5,6 +5,7 @@
 // where everything stands is read once per slice (world.ts: PLANTS, MUSHROOMS); how it sways, how far it has browned
 // with the season and where a mushroom is in its life are worked out each frame (layers/growth.ts, lifeAt).
 import { frames, sequences } from './assets/manifest.json';
+import { ramp } from './ease';
 import { heightAt, ridgeAt } from './ground';
 import type { Terrain } from './ground';
 import type { Surface } from './space';
@@ -135,6 +136,10 @@ const FRUITS = [0.5, 0.9, 1, 0.3];
 export const GROW = 9;
 export const DECAY = 7;
 const GONE = [6, 16] as const;
+/** a frame is held, then crosses over into the next in the last CROSS of its time: a growing mushroom, not a slow
+ * dissolve; the rot plays out over ROT of the decay, then the remains sink into the moss */
+const CROSS = 0.4;
+const ROT = 0.75;
 /** how far from where it first came up a later one may come up (view units) */
 const WANDER = 70;
 /** seconds after the net has reached the moss that a troop's first mushroom starts to come up: the strand spreads
@@ -318,21 +323,18 @@ export function lifeAt(m: Shroom, t: number, still: boolean): Life | null {
     n++;
   }
   const x = n === 0 ? m.x : m.x + (hashed(m.seed, n + 1000) * 2 - 1) * WANDER;
-  // frames are held, then cross over in the last 40 % of their time: a growing mushroom, not a slow dissolve
   const play = (seq: GrowthFrame[], u: number) => {
     const f = Math.min(seq.length - 1, Math.max(0, u * (seq.length - 1)));
     const i = Math.min(seq.length - 2, Math.floor(f));
-    const w = Math.min(1, Math.max(0, (f - i - 0.6) / 0.4));
-    return { a: seq[i]!, b: seq[i + 1]!, k: w * w * (3 - 2 * w) };
+    return { a: seq[i]!, b: seq[i + 1]!, k: ramp(f - i, 1 - CROSS, CROSS) };
   };
   if (s < GROW) return { ...play(k.grow, s / GROW), x, sink: 0 };
   s -= GROW;
   if (s < m.hold) return { a: grown, b: grown, k: 0, x, sink: 0 };
   s -= m.hold;
   if (s < DECAY) {
-    // the rot plays out over most of it, then the remains sink into the moss
     const u = s / DECAY;
-    return { ...play(k.decay, Math.min(1, u / 0.75)), x, sink: Math.max(0, (u - 0.75) / 0.25) };
+    return { ...play(k.decay, Math.min(1, u / ROT)), x, sink: Math.max(0, (u - ROT) / (1 - ROT)) };
   }
   return null;
 }

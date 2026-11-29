@@ -4,6 +4,7 @@
 // close over the forest. A crown is drawn whole, back trees first, so a tree in front hides its neighbours' crowns
 // where they meet. No crown is symmetric: it leans to one side, each piece is wider on one side than the other, its
 // underside rounder or flatter and wobbling, and one bough hangs lower than the rest.
+import { smoothstep } from './ease';
 import type { Tree } from './trees';
 import { TREE_SCALE, TREES_MAX } from './trees';
 
@@ -76,13 +77,8 @@ const PACE = 0.5;
 /** tree t's season in the forest's `season`: its kind of leaves and its own pace turn it earlier or later. In autumn
  * a lot (a green tree beside a red one), in summer and winter only a little */
 export function treeSeason(season: number, t: Tree): number {
-  const autumn = smooth(0.3, 1, season) * (1 - smooth(2.4, 2.9, season));
+  const autumn = smoothstep(0.3, 1, season) * (1 - smoothstep(2.4, 2.9, season));
   return Math.max(0, Math.min(3, season + (0.3 + 0.7 * autumn) * (LEAF_LAG[t.leaves]! + PACE * t.pace)));
-}
-
-function smooth(a: number, b: number, x: number): number {
-  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
 }
 
 /** how far past the world's edge the back piece of the tree at either end reaches, a share of its width (its U rises

@@ -26,6 +26,7 @@
 //
 // With reduced motion nothing moves: the next forest fades in over the old one, then the far woods are a row on. A
 // next slice that can't be loaded leaves the forest shown where it is.
+import { ramp, smooth, smoothstep } from './ease';
 import { FAR_BACK, FAR_FRONT, FAR_STEP } from './far';
 import type { Ground } from './ground';
 import type { SliceView } from './slice';
@@ -168,7 +169,7 @@ export class Director<S extends Shown> {
         this.grow(dt);
         break;
       case 'rising': {
-        const e = smooth(Math.min(1, this.t / this.tempo.rise));
+        const e = ramp(this.t, 0, this.tempo.rise);
         const [x0, y0, z0] = this.from;
         f.zoom = z0 + (JOURNEY_ZOOM - z0) * e;
         f.cam.x = x0 + (this.gap - x0) * e;
@@ -238,7 +239,7 @@ export class Director<S extends Shown> {
         s.view.opacity = this.handing();
         // the row it was goes once the forest is wholly in
         const { handFade, rowGo } = this.tempo;
-        f.mist(s, FAR_FRONT - FAR_STEP, smoothstep(handFade, handFade + rowGo, this.handed));
+        f.mist(s, FAR_FRONT - FAR_STEP, ramp(this.handed, handFade, rowGo));
         f.mist(s, FAR_BACK, 1 - smooth(k));
         if (k < 1 || this.handed < handFade + rowGo) break;
         f.settle(s);
@@ -251,7 +252,7 @@ export class Director<S extends Shown> {
 
   /** how far the next forest has faded in over the row it was */
   private handing(): number {
-    return smooth(Math.min(1, this.handed / this.tempo.handFade));
+    return ramp(this.handed, 0, this.tempo.handFade);
   }
 
   /** the slice shown grows; what comes next takes the front row; on once it stands there clear */
@@ -347,13 +348,4 @@ export class Director<S extends Shown> {
     this.phase = p;
     this.t = 0;
   }
-}
-
-/** 0 … 1 eased in and out */
-function smooth(k: number): number {
-  return k * k * (3 - 2 * k);
-}
-
-function smoothstep(a: number, b: number, x: number): number {
-  return smooth(Math.min(1, Math.max(0, (x - a) / (b - a))));
 }

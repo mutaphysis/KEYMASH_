@@ -256,6 +256,9 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   (`JOURNEY`, an edit's quicker `EDIT_JOURNEY`), picked once when it departs. `travelling`
   while not growing: the player ignores input then. Pure: `Forest` (the renderer) and `Load` (the player) are
   interfaces, `test/director.test.ts` drives it with fakes.
+- `ease.ts` — the one easing the mode's animations share: `smooth(k)`, `smoothstep(a, b, x)`, `ramp(t, start, dur)`
+  (eased, clamped). The director's journey, a mushroom's frames (`lifeAt`) and a tree's season use it; a new
+  animation does too, with its timings named, not inline.
 - `player.ts` — drag/scroll pans, pinch/ctrl+scroll zooms (not while the director travels); starts the first slice
   once its trunks are here, then steps the director each frame and loads slices for it (`readGround` with the
   climate going on and the `stand`, `fetchTrunks`); in dev builds a grid corner button toggles the wireframe.
