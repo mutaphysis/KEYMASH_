@@ -105,6 +105,8 @@ mkdirSync(dir, { recursive: true });
 const server = await createServer({
   root: ROOT,
   configFile: false,
+  // a dependency cache of its own: a dev server running beside it has another config, and each would wipe the other's
+  cacheDir: 'node_modules/.vite-perf',
   logLevel: 'warn',
   plugins: [vanillaExtractPlugin()],
   define: { __APP_VERSION__: '"perf"', __GIT_SHA__: '"perf"', __BUILD_NUMBER__: '""', __BUILD_TIME__: '""' },
