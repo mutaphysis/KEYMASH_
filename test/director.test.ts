@@ -156,6 +156,25 @@ test('moves on once the net is whole for FULL_DWELL and the slice shown STAY', a
   expect(FULL_DWELL).toBeLessThan(STAY);
 });
 
+test('waits for the mushrooms: FULL_DWELL counts from when the net is whole and has fruited', async () => {
+  const f = new FakeForest(ground('a0'));
+  const { asked, load } = loader();
+  const d = new Director(f, load, 'a', false);
+  const cur = f.current!;
+  cur.metrics.set('hyphae.coverage', 1);
+  cur.metrics.set('growth.fruit', 0.5);
+  run(d, f, 0.05);
+  asked[0]!.resolve(ground('a1'));
+  await settle();
+  run(d, f, STAY + FULL_DWELL);
+  expect(d.phase).toBe('growing');
+  cur.metrics.set('growth.fruit', 1);
+  run(d, f, FULL_DWELL - 0.5);
+  expect(d.phase).toBe('growing');
+  run(d, f, 1);
+  expect(d.phase).toBe('rising');
+});
+
 test('the journey: rise to the gap at the journey zoom, fly a row forward, the next slice takes over, land; then its net grows', async () => {
   const { f, d, first } = await ready();
   run(d, f, 0.05);

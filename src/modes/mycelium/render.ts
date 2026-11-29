@@ -41,6 +41,7 @@ import type { LayerKind, RGBA, Shared, View, WireMaterial } from './layer';
 import { SkyKind } from './layers/sky';
 import { FarKind } from './layers/far';
 import { RidgeKind } from './layers/ridge';
+import { GrowthKind } from './layers/growth';
 import { GroundKind } from './layers/ground';
 import { TrunkKind } from './layers/trunks';
 import { BuriedKind } from './layers/buried';
@@ -155,6 +156,7 @@ export class ForestRenderer {
     new SkyKind(),
     new FarKind(this.trunks),
     new RidgeKind(),
+    new GrowthKind(),
     new GroundKind(this.common),
     new RootKind(this.trunks),
     new HyphaeKind(),

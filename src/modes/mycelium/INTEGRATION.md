@@ -424,7 +424,7 @@ the demos and the feedback so far. Each item is described here once; §11 only o
 | # | feature | effort | effect | needs | state |
 | --- | --- | --- | --- | --- | --- |
 | F1 | **08 roots + hyphae**: one mycorrhizal net, the mode's namesake; the slice trigger reads its coverage | L | high | A3; A4 for water | done (soil features on the soil space, under `mossDepth`, claims per root and strand; layers on the ribbon builder, lit by `lit()`; `hyphae.coverage` 0 → 1 over ~15–20 s; `rises` for F2; readGround 13 ms; +0.25 ms a frame grown; 08's mycena dropped; water waits for A4) |
-| F2 | **15 undergrowth + library mushrooms** where the hyphae surface (08's procedural mycena go) | M | high | F1, A2 | |
+| F2 | **15 undergrowth + library mushrooms** where the hyphae surface (08's procedural mycena go) | M | high | F1, A2 | done: `undergrowth.ts` (15's clumps as `PLANTS`, flora, claiming the floor; mushrooms as `MUSHROOMS`, surface stage, troops only at `hyphae.rises`, each coming up a moment after its strand reaches the moss, the season choosing how many and which kinds); `layers/growth.ts` at `floor.back` (the one wind's `swayAt`, live season browning, summer plants gone in winter, `lit()`); `growth.fruit` metric: the director moves on once the net is whole and fruited; about 0.2 ms GPU, ≤ 0.3 ms CPU a frame; readGround 18.7 ms (budget 20). Plants come in with the hand-over fade (the far rows carry none; revisit if it reads as a swap) |
 | F3 | **09 far woods v2 + season air** | S–M | high | A1 | done (a floor per far row; until F4/F7/F8/F9 fill their air, dusk, night and storm keep the season's sky; the shade map's light is fixed until F6) |
 | F4 | **11 night + fireflies** (the `DAY` air, foxfire glow) | M | high | A1, F1 for the glow | |
 | F5 | **16 deadwood** (logs, stumps on the surface registry; walkable) | S–M | medium–high | — | |
@@ -455,9 +455,9 @@ calm pixels: `bun scripts/perf.ts --label base` before, `--label after --compare
 `scripts/perf/out/{base,after}/`. Items that change the picture: the same compare for frame cost. Browser captures
 with `KEYMASH_-mycelium-demos/capture.ts` (copied to `scripts/capture-demo.ts`, never committed).
 
-**Queue (picked by the user):** A1, A2, A3, F3, F1 done and reviewed (F3's polish awaiting review; F1's timing and
-speeds may be retuned with the director, for a dramatic story) → **A5 done, awaiting review**. Nothing queued after
-A5: the user picks next from §10 (suggested: F9 ground fog as the journey's medium, F2 mushrooms where the net rises).
+**Queue (picked by the user):** A1, A2, A3, F3, F1, A5 done and reviewed (F3's polish awaiting review; F1's and the
+director's timing may be retuned for a dramatic story) → **F2 done, awaiting review**. Suggested next: F4 night and
+fireflies (the foxfire glow), then A6 with the weather (F6, F7, F8).
 
 **Branches:** `mycelium/integration`; `mycelium/01…20-*`, the original feature branches, reference only (ported item
 by item; their worktrees and demos stay until their item is done).

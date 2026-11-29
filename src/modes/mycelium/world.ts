@@ -30,6 +30,8 @@ import { createSoil, createSurface } from './space';
 import type { SoilSpace, Surface } from './space';
 import { readTrees, TREE_SCALE, TRUNKS, trunkFrame } from './trees';
 import type { Tree } from './trees';
+import { readPlants, readShrooms } from './undergrowth';
+import type { Plant, Shroom } from './undergrowth';
 
 /** the stages, in the order they run; features of one stage run in FEATURES order, `after` may only name earlier ones */
 export const STAGES = ['terrain', 'flora', 'climate', 'soil', 'surface', 'fauna'] as const;
@@ -245,8 +247,23 @@ export const HYPHAE: Feature<Hyphae> = {
   read: (w) => readHyphae(w.stream('hyphae'), w.get(TREES), w.get(ROOTS), w.soil, WORLD.x0, WORLD.x1),
 };
 
+/** what grows out of the moss (undergrowth.ts): the plants, clear of the trunks, on the floor and the hill behind */
+export const PLANTS: Feature<Plant[]> = {
+  id: 'plants',
+  stage: 'flora',
+  after: ['trees'],
+  read: (w) => readPlants(w.stream('plants'), w.get(TREES), w.terrain, w.surface, WORLD.x0, WORLD.x1),
+};
+
+/** the mushrooms, where the net comes up under the moss, as the season the forest starts in has them */
+export const MUSHROOMS: Feature<Shroom[]> = {
+  id: 'mushrooms',
+  stage: 'surface',
+  read: (w) => readShrooms(w.stream('mushrooms'), w.get(HYPHAE).rises, w.climate.season, w.surface, WORLD.x0, WORLD.x1),
+};
+
 /** every feature of the forest, in the order they run within their stage */
-export const FEATURES: readonly Feature[] = [TREES, CROWN, FAR, CLIMATE, BURIED, ROOTS, HYPHAE];
+export const FEATURES: readonly Feature[] = [TREES, CROWN, FAR, PLANTS, CLIMATE, BURIED, ROOTS, HYPHAE, MUSHROOMS];
 
 /** features in the order they run, checked: ids unique, every `after` known and run earlier */
 function plan(features: readonly Feature[]): Feature[] {

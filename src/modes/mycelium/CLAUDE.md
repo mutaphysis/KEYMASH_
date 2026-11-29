@@ -81,7 +81,16 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   link, moss, lead: how far its strand fades in, `LEAD_*`: 0 where it is joined, so the net has no holes),
   `strands`, `grown`, `births` sorted for `coverage(h, age)` (0 … 1, the slice trigger's metric). Band from
   `mossDepth` + `UNDER_MOSS` to `DEEP`; `steer` around what lies buried; corners sharper than `SHARP` cut by
-  `soften()` (Chaikin, never at a `pinned` join point); each strand claims a capsule chain ('hypha').
+  `soften()` (Chaikin, never at a `pinned` join point); each strand claims a capsule chain ('hypha'); `rises` where
+  the net comes up under the moss, and when: the mushrooms' places.
+- `undergrowth.ts` (after 15) — `readPlants(r, trees, terrain, surface, x0, x1)` → `Plant[]`: `CLUMPS` of library
+  plants along the floor (clear of trunks by `TRUNK_CLEAR`, each claiming its foot: 'plant'), a few smaller on the
+  hill where it clears the floor by `HILL_CLEAR`; per plant its sway, phase, `turns` (how far it browns: `browned`
+  of the live season) and `summer` (gone in winter: `summerShows`). `readShrooms(r, rises, season, surface, x0, x1)`
+  → `Shroom[]`: per rise (by `FRUITS` of the season) a troop of one `SHROOMS` kind (weighed by its seasons), its
+  first `FRUIT_LAG` after the rise's birth, clear of trunk feet, each claiming its foot ('mushroom'); `lifeAt(m, t,
+  still)` its life on its slice's clock (`GROW`, hold, `DECAY`, gone, again `WANDER` aside); `fruited` the share
+  whose first one is up. `PLANTS_MAX`, `SHROOMS_MAX` size the layer's buffer.
 - `ribbon.ts` — `Ribbons`, the one builder for floor-relative polylines (roots, hyphae, tunnels, burrows).
   - Points x, depth, radius + the consumer's `extra` floats → a vertex pair per point at radius · `widen` + `pad`
     (`Reach`) along the line's world normal, mitred (`MITER_LIMIT`), the inner side of a tight bend held short of
@@ -105,7 +114,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     `CROWN` (after trees; lays the front trunks' bark walks up to under its leaves), `FAR` (after trees: `readFar` on
     the 'far' stream, `w.terrainOf`), `CLIMATE` (`readClimate` for slice 0, the session's `ongoing` climate after; the
     one place the crown's season may move), `BURIED` (soil; claims discs), `ROOTS` (soil, after buried), `HYPHAE`
-    (soil, after roots).
+    (soil, after roots), `PLANTS` (flora, after trees), `MUSHROOMS` (surface: `readShrooms` on the net's rises, the
+    climate's season).
   - `Stand` (`WorldOptions.stand`): what a slice the forest flies on to stands on, the front far row's trees and
     terrain; the text gives the rest.
   - A feature reads where things stand; looks that depend on the climate are worked out at draw time from the live
@@ -126,7 +136,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
 
 - `assets.ts` — `fetchAssets()`: the textures and atlases the scene uses, byte progress, decoded premultiplied,
   started when `mode.ts` loads; `fetchTrunks(ids)`: only the trunks a forest stands, each fetched once
-  (`TREE_PAGES`, their reliefs); `CANOPY` / `LEAF_FILL` per kind of leaves, `s` per texel.
+  (`TREE_PAGES`, their reliefs); `CANOPY` / `LEAF_FILL` per kind of leaves, `s` per texel; `ATLASES` (buried),
+  `GROWTH` (plants, mushrooms).
 - `assets/` — the forest library copied from `scripts/forest/samples/pack`, as pack.py wrote it; ignored by oxfmt.
   New textures come from `scripts/forest/12-library.ts` + `matte/pack.py`; trees one per page, each with a
   `relief-trees-<n>` page beside it: normal + depth from Depth Anything V2 run locally by `matte/relief.py`.
@@ -186,6 +197,9 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     whole, then the bark per tree from the back (`trisOf` its lines), narrowed in roots.vert.
   - `hyphae.ts` — `HyphaeKind`: one `Ribbons` of every strand, thread + `GLOW`; `frame()` reports
     `'hyphae.coverage'`.
+  - `growth.ts` — `GrowthKind` (the `GROWTH` atlases) at `floor.back`: per frame (`frame()`) a column of `ROWS` rows
+    per plant and mushroom rebuilt on the CPU (`swayAt` bend, live browning, `lifeAt`), uploaded in `draw()`, one
+    draw; reports `'growth.fruit'`.
   - `curve.ts` the strip-along-a-curve mesh helpers, `picture.ts` `meanColor` (each band of a picture measured once)
     and `gain`.
 - `shaders/` — one GLSL piece per file, `#include`d and compiled by `src/engine/shaders.ts`.
@@ -223,11 +237,12 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   - `crown` (the pieces' shapes from `uPieces` / `uPieceShape` / `uPieceCount`, their column shade and occlusion,
     skipping pieces that can't reach a pixel: used by `shade.frag` to bake and by `crown.frag` for `pieceSd`),
     `shademap` (`shadeAt(p, layer)`), `leaves` (leaf fill, per-kind season palettes), then each stage's `main()`;
+    `growth` the plants and mushrooms (two atlases by `aAtlas`, `textureGrad` outside the branch, lit as `LEAVES`);
     `fade` a part of a slice laid over the picture with its opacity; `wire.*` for the debug wireframe,
     `wireFar` / `wireFarFloor` the far trees' and floors' edges.
 - `director.ts` — `Director`: moves the forest on (README "The forest moves on", "The director"): watches the current
-  slice's `hyphae.coverage` and age, reads the next slice at `PREFETCH` standing on the front far row
-  (`forest.stand`), moves on when whole for `FULL_DWELL` and shown `STAY` or at `moveOn()` (Space); an `edit()` is
+  slice's `hyphae.coverage`, `growth.fruit` and age, reads the next slice at `PREFETCH` standing on the front far row
+  (`forest.stand`), moves on when whole and fruited for `FULL_DWELL` and shown `STAY` or at `moveOn()` (Space); an `edit()` is
   read on its own and takes the front row in the mist (`EDIT_MIST`, `preview`) first. Phases `growing` → `rising`
   (`LIFT`, to `gapNear`, zoom to `JOURNEY_ZOOM`) → `flying` (the forest's view 1 / (1 − z), fading over `PASS`; the far
   woods `forward` z; at `HANDOVER` the next slice is current, `forward` z − 1, its forest fading in over `HAND_FADE`,

@@ -37,6 +37,9 @@ export const LEAF_FILL = LEAF_FILLS.map((k) => textures[k]);
 /** and the atlases of what lies buried (buried.ts): treasure and pebbles, and the stones */
 export const ATLASES = ['underground-0', 'ground-0'] as const satisfies readonly (keyof typeof atlases)[];
 export type AtlasKey = (typeof ATLASES)[number];
+/** and what grows out of the moss (undergrowth.ts): the plants, and the mushrooms' life sequences */
+export const GROWTH = ['plants-0', 'mushrooms-0'] as const satisfies readonly (keyof typeof atlases)[];
+export type GrowthKey = (typeof GROWTH)[number];
 
 /** a page of an atlas; tree pages hold one tree each, with its relief (normal, depth) beside it in the same layout */
 export interface Page {
@@ -54,12 +57,12 @@ const RELIEFS = TREE_PAGES.map((p) => {
   return p.relief;
 });
 
-export type AssetKey = (typeof TEXTURES)[number] | AtlasKey;
+export type AssetKey = (typeof TEXTURES)[number] | AtlasKey | GrowthKey;
 /** a file to fetch, and its size */
 type Source = { file: string; bytes: number };
 const USED: [AssetKey, Source][] = [
   ...TEXTURES.map((k): [AssetKey, Source] => [k, textures[k]]),
-  ...ATLASES.map((k): [AssetKey, Source] => [k, atlases[k]]),
+  ...[...ATLASES, ...GROWTH].map((k): [AssetKey, Source] => [k, atlases[k]]),
 ];
 
 const URLS = import.meta.glob<string>(
@@ -72,6 +75,8 @@ const URLS = import.meta.glob<string>(
     './assets/tex-leaf-*.webp',
     './assets/atlas-underground-0.webp',
     './assets/atlas-ground-0.webp',
+    './assets/atlas-plants-0.webp',
+    './assets/atlas-mushrooms-0.webp',
     // every tree page and its relief: the URLs only, a forest fetches the trunks it shows
     './assets/atlas-trees-*.webp',
     './assets/relief-trees-*.webp',

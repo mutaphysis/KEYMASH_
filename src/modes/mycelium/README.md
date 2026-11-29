@@ -89,11 +89,29 @@ The whole text seeds the ground. The same text always gives the same ground; any
   roots to where it comes up: a strand on from a root, a fork, a link's cord starts whole where it is joined; only
   the threads wound along a root and a spore's fade in. Where a strand turned at once (round a stone, into another),
   its corner is rounded off. From shallow sheathed tips away from the trunks, strands rise to just under
-  the moss: where the net comes up, and where mushrooms will (still to come). The net grows for about 15–20 s; how
-  much of it has grown is what will tell the forest when to move on (integration.md §9).
+  the moss: where the net comes up, and where its mushrooms come up. The net grows for about 15–20 s; how much of it
+  has grown, and whether it has fruited, is what tells the forest when to move on (integration.md §9).
+- **The undergrowth** (mycelium/15-undergrowth): clumps out of the moss every 75–170 cm along the floor (now and then
+  a bare stretch), each of one kind and 1–6 plants, the biggest in its middle, smaller ones around it: a fern brake
+  (bracken, single fronds, an unrolling fiddlehead, wood sorrel), grasses and rushes with a horsetail, the shrubs
+  (bilberry, bramble, heather, now and then a holly or a young spruce), or the litter of the floor (a mossy stump
+  with ferns, a seedling, sorrel, a dandelion, bare twigs, a wood anemone). A few single plants stand on the hill
+  behind where it clears the floor, smaller, in its shade and a little into the air. None stands right behind a
+  trunk. Each sways in the forest's one wind as its kind does (a grass most, a holly hardly). What turns with the
+  season browns as the season goes on, its green only (berries, flowers and stems keep theirs): green in summer,
+  straw and bronze in autumn, still dry in winter, when the summer plants (fiddlehead, horsetail, anemone,
+  dandelion) are gone. Lit like leaves: wet in rain, grey by night, snow on top.
+- **Mushrooms**: where the net comes up under the moss, a troop of one kind (fly agaric, porcini, parasol, shaggy ink
+  caps, bonnets, ghostly white mycena), as the season the forest starts in has them: most places fruit in autumn,
+  half in summer, a few in winter, each kind in its own seasons. A troop's first mushroom pushes up a second or two
+  after its strand has reached the moss, the others beside it a little later: each plays its life from the
+  library's sequences, pushing up through the moss over 9 s (button to open cap), standing 25–45 s, then rotting
+  over 7 s (the cap flattens, tears and collapses) and sinking back into the moss; a while later the next one comes
+  up a little to the side. With reduced motion they just stand grown. The library paints them rather than
+  photographing them, so they are drawn a little greyer and darker to sit among the photographs.
 
-**The forest moves on** (`director.ts`). Once the mycelium has filled the soil and stood a while (whole for 8 s, the
-forest shown 20 s at least), the camera rises out of the soil, turns to the widest gap between two trunks and flies
+**The forest moves on** (`director.ts`). Once the mycelium has filled the soil and fruited (whole, its mushrooms up,
+for 8 s, the forest shown 20 s at least), the camera rises out of the soil, turns to the widest gap between two trunks and flies
 through it into the far woods: the forest grows past and is left behind, every far row comes a row closer and
 clears, and the nearest arrives where the next forest stands. It is that forest: its trees stood there all along,
 where they now stand, on the floor they stand on, and it fades in over the row it was, its roots and soil and moss
@@ -219,7 +237,7 @@ Each frame draws into a target sized by the pixel budget (`src/ui/budget.ts`), t
 **Slices.** What is drawn is one or more slices of forest (`slice.ts`): everything built from one ground — a layer
 of every kind with its meshes, the canopy and its shade map, the forest's order and depth slots, its own clock
 (`age`: growth starts when the slice is shown, `grows`) and `metrics`, named numbers 0 … 1 its layers report each
-frame (`'hyphae.coverage'`), so whatever decides when to move on to the next forest can watch it. A slice is
+frame (`'hyphae.coverage'`, `'growth.fruit'`), so whatever decides when to move on to the next forest can watch it. A slice is
 disposed as a whole, freeing its GL objects and the trunks only it stood. The renderer (`render.ts`) keeps what
 slices share: the camera, the budget and targets, the programs (and their hot relink), each kind's pictures as
 textures, the one climate, post and the wireframe. Slices are drawn in the order of `slices` (a later one lies over
@@ -239,7 +257,7 @@ far row is a forest still to come (`far.ts`): the rows stand `FAR_STEP` apart (d
 world-wide stretch by stretch across all the row shows, of the trunks the forest stands). The next slice stands on
 the front row: the player reads it with `readGround(src, { slice, ongoing, stand })`, `stand` the row's trees over
 the world and its terrain (`Stand` in `world.ts`), the text giving the rest. The director watches the current
-slice's `hyphae.coverage` and age; past `PREFETCH` it asks for the next slice; whole for `FULL_DWELL` and shown
+slice's `hyphae.coverage`, `growth.fruit` and age; past `PREFETCH` it asks for the next slice; whole, fruited for `FULL_DWELL` and shown
 `STAY`, or at `moveOn()` (Space), it moves on: `growing` → `rising` (the camera rises by `LIFT`, turns to the gap
 `gapNear` and zooms to `JOURNEY_ZOOM`; input is ignored while `travelling`) → `flying` (`addSlice` puts the next in,
 unseen and not growing, taking the far woods over a row on: `onward`; the forest's view scales 1 / (1 − z) about
@@ -344,6 +362,7 @@ shaded each pixel up to 20 times, each looping over every piece (`bun scripts/pe
 | sky | the sky behind everything (`sky.glsl`, from the far woods branch, after the research prototype's themes): the climate's air (`air.glsl`, **Air** above), toward the light's colour near a glow and deep away from it, the glow where the key light comes from (`uSunDir`: at the afternoon's slant up at the left, where the branch had it; the lower the sun, the further across and the lower, kept on screen), as strong as `uSunStrength` lets it (overcast it is all but gone and the air even; by night it is the moon's, dim and blue-grey); a band of mist along the furthest far row's floor (`FAR_BACK`), in banks drifting with the wind (`uWindDrift`, out in the open `FAR_WIND` times the forest's breeze), thicker and taller in fog and the morning's mist (`uFog`). The band thins faster below its crest than above it, the two meeting level at a rounded crest (`MIST_CREST`): the branch switched rates 30 units under its crest, a step across the whole sky that read as a dark line. Nothing in it is sharp, so it is worked out once a frame per slice at 1/6 of the canvas across and down (`SKY_DOWN`, in its `prepare`, before the slice's pass) into a target of its own (`uSky`) and shown full screen from there. Nothing of its own moves: reduced motion, which stops the climate's clocks, stills it | `screen.vert`, `sky.frag` (small) with `sky.glsl`, `air.glsl`; `skyshow.frag` |
 | far woods | at the `far` anchor, per slice: five rows (depths 6, 5, 4, 3, 2: `FAR_ROWS` in `far.ts`, `FAR_STEP` apart), each the forest of a slice still to come (the row at depth 1 + k is slice k on): on that slice's terrain (`terrainOf`, its floor's curve is the row's floor's line), its trees read by the forest's own rules (`readTrees`, world-wide stretch by stretch across all the row shows even a step closer: `farReach`), of the trunk pictures the forest stands (no download; held in the trunks' kind like the trees', so their textures go with the last holder), from the world's own `'far'` stream (`FAR`, a flora feature after the trees: the same woods for a text and slice). Each tree stands as it will in its forest: its foot `TREE_SINK` under its floor, its picture at its size, mirrored, stretched and leaning by a shear. No perspective in the camera, so a row at depth d sees d times the world around the camera's centre: its trees 1/d the size, panning 1/d as fast, its floor sinking toward the eye's height. On a journey every row comes closer (`uForward`: a row at d stands d − `uForward` deep), and its blur and fog follow its depth (`fardepth.glsl`: a mip bias and a fog, both none at depth 1), so a row coming closer clears and the front one, arriving at depth 1, is the next forest where it stands. A row's floor stands `FAR_LIFT` (13 cm) over its line while the row stands back (a far tree is a flat picture that doesn't bend with the floor, and on a slope the cut corners of its foot showed), sinking to its line as the row comes to depth 1 (`farLift`); its top is ragged with moss, dipping up to `FAR_RAG` under it and soft `FAR_SOFT` over it; a floor is a dark silhouette of moss and earth, a tone with a little noise, and reaches down only to where something in front covers it: the forest floor (its curve, read in the vertex stage from `floorat.glsl`) or the row in front (the lowest its top comes), whichever is higher; on a journey down to the view's bottom (`uReach`). Row by row from the back: its trunks, then its floor in front of their feet, so each row covers the ones behind it. Trunks and floors are opaque where they stand; depth shows as fog toward exactly the sky behind them (the sky's own texels, `uSky`), never as the rows behind showing through: each trunk blurred by its depth, its blurred alpha drawn tighter again (the body solid, only the silhouette's edge soft), greyed and darkened against the light (less so close to depth 1), fogged by its depth, all the way into the sky toward its cut top (up into the haze where its crown would be), by the mist lying on its floor (`farMist` in `far.glsl`, thickest on the floor's line, in banks drifting with the wind), and by its row's mist (`uMist`: an edit's forest taking the front row, a back row coming, a row going). A draw per trunk per row, a draw per floor | `far.vert`, `far.frag`, `farfloor.vert` with `floorat.glsl`, `fardepth.glsl`, `farfloor.frag` with `far.glsl`, `sky.glsl` |
 | ridge | a mossy hill behind the floor, same distance (no parallax), on its own waves: the moss band of a second strip (`tex-ground-c.webp`: star moss, lichen, clover) for its outline, a hex-tiled moss carpet (`tex-moss-*.webp`) for its body, a little darker | `ridge.vert`, `ridge.frag` with `strip.glsl`, `mossfill.glsl`, `shademap.glsl` |
+| growth | what grows out of the moss (`undergrowth.ts`, world.ts `PLANTS`, `MUSHROOMS`), at `floor.back`, so the floor's moss closes over their feet (sunk 14–26 units into it, a mushroom 9; on the hill, drawn before them, a foot fades out over a few units instead): the hill's plants, then the floor's clump by clump, then the mushrooms, all in one draw (`layers/growth.ts`). Per plant a column of six rows from its foot up (a picture from `atlas-plants-0` or `atlas-mushrooms-0`), rebuilt every frame on the CPU: bent by the forest's wind (`swayAt`: each row sideways by the bend times its height share squared, dipping a little), browned by the season as it is now (`browned`: the green only, toward straw and bronze), a summer plant fading out in winter (`summerShows`), a mushroom at its moment in its life on its slice's clock (`lifeAt`: each frame held, then crossed over in its last 40 %; a rotting one sinking into the moss). Lit as leaves (`lit()`), in the floor's canopy shade, darker toward the foot where the moss crowds round, the hill's in its light and a little into the air; the painted mushrooms greyer and darker. Reports `growth.fruit`: the share of mushrooms whose first one has come up whole | `growth.vert`, `growth.frag` with `env.glsl`, `air.glsl`, `shademap.glsl` |
 | ground | one mesh: per column the strip's top on the curve, its bottom along the curve's normal (blended with straight down, so steep bits don't fold), the bottom of the world | `ground.vert`, `ground.frag` with `strip.glsl`, `soil.glsl`, `shademap.glsl` |
 | roots | at `soil.roots`, over the soil and under the trunks whose feet hide where they leave: one ribbon buffer (`ribbon.ts`) of every root, with caps (each vertex knows where its root starts and ends), built at its shadow's width and drawn twice: every root's soft shadow first (the earth darkened around it, wider, more under it than over it, round past both ends), so no root's shadow darkens another's bark; then the bark tree by tree from the back, its own trunk's picture (a band up the trunk's middle, mirrored along the root, finer on thin roots, wrapped round a cylinder, lit from above), graded like the trunk, browned, stained toward the soil with clinging earth, lit as a thing in the soil (`lit()`: soaked with it in rain, dark with it by night), darker deep down, its tip round. Both fade in as a root leaves the moss under its foot (each point carries the moss's depth above it), and from the root's start (10 units and two of its radii; a rootlet over at most a third of its length): a fork out of its parent. There whole from the start | `roots.vert`, `roots.frag` with `ribbon.glsl`, `env.glsl` |
 | mycelium | at `soil.fungi`, over the roots it sheathes: a ribbon per strand (`ribbon.ts`), as wide as its thread and 7 units of glow, with caps, so its thread and glow end round past its ends (a strand ending at a join closes round there, no straight edge across the glow); each point appears at the second it grows at, on the slice's clock (all at once with reduced motion). A strand joined at its start (on from a root's tip, a fork, a link's cord, one rising) starts whole, so joins have no holes; a sheath fades in over 12 units, a spore's strand over 10. A pale thread (a pixel wide at least, fainter when thinner: `ribbonCover`), fibrous, in a fuzz of finer streaks, lit as soil is (`lit()`); a cold glow around it (foxfire), bright at a fresh tip; beads of light running out along some strands, a warm train of sap beads along each link from the feeding tree to the fed one, each a raised-cosine swell (no beads with reduced motion). It fades in under the moss and dims deep down (to 55 %, so the loose strands below the net stay in sight). Its layer reports `hyphae.coverage`, the share of the net grown | `hyphae.vert`, `hyphae.frag` with `ribbon.glsl`, `env.glsl` |
@@ -385,17 +404,18 @@ shaded each pixel up to 20 times, each looping over every piece (`bun scripts/pe
 ## Debugging
 
 In dev builds (`bun run dev`) a grid button sits left of fullscreen while the mode plays. It draws every draw's
-edges over the picture in one colour per shader or material (sky, moss band, moss body, ground strip, ground soil,
-trees, canopy, treasure halos, buried things, post), with a legend of triangle counts in the top left. The full-screen
-triangle of sky and post runs off screen, so only its legend line shows. Off, it costs nothing; on, up to about
-21,000 line segments (eight trees, 56 canopy pieces) in ten draws.
+edges over the picture in one colour per shader or material (sky, moss band, moss body, plants and mushrooms, ground
+strip, ground soil, trees, canopy, treasure halos, buried things, post), with a legend of triangle counts in the top
+left. The full-screen triangle of sky and post runs off screen, so only its legend line shows. Off, it costs nothing;
+on, up to about 23,000 line segments (eight trees, 56 canopy pieces, 180 plants and mushrooms) in eleven draws.
 
 ## Assets
 
 `assets/` is the forest library as `scripts/forest/matte/pack.py` packs it (`scripts/forest/samples/pack`): atlases,
 textures, `manifest.json`, `report.json`. It is copied as it is (`oxfmt` leaves it alone). Only what the scene uses is
 bundled and fetched (`assets.ts`: two ground strips, four moss carpets and four soils, the two atlases of what lies
-buried, and the four kinds of leaves' canopy strips and leaf fills, about 3.4 MB); the download starts when the mode's
+buried, the plants' and the mushrooms' atlases, and the four kinds of leaves' canopy strips and leaf fills, about
+4.1 MB); the download starts when the mode's
 code loads and shows its byte count on the boot screen. Trees come one per page, each with a relief page beside it
 (normal, depth: see `scripts/forest/README.md`, step 15), so a forest fetches only its own trunks (about 0.3 MB each,
 1.5–2.4 MB for 5–8 different ones), at RUN with the rest's byte count, and an edit's new trunks before it eases in.

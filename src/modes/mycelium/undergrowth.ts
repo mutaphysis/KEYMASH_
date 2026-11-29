@@ -1,0 +1,334 @@
+// What grows out of MYCELIUM_'s moss (after mycelium/15-undergrowth): clumps of the library's plants (ferns, grasses,
+// bilberry, bramble, heather, holly, a young spruce, wood sorrel…) along the floor and a few on the hill behind, and
+// mushrooms where the mycelium comes up under the moss (hyphae.ts: rises). A mushroom comes up once the strand under
+// it has reached the moss, opens, stands, rots and comes back somewhere near: the net fruiting. Pure and DOM-free:
+// where everything stands is read once per slice (world.ts: PLANTS, MUSHROOMS); how it sways, how far it has browned
+// with the season and where a mushroom is in its life are worked out each frame (layers/growth.ts, lifeAt).
+import { frames, sequences } from './assets/manifest.json';
+import { heightAt, ridgeAt } from './ground';
+import type { Terrain } from './ground';
+import type { Surface } from './space';
+import type { Tree } from './trees';
+
+export type GrowthFrame = keyof typeof frames;
+
+export interface Plant {
+  /** the picture in the plants atlas */
+  frame: GrowthFrame;
+  /** where its foot stands: x in the world; on the hill behind the floor or on the floor itself */
+  x: number;
+  hill: boolean;
+  /** times its size in the library, mirrored, leaning (radians, counter-clockwise) */
+  scale: number;
+  flip: boolean;
+  tilt: number;
+  /** how far the wind bends its top (0 a stiff holly … 1 a grass), and its own phase in the wind */
+  sway: number;
+  phase: number;
+  /** how far it browns with the season (0 an evergreen … about 1 a grass), and whether it is gone in winter */
+  turns: number;
+  summer: boolean;
+}
+
+export interface Shroom {
+  /** an index into SHROOMS */
+  kind: number;
+  /** where it first comes up; each life after that a little to the side (lifeAt) */
+  x: number;
+  scale: number;
+  flip: boolean;
+  /** seconds into its slice's life that its first life starts (after the net has reached the moss under it), and
+   * how long it stands grown */
+  delay: number;
+  hold: number;
+  /** its own random stream for its later lives */
+  seed: number;
+}
+
+/** at most this many plants and mushrooms (the layer's buffers hold this many) */
+export const PLANTS_MAX = 140;
+export const SHROOMS_MAX = 40;
+
+/** a plant of the library: its frame, how much larger it is drawn, how it sways, how far it browns in autumn, whether
+ * it is gone in winter */
+interface Kind {
+  frame: GrowthFrame;
+  size: [number, number];
+  sway: number;
+  turns: number;
+  summer: boolean;
+}
+
+const K = (frame: GrowthFrame, size: [number, number], sway: number, turns: number, summer = false): Kind => ({
+  frame,
+  size,
+  sway,
+  turns,
+  summer,
+});
+
+/** clumps of plants that grow together; a clump takes its plants from one of these */
+const CLUMPS: Kind[][] = [
+  // a fern brake: the big fern, single fronds, an unrolling fiddlehead, wood sorrel at their feet
+  [
+    K('bushes/02', [1.25, 1.6], 0.55, 1),
+    K('plants/03', [1.5, 1.9], 0.7, 1),
+    K('plants/04', [1.2, 1.45], 0.4, 1, true),
+    K('plants/06', [1, 1.2], 0.3, 0.6),
+    K('plants/05', [1, 1.15], 0.3, 0.6),
+  ],
+  // grasses and rushes, a horsetail
+  [
+    K('plants/08', [1.3, 1.7], 1, 1),
+    K('plants/02', [1.2, 1.5], 0.9, 1),
+    K('plants/00', [1.2, 1.5], 1, 1),
+    K('plants/01', [1.2, 1.5], 1, 1),
+    K('plants/10', [1.3, 1.6], 0.5, 1, true),
+  ],
+  // the shrubs: bilberry, bramble, heather, now and then holly or a young spruce
+  [
+    K('bushes/00', [0.85, 1.1], 0.35, 0.8),
+    K('bushes/01', [0.9, 1.15], 0.35, 0.45),
+    K('bushes/07', [0.9, 1.1], 0.3, 0.2),
+    K('bushes/03', [0.85, 1.15], 0.18, 0),
+    K('bushes/04', [1, 1.35], 0.25, 0),
+  ],
+  // the litter of the floor: a mossy stump with ferns, a seedling, sorrel, a dandelion, bare twigs, an anemone
+  [
+    K('bushes/06', [0.95, 1.2], 0.12, 0.3),
+    K('plants/09', [1.1, 1.35], 0.5, 1),
+    K('plants/06', [1, 1.2], 0.3, 0.6),
+    K('plants/07', [1, 1.2], 0.25, 0.7, true),
+    K('bushes/05', [0.9, 1.15], 0.2, 0),
+    K('plants/11', [1.05, 1.25], 0.6, 1, true),
+  ],
+];
+
+/** the mushrooms: their life sequences in the mushrooms atlas (grow: button to open cap; decay: open cap to rot), how
+ * much larger they are drawn, how many stand in a troop at most, and how likely each fruits in the seasons (summer,
+ * turning, autumn's peak, winter) */
+export const SHROOMS = [
+  { name: 'amanita', size: [1.3, 1.7], troop: 3, seasons: [0.3, 1, 1, 0] },
+  { name: 'porcini', size: [1.4, 1.8], troop: 3, seasons: [0.6, 1, 0.8, 0] },
+  { name: 'parasol', size: [1.15, 1.45], troop: 2, seasons: [0.4, 1, 0.6, 0] },
+  { name: 'inkcap', size: [1.5, 1.9], troop: 4, seasons: [0.5, 1, 1, 0.5] },
+  { name: 'bonnets', size: [1.7, 2.1], troop: 2, seasons: [0.4, 1, 1, 0.7] },
+  { name: 'ghost', size: [1.8, 2.2], troop: 2, seasons: [0.3, 1, 1, 0.4] },
+].map((s) => ({
+  ...s,
+  size: s.size as [number, number],
+  grow: sequences[`life-${s.name}.grow` as keyof typeof sequences] as GrowthFrame[],
+  decay: sequences[`life-${s.name}.decay` as keyof typeof sequences] as GrowthFrame[],
+}));
+
+/** how likely a place where the net comes up fruits, by season (summer, turning, autumn's peak, winter): the wood
+ * fruits most in autumn, hardly in winter */
+const FRUITS = [0.5, 0.9, 1, 0.3];
+
+/** a mushroom's life, seconds: coming up through its grow frames, then (after it has stood `hold`) rotting through its
+ * decay frames and sinking away, gone a while, then the next one comes up a little to the side */
+export const GROW = 9;
+export const DECAY = 7;
+const GONE = [6, 16] as const;
+/** how far from where it first came up a later one may come up (view units) */
+const WANDER = 70;
+/** seconds after the net has reached the moss that a troop's first mushroom starts to come up: the strand spreads
+ * under it first */
+const FRUIT_LAG: readonly [number, number] = [0.8, 2.5];
+
+/** the floor's clumps: one per this many view units, give or take */
+const CLUMP_SPACING = 115;
+/** plants on the hill behind: about one per this many view units where it shows over the floor (by HILL_CLEAR) */
+const HILL_SPACING = 260;
+const HILL_CLEAR = 35;
+/** they stand this much smaller than on the floor: further back */
+export const HILL_SHRINK = 0.72;
+/** a plant keeps clear of a trunk's middle by this much (times the tree's scale): it would only stand hidden behind it */
+const TRUNK_CLEAR = 45;
+/** how wide a plant's and a mushroom's foot takes the floor (view units either side, times its scale) */
+const PLANT_FOOT = 12;
+const SHROOM_FOOT = 8;
+
+/** what a season's weight is between its four values (summer, turning, autumn's peak, winter), 0 … 3 */
+function bySeason(w: readonly number[], season: number): number {
+  const s = Math.max(0, Math.min(3, season));
+  const i = Math.min(2, Math.floor(s));
+  return w[i]! + (w[i + 1]! - w[i]!) * (s - i);
+}
+
+/** how far the season browns what turns: green in summer, the most at autumn's peak, still dry in winter */
+export function browned(season: number): number {
+  return Math.min(1, Math.max(0, (season - 0.4) / 1.6)) * (season > 2.6 ? 0.85 : 1);
+}
+
+/** how much of a summer plant stands in `season`: gone in winter */
+export function summerShows(season: number): number {
+  const k = Math.min(1, Math.max(0, (season - 2.45) / 0.3));
+  return 1 - k * k * (3 - 2 * k);
+}
+
+/**
+ * The plants of a forest: `r` its own random stream, the trees standing in it, its terrain (the hill behind: where it
+ * clears the floor a few plants stand on it), the world's sides x0 … x1. Each floor plant takes its foot's room on
+ * the floor (`surface`).
+ */
+export function readPlants(r: () => number, trees: readonly Tree[], terrain: Terrain, surface: Surface, x0: number, x1: number): Plant[] {
+  const span = (a: number, b: number) => a + (b - a) * r();
+  const clear = (x: number) => trees.every((t) => Math.abs(t.x - x) > TRUNK_CLEAR * t.scale);
+  const hillShows = (x: number) => ridgeAt(terrain, x) - heightAt(terrain, x) > HILL_CLEAR;
+  const plant = (k: Kind, x: number, hill: boolean, shrink: number): Plant => ({
+    frame: k.frame,
+    x,
+    hill,
+    scale: span(...k.size) * shrink * (hill ? HILL_SHRINK : 1),
+    flip: r() < 0.5,
+    tilt: span(-0.06, 0.06),
+    sway: k.sway * span(0.8, 1.2),
+    phase: span(0, 6.3),
+    turns: k.turns * span(0.75, 1.15),
+    summer: k.summer,
+  });
+
+  const plants: Plant[] = [];
+  // the hill: single plants, smaller, where it clears the floor
+  for (let x = x0 + span(0, HILL_SPACING); x < x1 && plants.length < PLANTS_MAX / 5; x += HILL_SPACING * span(0.6, 1.4)) {
+    if (!hillShows(x) || r() < 0.25) continue;
+    const c = CLUMPS[Math.floor(r() * CLUMPS.length)]!;
+    plants.push(plant(c[Math.floor(r() * c.length)]!, x, true, 1));
+  }
+  // the floor: clumps of a kind, 1–6 plants each, the biggest at its middle drawn first, smaller ones around it in
+  // front; a gap now and then, so the moss shows bare too
+  for (let x = x0 + span(0, CLUMP_SPACING); x < x1; x += CLUMP_SPACING * span(0.65, 1.5)) {
+    if (r() < 0.15) continue;
+    const c = CLUMPS[Math.floor(r() * CLUMPS.length)]!;
+    const n = 1 + Math.floor(r() ** 1.2 * 6);
+    for (let i = 0; i < n && plants.length < PLANTS_MAX; i++) {
+      const px = x + (i === 0 ? 0 : span(-70, 70));
+      if (px < x0 || px > x1 || !clear(px)) continue;
+      // the first is the clump's main plant (one of its first two kinds: the big ones), the rest anything of it
+      const k = i === 0 ? c[Math.floor(r() * Math.min(2, c.length))]! : c[Math.floor(r() * c.length)]!;
+      const p = plant(k, px, false, i === 0 ? 1 : span(0.75, 0.95));
+      plants.push(p);
+      surface.claim('plant', 'plants', px - PLANT_FOOT * p.scale, px + PLANT_FOOT * p.scale);
+    }
+  }
+  return plants;
+}
+
+/**
+ * The mushrooms of a forest: a troop of one kind where its net comes up (`rises`, hyphae.ts), as the forest's season
+ * has them (many in autumn, a few in summer, hardly any in winter; each kind in its own seasons). A troop's first
+ * mushroom starts to come up a moment after the strand under it reached the moss, the others a little after it,
+ * beside it, never on a trunk's foot. Each takes its foot's room on the floor (`surface`).
+ */
+export function readShrooms(
+  r: () => number,
+  rises: readonly { x: number; birth: number }[],
+  season: number,
+  surface: Surface,
+  x0: number,
+  x1: number,
+): Shroom[] {
+  const span = (a: number, b: number) => a + (b - a) * r();
+  const shrooms: Shroom[] = [];
+  const fruits = bySeason(FRUITS, season);
+  for (const rise of [...rises].sort((a, b) => a.birth - b.birth)) {
+    if (shrooms.length >= SHROOMS_MAX) break;
+    if (r() >= fruits) continue;
+    // a kind of the season: weighed by how likely each fruits now (in deep winter some kinds don't)
+    const weights = SHROOMS.map((k) => bySeason(k.seasons, season));
+    const sum = weights.reduce((s, w) => s + w, 0);
+    if (sum <= 0) continue;
+    let pick = r() * sum;
+    const kind = Math.max(
+      0,
+      weights.findIndex((w) => (pick -= w) < 0),
+    );
+    const k = SHROOMS[kind]!;
+    const n = Math.min(SHROOMS_MAX - shrooms.length, 1 + Math.floor(r() * k.troop));
+    const delay = rise.birth + span(...FRUIT_LAG);
+    for (let i = 0; i < n; i++) {
+      // the biggest at the rise, the others either side of it
+      const x = rise.x + (i === 0 ? 0 : span(18, 45) * (i % 2 ? 1 : -1) * Math.ceil(i / 2));
+      const scale = span(...k.size) * (i === 0 ? 1 : span(0.6, 0.85));
+      const foot = SHROOM_FOOT * scale;
+      if (x - foot < x0 || x + foot > x1 || !surface.free(x - foot, x + foot, ['trunk'])) continue;
+      surface.claim('mushroom', 'mushrooms', x - foot, x + foot);
+      shrooms.push({
+        kind,
+        x,
+        scale,
+        flip: r() < 0.5,
+        delay: delay + (i === 0 ? 0 : span(0.8, 4)),
+        hold: span(25, 45),
+        seed: Math.floor(r() * 2 ** 31),
+      });
+    }
+  }
+  return shrooms;
+}
+
+/** a mushroom at a moment: two frames of its life and how far it has gone from the first to the second, where it
+ * stands, and how far it has sunk back into the moss (0 standing … 1 gone); null while none is there */
+export interface Life {
+  a: GrowthFrame;
+  b: GrowthFrame;
+  k: number;
+  x: number;
+  sink: number;
+}
+
+/** a small hash of a life's number: where it comes up and how long it waits */
+function hashed(seed: number, n: number): number {
+  let h = Math.imul(seed ^ Math.imul(n + 1, 0x9e3779b1), 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return (h >>> 0) / 2 ** 32;
+}
+
+/**
+ * Mushroom m at `t` seconds into its slice's life: before its delay nothing, then lives one after the other, each
+ * grow → stand → decay → gone a while, the next a little to the side. `still` (reduced motion): it stands grown.
+ */
+export function lifeAt(m: Shroom, t: number, still: boolean): Life | null {
+  const k = SHROOMS[m.kind]!;
+  const grown = k.grow[k.grow.length - 1]!;
+  if (still) return { a: grown, b: grown, k: 0, x: m.x, sink: 0 };
+  let s = t - m.delay;
+  if (s < 0) return null;
+  // each life its own length: how long it waits before the next comes up
+  let n = 0;
+  for (;;) {
+    const gone = GONE[0] + (GONE[1] - GONE[0]) * hashed(m.seed, n);
+    const life = GROW + m.hold + DECAY + gone;
+    if (s < life) break;
+    s -= life;
+    n++;
+  }
+  const x = n === 0 ? m.x : m.x + (hashed(m.seed, n + 1000) * 2 - 1) * WANDER;
+  // frames are held, then cross over in the last 40 % of their time: a growing mushroom, not a slow dissolve
+  const play = (seq: GrowthFrame[], u: number) => {
+    const f = Math.min(seq.length - 1, Math.max(0, u * (seq.length - 1)));
+    const i = Math.min(seq.length - 2, Math.floor(f));
+    const w = Math.min(1, Math.max(0, (f - i - 0.6) / 0.4));
+    return { a: seq[i]!, b: seq[i + 1]!, k: w * w * (3 - 2 * w) };
+  };
+  if (s < GROW) return { ...play(k.grow, s / GROW), x, sink: 0 };
+  s -= GROW;
+  if (s < m.hold) return { a: grown, b: grown, k: 0, x, sink: 0 };
+  s -= m.hold;
+  if (s < DECAY) {
+    // the rot plays out over most of it, then the remains sink into the moss
+    const u = s / DECAY;
+    return { ...play(k.decay, Math.min(1, u / 0.75)), x, sink: Math.max(0, (u - 0.75) / 0.25) };
+  }
+  return null;
+}
+
+/** how much of a forest has fruited at `t` seconds into its life: the share of its mushrooms whose first one has
+ * come up whole (1 without any) */
+export function fruited(shrooms: readonly Shroom[], t: number): number {
+  if (!shrooms.length) return 1;
+  return shrooms.filter((m) => t >= m.delay + GROW).length / shrooms.length;
+}

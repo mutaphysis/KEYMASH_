@@ -10,8 +10,9 @@
 // most one forest is drawn whole at a time. Pure and DOM-free: what it moves is the renderer's (Forest), what it
 // reads next comes from its loader (the player: the ground, its trunks downloaded), so the tests drive it with fakes.
 //
-//   growing    the slice shown grows. At PREFETCH of its net the next slice is read, standing on the front row. Full
-//              for FULL_DWELL, and shown STAY at least, it moves on; moveOn (dev builds: the Space key) at once. An
+//   growing    the slice shown grows. At PREFETCH of its net the next slice is read, standing on the front row. Once
+//              the net is whole and its mushrooms have come up ('growth.fruit'), FULL_DWELL more, and shown STAY at
+//              least, it moves on; moveOn (dev builds: the Space key) at once. An
 //              edit, once the typing has paused for EDIT_SETTLE: its forest is read, the front row sinks into the mist
 //              (EDIT_MIST), comes back as that forest and clears, and it moves on
 //   rising     the camera rises by LIFT of the view, so the floor is near the view's bottom, turns to the gap and
@@ -259,7 +260,9 @@ export class Director<S extends Shown> {
     const cur = f.current;
     if (!cur) return;
     const cover = cur.metrics.get('hyphae.coverage') ?? 0;
-    this.full = cover >= 1 ? this.full + dt : 0;
+    // ripe: the net whole and fruiting where it came up (a forest without mushrooms reports none: ripe with its net)
+    const ripe = cover >= 1 && (cur.metrics.get('growth.fruit') ?? 1) >= 1;
+    this.full = ripe ? this.full + dt : 0;
     // what comes next: an edit's text once its typing has paused, else the next slice once the net is past PREFETCH
     let n: Next | null = null;
     if (this.wanted !== null) {

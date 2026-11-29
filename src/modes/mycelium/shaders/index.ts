@@ -27,6 +27,7 @@ const HEAD = [
 const LIT = {
   // layers
   ridge: ['ridge.vert', 'ridge.frag'],
+  growth: ['growth.vert', 'growth.frag'],
   ground: ['ground.vert', 'ground.frag'],
   tree: ['tree.vert', 'tree.frag'],
   buried: ['buried.vert', 'buried.frag'],
