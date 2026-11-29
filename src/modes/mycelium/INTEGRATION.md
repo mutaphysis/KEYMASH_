@@ -431,7 +431,7 @@ the demos and the feedback so far. Each item is described here once; §11 only o
 | F6 | **03 rays + 19 flecks** as one sun | M | high | A1, A6 | |
 | F7 | **12 rain** | M | high | A1, A2, A6 | |
 | F8 | **17 snow** (pack on `topAt`) | M–L | high | A1, A2, A6 | |
-| F9 | **20 ground fog** (also the transition's medium) | S–M | medium–high; 1.4 ms | A1; feeds A5 | |
+| F9 | **20 ground fog** (also the transition's medium) | S–M | medium–high; 1.4 ms | A1; feeds A5 | done, awaiting review: `layers/fog.ts` (20's three veils on the climate's `fog`: `floor.back`, the first front tree's `tree.behind`, `floor.front`; banks by the fog, on the one wind's drift and clock, lit by the shade map, `uSunStrength`, `uSunDir`, the sky's glow; nothing without fog); `fog.glsl` the banks, one look with the far rows' mist (user, 29 Nov: the handover's mist is drawn with F9's banks, no extra fog over the forest on a journey): `farMist` on coarse banks (no churn, no streaks: +0.1 ms calm), a row sinking (`uMist`) sinks into banks rising over it; `FOG_AIR` a full Air (user: light and tint too), `FOG_THICK` 0.35. Fog texts +1.2–1.5 ms a frame (the veils 1.0–1.4 ms), calm within noise |
 | F10 | **02 falling leaves + crown sway** | M | medium–high | A2 | |
 | F11 | **07 groundwater** | M–L | medium | A4 | |
 | F12 | **14 dew webs** | S–M | low–medium (a find) | — | |
@@ -456,8 +456,8 @@ calm pixels: `bun scripts/perf.ts --label base` before, `--label after --compare
 with `KEYMASH_-mycelium-demos/capture.ts` (copied to `scripts/capture-demo.ts`, never committed).
 
 **Queue (picked by the user):** A1, A2, A3, F3, F1, A5 done and reviewed (F3's polish awaiting review; F1's and the
-director's timing may be retuned for a dramatic story) → **F2 done, awaiting review**. Suggested next: F4 night and
-fireflies (the foxfire glow), then A6 with the weather (F6, F7, F8).
+director's timing may be retuned for a dramatic story); F2 done, awaiting review → **F9 done, awaiting review**.
+Suggested next: F4 night and fireflies (the foxfire glow, the `DAY` air), then A6 with the weather (F6, F7, F8).
 
 **Branches:** `mycelium/integration`; `mycelium/01…20-*`, the original feature branches, reference only (ported item
 by item; their worktrees and demos stay until their item is done).

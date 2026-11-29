@@ -33,6 +33,6 @@ void main() {
   float fog = clamp(vLook.z * (0.85 + 0.3 * vDown), 0.0, 1.0);
   fog = mix(fog, 1.0, 1.0 - smoothstep(0.0, 0.4, vDown));
   fog = mix(fog, 1.0, farMist(vRow, vRow.y - vGround, vLook.x));
-  fog = mix(fog, 1.0, uMist);
+  fog = mix(fog, 1.0, farSunk(uMist));
   o = vec4(mix(rgb, skyBehind(vScreen), fog) * a, a);
 }

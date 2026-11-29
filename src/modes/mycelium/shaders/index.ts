@@ -64,17 +64,20 @@ const PROGRAMS = {
   farFloor: ['farfloor.vert', 'farfloor.frag'],
   ...LIT,
   ...WEATHER,
+  // the ground fog: a band of the view per veil, at its depth (layers/fog.ts VEILS)
+  fog: ['fog.vert', 'fog.frag'],
   // slice.ts: bakes a layer of the shade map (full screen over the world)
   shade: ['screen.vert', 'shade.frag'],
   // render.ts: a part of a slice laid over the picture with its opacity
   fade: ['screen.vert', 'fade.frag'],
   // render.ts
   post: ['screen.vert', 'post.frag'],
-  // debug: mesh edges, the far trees' and floors' edges (placed by their rows' depth), and the full-screen triangle's
-  // edges, flat colour
+  // debug: mesh edges, the far trees' and floors' edges (placed by their rows' depth), the fog veils' bands, and the
+  // full-screen triangle's edges, flat colour
   wire: ['wire.vert', 'wire.frag'],
   wireFar: ['far.vert', 'wire.frag'],
   wireFarFloor: ['farfloor.vert', 'wire.frag'],
+  wireFog: ['fog.vert', 'wire.frag'],
   wireScreen: ['screen.vert', 'wire.frag'],
 } satisfies ProgramTable;
 

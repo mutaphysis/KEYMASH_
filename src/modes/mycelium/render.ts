@@ -8,6 +8,8 @@
 //            on the far floors                                                                 layers/sky.ts
 //   far      the far woods: the forest's own trunks in rows further back, fading into the sky  layers/far.ts
 //   ridge    a mossy hill behind the floor                                                      layers/ridge.ts
+//   fog      ground fog, three veils: in front of the hill, between the trees further back and those in front,
+//            over the front moss                                                                layers/fog.ts
 //   ground   the moss-and-soil strip along the curve over the soil horizons (one mesh)          layers/ground.ts
 //   forest   tree by tree from the back (trees.ts, crown.ts): its crown's pieces behind its trunk, the trunk
 //            (layers/trunks.ts), the rest; each piece the canopy strip hanging along a U with the leaf fill for its
@@ -41,6 +43,7 @@ import type { LayerKind, RGBA, Shared, View, WireMaterial } from './layer';
 import { SkyKind } from './layers/sky';
 import { FarKind } from './layers/far';
 import { RidgeKind } from './layers/ridge';
+import { FogKind } from './layers/fog';
 import { GrowthKind } from './layers/growth';
 import { GroundKind } from './layers/ground';
 import { TrunkKind } from './layers/trunks';
@@ -149,13 +152,14 @@ export class ForestRenderer {
   };
   /** the climate as it is now, one for every slice, stepped toward the current slice's text each frame */
   private climate: ClimateNow | null = null;
-  /** the kinds of layers, in the order they draw at one anchor; the trunks' also keep their textures, which the far
-   * woods and the roots' bark use too */
+  /** the kinds of layers, in the order they draw at one anchor (the fog's veils before the plants and mushrooms that
+   * stand in them); the trunks' also keep their textures, which the far woods and the roots' bark use too */
   private trunks = new TrunkKind();
   private kinds: LayerKind[] = [
     new SkyKind(),
     new FarKind(this.trunks),
     new RidgeKind(),
+    new FogKind(),
     new GrowthKind(),
     new GroundKind(this.common),
     new RootKind(this.trunks),

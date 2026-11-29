@@ -28,12 +28,14 @@ export type RGBA = [number, number, number, number];
  *   soil.roots   roots, over the soil and its holes
  *   soil.fungi   hyphae, over the roots they sheath
  *   air.back     in the air and on the floor behind every tree, behind every canopy piece: god rays, rain and snow
- *                (their pass behind the leaves), leaves falling behind, sheet webs, fog's middle veil
+ *                (their pass behind the leaves), leaves falling behind, sheet webs
  *   tree.*       the forest, tree by tree from the back (crown.ts sorts them, forestOrder steps through them): each
  *                tree's canopy pieces behind its trunk, then `tree.behind`, `tree.trunk` (the trunks), `tree.front`,
  *                then its other pieces. The three share the trunk's depth: drawn in that order, all hidden by the
- *                pieces in front of the trunk (a snail on the bark, a beetle at its foot). Called once per tree
- *   floor.front  on the floor in front of every tree: logs, molehills, cast heaps, walkers out in the open
+ *                pieces in front of the trunk (a snail on the bark, a beetle at its foot; at the first tree in front,
+ *                fog's middle veil, between the trees further back and those in front). Called once per tree
+ *   floor.front  on the floor in front of every tree: logs, molehills, cast heaps, walkers out in the open, fog's
+ *                near veil
  *   soil.front   in the soil in front of everything rooted in it: what lies buried, worms, the mole. It comes after
  *                the trunks because their feet are sunk into the floor and painted as the floor below it
  *                (shaders/tree.frag): a stone lying in the soil there must cover the foot, not hide behind it. Its

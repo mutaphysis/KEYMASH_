@@ -197,6 +197,10 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   - `ridge.ts`; `ground.ts` (also owns the floor's shared uniforms: strip, soils, moss carpets; `uGroundAt` per
     slice); `trunks.ts` (`TrunkKind`: the trunks' pictures, counted textures; `treeAt()`, `HAZE`); `buried.ts`
     (`PASS`).
+  - `fog.ts` — `FogKind`: the ground fog's three `VEILS` as thick as `climate.fog` (none without it), each a band
+    across the view (fog.vert) at its anchor: `floor.back`, the first front tree's `tree.behind` (`FOG_BACK`; at
+    `floor.front` without one), `floor.front`; banks `BANK` high by the fog; its noise seeded by the ground's drift;
+    `wireFog` outlines the bands drawn.
   - `roots.ts` — `RootKind`, given the trunks' kind (the bark is each tree's trunk picture): one `Ribbons` of every
     root with caps (`aEnds`: roots.frag fades a fork in out of its parent), built at the shadow's reach; shadow pass
     whole, then the bark per tree from the back (`trisOf` its lines), narrowed in roots.vert.
@@ -228,8 +232,11 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   - `air` (the air's colour at a height: sky and haze); `sky` (`skyAt(screen, world)`: the air toward a glow where
     `uSunDir` points, as strong as `uSunStrength`, the moon's by night; a mist band along the furthest far floor
     (`FAR_BACK`), its crest rounded (`MIST_CREST`) so its falloffs above and below meet without a crease, drifting
-    with `uWindDrift`, thicker in `uFog`); `far` (what the far trunks and floors share: `skyBehind`, the sky's own
-    texels from `uSky`; `farMist`, the mist lying on a row's floor; `uMist`, a row's own); `fardepth` (`farDepth`, a
+    with `uWindDrift`, thicker in `uFog`); `fog` (`fogBank`: the ground fog's banks at a point, its height over the
+    level it settles to, on `uWindTime` and a drift the caller takes from `uWindDrift`; `fogReach` how high one
+    shows; fog.frag lights it, far.glsl's `farMist` lays it over the far rows); `far` (what the far trunks and floors
+    share: `skyBehind`, the sky's own texels from `uSky`; `farMist`, the ground fog's banks on a row's floor, rising
+    over a row sinking in its `uMist`; `farSunk`, the last of the way gone evenly); `fardepth` (`farDepth`, a
     row's depth now, `uForward` closer; `farBlur`, `farFog` by depth, none at 1; `farLift`, `FAR_LIFT` from depth 2
     back, none at 1).
   - `soil` (horizons), `mossfill` (hex-tiled moss carpets), `strip` (a ground strip in 1D Voronoi cells, no mirror
