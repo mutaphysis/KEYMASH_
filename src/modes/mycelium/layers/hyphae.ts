@@ -1,11 +1,13 @@
 // The mycelium (hyphae.ts) at the `soil.fungi` anchor, over the roots it sheathes: a ribbon per strand (ribbon.ts),
 // as wide as its thread and glow, growing in by the time each point grows at on its slice's clock. It reports how
-// much of the net has grown ('hyphae.coverage'): what decides when the forest moves on (integration.md §9).
+// much of the net has grown ('hyphae.coverage'): what decides when the forest moves on (integration.md §9). Where the
+// net comes up and fruits, light builds up along the cord toward the moment its mushroom comes up (uFruit: when, per
+// rise, from the slice's mushrooms).
 import type { RGB } from '../climate';
 import type { Ground } from '../ground';
-import { HYPHA_STRIDE, HYPHAE_POINTS, HYPHAE_STRANDS, coverage } from '../hyphae';
+import { HYPHA_STRIDE, HYPHAE_POINTS, HYPHAE_STRANDS, RISES, coverage } from '../hyphae';
 import { Ribbons } from '../ribbon';
-import { HYPHAE, partOf } from '../world';
+import { HYPHAE, MUSHROOMS, partOf } from '../world';
 import type { GL } from '../../../engine/gl';
 import { ribbonMesh, uploadRibbons } from '../gl';
 import type { RibbonMesh } from '../gl';
@@ -52,7 +54,12 @@ class HyphaeLayer implements Layer {
     r.clear();
     for (const [first, count] of net.strands) if (r.add(g, net.pts, first, count, { widen: 1, pad: GLOW }) < 0) break;
     if (gl && this.mesh) uploadRibbons(gl, this.mesh, r);
+    // when each rise fruits: its first mushroom's start (-1: it doesn't)
+    this.fruit.fill(-1);
+    for (const m of partOf(g, MUSHROOMS)) this.fruit[m.rise] = this.fruit[m.rise]! < 0 ? m.delay : Math.min(this.fruit[m.rise]!, m.delay);
   }
+  /** per rise (hyphae.ts rises), the second of its slice's life its mushroom starts to come up, or -1 */
+  private fruit = new Float32Array(RISES);
 
   /** how much has grown: all of it at once with reduced motion */
   frame(f: FrameCtx): void {
@@ -71,6 +78,7 @@ class HyphaeLayer implements Layer {
       uThread: THREAD,
       uGlow: LIGHT,
       uSap: SAP,
+      uFruit: this.fruit,
       uGlowPad: GLOW,
     });
     gl.bindVertexArray(this.mesh.tris);

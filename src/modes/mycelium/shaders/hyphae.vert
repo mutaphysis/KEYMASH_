@@ -16,6 +16,7 @@ layout(location = 9) in float aSeed;   // the strand's own number, 0 … 1
 layout(location = 10) in float aLink;  // 1 on a link between two trees
 layout(location = 11) in float aMoss;  // how deep the moss reaches above it
 layout(location = 12) in float aLead;  // how far its strand fades in from its start (view units of path)
+layout(location = 13) in float aRise;  // which place the net comes up at it leads to (1 + index; 0 none)
 
 uniform float uGlowPad; // how far the glow reaches past the thread: the ribbon was built that much wider
 
@@ -32,6 +33,7 @@ flat out float vWidth;
 flat out float vSeed;
 flat out float vHalf;
 flat out float vLead;
+flat out float vRise;
 
 void main() {
   vWorld = aPos;
@@ -47,5 +49,6 @@ void main() {
   vSeed = aSeed;
   vHalf = aRadius + uGlowPad;
   vLead = aLead;
+  vRise = aRise;
   gl_Position = toClip(aPos);
 }

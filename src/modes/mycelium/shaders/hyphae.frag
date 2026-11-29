@@ -4,7 +4,10 @@
 // what the net carries. On a link between two trees the beads come in a warm train of sap, all the way from the
 // feeding tree to the fed one (the link's arc runs so, hyphae.ts): what the wood wide web trades. Premultiplied: the
 // thread covers the soil, lit as something in it (lit()); the glow is light of its own, added (alpha 0). Strands
-// fade in under the moss and out deep down, where the soil goes dark.
+// fade in under the moss and out deep down, where the soil goes dark. Where the net comes up and fruits (hyphae.ts:
+// a cord swelling up to just under the moss, a knot of short threads at its top), light builds up along the cord in
+// the seconds before its mushroom comes up, beads running up it ever faster and brighter, a flash as the mushroom
+// breaks the moss, then a quiet flow into it; the cord and its knot stay in sight right up under the moss.
 
 #include "env.glsl"
 #include "ribbon.glsl"
@@ -22,12 +25,14 @@ flat in float vWidth;
 flat in float vSeed;
 flat in float vHalf;
 flat in float vLead;
+flat in float vRise;
 
 uniform float uGrow;  // seconds the net has been growing: points born later aren't there yet
 uniform float uTime;  // seconds, for the pulses
 uniform float uPulse; // how bright the pulses are (0 with reduced motion)
 uniform vec3 uThread; // the threads' colour
 uniform vec3 uGlow;   // the glow's colour
+uniform float uFruit[HYPHA_RISES]; // per place the net comes up: the second its mushroom starts to come up (-1: none)
 uniform vec3 uSap;    // the links' beads' colour
 
 out vec4 o;
@@ -40,6 +45,15 @@ const float BEAD_LONG = 0.14;
 const float SAP = 120.0;
 const float FLOW = 0.75;
 const float SAP_LONG = 0.32;
+/** the build-up up a cord to its mushroom: how many seconds ahead it starts, its beads' period along the cord (view
+ * units), their speed (periods a second), how many periods they rush on as it nears, their length (share of a
+ * period), and how bright the flow stays once the mushroom is up */
+const float BUILD = 3.5;
+const float CLIMB = 90.0;
+const float CLIMB_RUN = 0.6;
+const float CLIMB_RUSH = 4.0;
+const float CLIMB_LONG = 0.3;
+const float FEED = 0.4;
 
 /** a bead `share` of a period long at the start of each period: a smooth swell, rising as softly as it falls */
 float swell(float wave, float share) {
@@ -77,10 +91,25 @@ void main() {
   float bead = fract(flow);
   float sap = uPulse * vLink * swell(bead, SAP_LONG);
   sap *= 0.35 + 0.65 * step(0.3, hash12(vec2(floor(flow), 5.0)));
+  // up a cord to where it fruits: from BUILD seconds before its mushroom comes up, beads run up it and out into its
+  // knot, faster and brighter as the moment nears (the rush is eased in, so they never jump back); a flash as it
+  // comes up; then a slow, quiet flow into it
+  float rise = 0.0;
+  int ri = min(int(vRise + 0.5), HYPHA_RISES) - 1;
+  float fruit = ri >= 0 ? uFruit[ri] : -1.0;
+  if (fruit >= 0.0) {
+    float u = uGrow - fruit;
+    float k = smoothstep(-BUILD, 0.0, u);
+    float beads = swell(fract(vArc / CLIMB - (CLIMB_RUN * uGrow + CLIMB_RUSH * k * k)), CLIMB_LONG);
+    float flash = u >= 0.0 ? exp(-u * 2.5) : 0.0;
+    rise = uPulse * (beads * (u < 0.0 ? 1.6 * k : FEED) + 1.4 * flash);
+  }
 
   // out of the moss above, into the dark deep down (dim, never gone: the loose strands below the net stay in sight);
   // in from the strand's start where it fades in at all (softly where it leaves a root; a fork is joined, none)
-  float fade = smoothstep(vMoss - 20.0, vMoss + 50.0, vDepth) * mix(1.0, 0.55, smoothstep(300.0, 850.0, vDepth));
+  // a cord and its knot right up under the moss: they are where the net comes up
+  float fade = (vRise > 0.5 ? smoothstep(vMoss - 25.0, vMoss + 5.0, vDepth) : smoothstep(vMoss - 20.0, vMoss + 50.0, vDepth)) *
+    mix(1.0, 0.55, smoothstep(300.0, 850.0, vDepth));
   if (vLead > 0.0) fade *= smoothstep(0.0, vLead, vAlong);
   float a = clamp(thread + fuzz, 0.0, 1.0) * fade * 0.85;
   Surface s = surface(vec4(uThread * a, a), SOIL, vWorld, vDepth, px);
@@ -90,5 +119,7 @@ void main() {
   glow += uThread * fade * halo * 0.05 * min(vWidth, 2.0);
   // a link glows a little warmer all along, its beads bright
   glow += uSap * fade * (halo * (0.12 * vLink + 1.3 * sap) + thread * 1.6 * sap);
+  // the build-up toward a mushroom, in the glow's own colour
+  glow += uGlow * fade * rise * (1.2 * halo + 1.1 * thread);
   o = vec4(rgb + glow, a);
 }

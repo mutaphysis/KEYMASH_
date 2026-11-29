@@ -43,9 +43,10 @@ test('mushrooms: only where the net comes up, after it has, clear of the trunksâ
     if (shrooms.length) fruiting++;
     for (const m of shrooms) {
       expect(SHROOMS[m.kind]).toBeDefined();
-      // within a troop's reach of a rise, coming up only after the net has reached the moss there
-      const rise = rises.find((r) => Math.abs(r.x - m.x) <= 100);
+      // fruiting at its rise, within a troop's reach, coming up only after the net has reached the moss there
+      const rise = rises[m.rise];
       expect(rise).toBeDefined();
+      expect(Math.abs(rise!.x - m.x)).toBeLessThanOrEqual(100);
       expect(m.delay).toBeGreaterThan(rise!.birth);
       expect(w.surface.at(m.x).some((c) => c.kind === 'trunk')).toBe(false);
       expect(w.surface.at(m.x).some((c) => c.kind === 'mushroom')).toBe(true);

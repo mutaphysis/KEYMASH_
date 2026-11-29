@@ -2,6 +2,7 @@
 // compile, hot relink in dev). PROGRAMS pairs the stages.
 import { CROWN_OPAQUE, CROWN_PIECES } from '../crown';
 import { FAR_BACK, FAR_LIFT, FAR_RAG, FAR_SOFT } from '../far';
+import { RISES } from '../hyphae';
 import { WIND_DEFINES } from '../wind';
 import { shaders } from '../../../engine/shaders';
 import type { ProgramTable } from '../../../engine/shaders';
@@ -9,7 +10,8 @@ import type { Program } from '../../../engine/gl';
 
 /** ahead of every stage: crown.ts's array length, the share render.ts cuts the canopy's meshes at, the far floors'
  * shape (far.ts: how far their tops dip, soften and stand over their terrain, and the furthest row's depth, where the
- * sky's mist lies), and the wind's tuning (wind.ts), so wind.glsl and wind.ts blow the same wind */
+ * sky's mist lies), how many places a net comes up at most (hyphae.ts), and the wind's tuning (wind.ts), so wind.glsl
+ * and wind.ts blow the same wind */
 const HEAD = [
   '#version 300 es',
   'precision highp float;',
@@ -20,6 +22,7 @@ const HEAD = [
   `#define FAR_SOFT ${FAR_SOFT.toFixed(1)}`,
   `#define FAR_LIFT ${FAR_LIFT.toFixed(1)}`,
   `#define FAR_BACK ${FAR_BACK.toFixed(2)}`,
+  `#define HYPHA_RISES ${RISES}`,
   ...WIND_DEFINES,
 ];
 

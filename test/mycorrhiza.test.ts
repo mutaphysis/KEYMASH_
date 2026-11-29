@@ -86,6 +86,30 @@ test('the net grows after the roots it lives on, and its coverage runs from 0 to
   }
 });
 
+test('where the net comes up: a cord thickening to just under the moss, a knot of short threads at its top', () => {
+  let knots = 0;
+  for (const src of TEXTS) {
+    const h = readWorld(src).get(HYPHAE);
+    const at = (j: number, k: number) => h.pts[j * HYPHA_STRIDE + k]!;
+    h.rises.forEach((rise, i) => {
+      // every strand leading to it, each point marked with it
+      const own = h.strands.filter(([f, n]) => Array.from({ length: n }, (_, k) => at(f + k, 9)).every((m) => m === i + 1));
+      if (!own.length) return;
+      // the cord: a strand ending at the rise as a cord (none where the net only reached up on its own: too few rose);
+      // a knot's thread fusing back into its top ends there too, thin
+      const cord = own.find(([f, n]) => Math.abs(at(f + n - 1, 0) - rise.x) <= 1 && at(f + n - 1, 2) > 1.3);
+      if (!cord) return;
+      const top = cord[0] + cord[1] - 1;
+      expect(at(top, 2)).toBeGreaterThan(at(cord[0], 2) * 1.5);
+      // the knot: short threads starting at the cord's top
+      const knot = own.filter(([f, n]) => f !== cord[0] && n < 30 && Math.hypot(at(f, 0) - rise.x, at(f, 1) - at(top, 1)) < 2);
+      expect(knot.length).toBeGreaterThanOrEqual(4);
+      knots++;
+    });
+  }
+  expect(knots).toBeGreaterThan(TEXTS.length * 4);
+});
+
 test('roots and net: the same for a text and slice, another forest in the next slice', () => {
   const src = 'under the spruces';
   const a = readWorld(src);

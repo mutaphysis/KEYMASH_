@@ -33,6 +33,8 @@ export interface Plant {
 export interface Shroom {
   /** an index into SHROOMS */
   kind: number;
+  /** the place the net comes up at that it fruits from: its index in the hyphae's rises */
+  rise: number;
   /** where it first comes up; each life after that a little to the side (lifeAt) */
   x: number;
   scale: number;
@@ -238,7 +240,8 @@ export function readShrooms(
   const span = (a: number, b: number) => a + (b - a) * r();
   const shrooms: Shroom[] = [];
   const fruits = bySeason(FRUITS, season);
-  for (const rise of [...rises].sort((a, b) => a.birth - b.birth)) {
+  const order = rises.map((rise, i) => ({ ...rise, i })).sort((a, b) => a.birth - b.birth);
+  for (const rise of order) {
     if (shrooms.length >= SHROOMS_MAX) break;
     if (r() >= fruits) continue;
     // a kind of the season: weighed by how likely each fruits now (in deep winter some kinds don't)
@@ -262,6 +265,7 @@ export function readShrooms(
       surface.claim('mushroom', 'mushrooms', x - foot, x + foot);
       shrooms.push({
         kind,
+        rise: rise.i,
         x,
         scale,
         flip: r() < 0.5,
