@@ -6,6 +6,7 @@ import {
   airOf,
   CALM,
   climateOf,
+  DAY,
   enterSlice,
   litOf,
   readClimate,
@@ -22,6 +23,7 @@ import {
   type ClimateRates,
 } from '../src/modes/mycelium/climate';
 import { readWords } from '../src/modes/mycelium/lexicon';
+import { fliesOut } from '../src/modes/mycelium/layers/fireflies';
 import { hash, mulberry32 } from '../src/lang/rng';
 
 /** what readClimate reads of a world */
@@ -327,7 +329,20 @@ test("the season's air: each key exactly at its point in the year, mixed between
   expect(apart(airAt(now, 4 - 1e-9), summer!)).toBeLessThan(1e-8);
 });
 
-test("the air is the season's whatever the day and the weather until their tables are filled, paled by fog; live, in place", () => {
+/** the time of day's air at `day` and how much of it mixes in: its two keys' airs and mixes, `f` of the way */
+function dayAir(day: number): { air: Air; mix: number } {
+  let i = DAY.length - 1;
+  while (i > 0 && DAY[i]!.at > day) i--;
+  const j = (i + 1) % DAY.length;
+  const f = (day - DAY[i]!.at) / ((j === 0 ? 1 : DAY[j]!.at) - DAY[i]!.at);
+  const a = DAY[i]!;
+  const b = DAY[j]!;
+  const out = air();
+  for (const c of AIR_KEYS) for (let k = 0; k < 3; k++) out[c][k] = a.air[c][k]! + (b.air[c][k]! - a.air[c][k]!) * f;
+  return { air: out, mix: a.mix + (b.mix - a.mix) * f };
+}
+
+test("the air is the season's turned by the time of day, whatever the weather until its table is filled, paled by fog; live, in place", () => {
   const out = air();
   const arrays = Object.values(out);
   const r = mulberry32(3);
@@ -338,15 +353,54 @@ test("the air is the season's whatever the day and the weather until their table
     now.day = r();
     stepClimate(now, now, 0, true, undefined, { weather: { fog: r(), cloud: r() }, weight: r() });
     airOf(now, out);
-    // the season as the climate has it now, not as the text started it: the year turns while a forest stands; fog
-    // takes it FOG_THICK of the way toward FOG_AIR at most, as thick as it lies now
+    // the season as the climate has it now, not as the text started it: the year turns while a forest stands; the
+    // time of day's air mixed in by its key's mix; fog takes it FOG_THICK of the way toward FOG_AIR at most, as thick
+    // as it lies now
     const season = airAt(calm, now.year);
-    if (now.fog === 0) expect(out).toEqual(season);
+    const day = dayAir(now.day);
     for (const c of AIR_KEYS)
-      for (let k = 0; k < 3; k++)
-        expect(out[c][k]!).toBeCloseTo(season[c][k]! + (FOG_AIR[c][k]! - season[c][k]!) * FOG_THICK * now.fog, 12);
+      for (let k = 0; k < 3; k++) {
+        const turned = season[c][k]! + (day.air[c][k]! - season[c][k]!) * day.mix;
+        expect(out[c][k]!).toBeCloseTo(turned + (FOG_AIR[c][k]! - turned) * FOG_THICK * now.fog, 12);
+      }
     expect(Object.values(out)).toEqual(arrays);
     expect(Object.values(out).every((a, k) => a === arrays[k])).toBe(true);
+  }
+});
+
+test("the time of day's air: the afternoon is the season's to the bit, the night dark and blue, dusk and dawn between", () => {
+  const at = (src: string) => {
+    const out = air();
+    airOf(settled(read(src)), out);
+    return out;
+  };
+  const luma = (c: number[]) => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+  // calm, noon: no mix at all, so the calm pictures stay as they were
+  expect(at('')).toEqual(airAt(settled(read('')), 0));
+  for (const k of DAY) if (k.at === TIMES.noon) expect(k.mix).toBe(0);
+  const day = at('');
+  const night = at('night');
+  const dusk = at('dusk');
+  // by night the sky is dark and blue, lighter high up than at the floor (the crowns stand against it), the soil darker
+  expect(luma(night.skyLow)).toBeLessThan(0.1 * luma(day.skyLow));
+  expect(night.skyHigh[2]!).toBeGreaterThan(night.skyHigh[0]!);
+  expect(luma(night.skyHigh)).toBeGreaterThan(luma(night.skyLow));
+  expect(luma(night.deep)).toBeLessThan(luma(day.deep));
+  // the moonlight comes from MOON in lit(): the night's tint stays neutral
+  expect(night.tint).toEqual(AIR.tint);
+  // dusk lies between, its low sky warm
+  expect(luma(dusk.skyLow)).toBeLessThan(luma(day.skyLow));
+  expect(luma(dusk.skyLow)).toBeGreaterThan(luma(night.skyLow));
+  expect(dusk.skyLow[0]!).toBeGreaterThan(dusk.skyLow[2]!);
+  // round the clock without a jump
+  const now = settled(read(''));
+  const out = air();
+  let last: Air | null = null;
+  for (let d = 0; d < 1; d += 1e-3) {
+    now.day = d;
+    airOf(now, out);
+    if (last) expect(apart(out, last)).toBeLessThan(2e-2);
+    last = structuredClone(out);
   }
 });
 
@@ -407,4 +461,21 @@ test('any text reads and runs to a sane climate', () => {
     sane(now);
     for (const v of [now.wet, now.soak, now.pack, now.windTime, now.windDrift, now.wind.dir]) expect(Number.isFinite(v)).toBe(true);
   }
+});
+
+test('fireflies: out on warm nights only, a few at dusk, none by day, in winter, rain or snow', () => {
+  const out = (src: string, year?: number) => {
+    const now = settled(read(src));
+    if (year !== undefined) now.year = year;
+    return fliesOut(now);
+  };
+  expect(out('night')).toBe(1);
+  expect(out('')).toBe(0);
+  expect(out('dusk')).toBeGreaterThan(0);
+  expect(out('dusk')).toBeLessThan(0.5);
+  expect(out('night', YEAR.spring)).toBeGreaterThan(0.5);
+  expect(out('night', YEAR.autumn)).toBe(0);
+  expect(out('night', YEAR.winter)).toBe(0);
+  expect(out('night rain')).toBeLessThan(out('night'));
+  expect(out('night snow')).toBe(0);
 });

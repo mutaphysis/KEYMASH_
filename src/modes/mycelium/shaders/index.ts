@@ -28,7 +28,8 @@ const HEAD = [
 
 /** the programs that light surfaces: their fragment stage builds a Surface and calls lit() (env.glsl) */
 const LIT = {
-  // layers
+  // layers; the far trunks light their bark as the forest does once their row comes close (far.frag)
+  far: ['far.vert', 'far.frag'],
   ridge: ['ridge.vert', 'ridge.frag'],
   growth: ['growth.vert', 'growth.frag'],
   ground: ['ground.vert', 'ground.frag'],
@@ -60,24 +61,26 @@ const PROGRAMS = {
   // back, fogged and blurred by depth, each row on a floor of its own) fade into it
   sky: ['screen.vert', 'sky.frag'],
   skyShow: ['screen.vert', 'skyshow.frag'],
-  far: ['far.vert', 'far.frag'],
   farFloor: ['farfloor.vert', 'farfloor.frag'],
   ...LIT,
   ...WEATHER,
   // the ground fog: a band of the view per veil, at its depth (layers/fog.ts VEILS)
   fog: ['fog.vert', 'fog.frag'],
+  // fireflies by night, six vertices a fly, no buffers (layers/fireflies.ts)
+  firefly: ['firefly.vert', 'firefly.frag'],
   // slice.ts: bakes a layer of the shade map (full screen over the world)
   shade: ['screen.vert', 'shade.frag'],
   // render.ts: a part of a slice laid over the picture with its opacity
   fade: ['screen.vert', 'fade.frag'],
   // render.ts
   post: ['screen.vert', 'post.frag'],
-  // debug: mesh edges, the far trees' and floors' edges (placed by their rows' depth), the fog veils' bands, and the
-  // full-screen triangle's edges, flat colour
+  // debug: mesh edges, the far trees' and floors' edges (placed by their rows' depth), the fog veils' bands, the
+  // fireflies' quads, and the full-screen triangle's edges, flat colour
   wire: ['wire.vert', 'wire.frag'],
   wireFar: ['far.vert', 'wire.frag'],
   wireFarFloor: ['farfloor.vert', 'wire.frag'],
   wireFog: ['fog.vert', 'wire.frag'],
+  wireFly: ['firefly.vert', 'wire.frag'],
   wireScreen: ['screen.vert', 'wire.frag'],
 } satisfies ProgramTable;
 

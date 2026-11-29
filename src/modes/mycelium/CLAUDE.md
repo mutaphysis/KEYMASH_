@@ -59,8 +59,10 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   - `airOf` composes the air every frame from the live climate through `AIR_STAGES` (season → time of day → weather
     → fog): `SEASON_AIR` keyed around the year (09's summer green-gold, turning amber, autumn rust, winter cool grey;
     spring summer's a third back toward winter's, `SPRING_CHILL`); `FOG_AIR` (paler, softer, the soil's darkness
-    kept) by the fog, `FOG_THICK` of the way at most; `DAY[].air`, `WEATHER_AIR` null until their ports fill them (a
-    stage without air leaves the air alone).
+    kept) by the fog, `FOG_THICK` of the way at most; `DAY[].air` the time of day's (11's `NIGHT_AIR`, dawn, morning,
+    late afternoon, dusk, the blue hour; noon and the afternoon mix none, so calm stays the season's to the bit; the
+    night's tint neutral, lit() brings the moon); `WEATHER_AIR` null until its ports fill it (a stage without air, or
+    a mix of 0, leaves the air alone).
   - `litOf` fills lit()'s uniforms, and the sky's `uSunDir` (`sunDir`: a unit vector toward the key light from its
     slant, the one sun) and `uFog`.
 - `wind.ts` — the one wind field, the same formula as `shaders/wind.glsl`: `gustAt(now, x)` 0 … `wind.gust`,
@@ -205,7 +207,12 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     root with caps (`aEnds`: roots.frag fades a fork in out of its parent), built at the shadow's reach; shadow pass
     whole, then the bark per tree from the back (`trisOf` its lines), narrowed in roots.vert.
   - `hyphae.ts` — `HyphaeKind`: one `Ribbons` of every strand, thread + `GLOW`; `frame()` reports
-    `'hyphae.coverage'`.
+    `'hyphae.coverage'`. By night (hyphae.frag's `WEATHER` twin) the glow grows (`NIGHT_GLOW`) and spills onto the
+    soil (`NIGHT_SPILL`).
+  - `fireflies.ts` — `FireflyKind` at `air.front`: `fliesOut(climate)` (the night from `DUSK`, the season by the
+    year, no rain or snow); `FLIES` quads from `gl_VertexID` (firefly.vert: homes across the world from the
+    forest's seed, wandering over `floorAt`, flashing on their own beats), nothing drawn while none are out;
+    `wireFly` their quads.
   - `growth.ts` — `GrowthKind` (the `GROWTH` atlases): the plants at `floor.back`, the mushrooms at `floor.front`
     (each `deep` in the moss, cut below a ragged line `SHROOM_COVER` over its foot: `aCut`). Per frame (`frame()`) a
     column of `ROWS` rows per plant and mushroom rebuilt on the CPU (`swayAt` bend, live browning, `lifeAt`),

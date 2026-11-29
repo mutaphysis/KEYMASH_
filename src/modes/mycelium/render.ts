@@ -16,6 +16,7 @@
 //            body, recoloured by the tree's season (the climate's); trees further back smaller and fading into the
 //            air. The canopy's shade on itself, the trunks, hill and floor is baked once per slice into its shade map
 //   buried   treasure and stones in the soil (buried.ts)                                       layers/buried.ts
+//   flies    fireflies on warm nights, nearer than every leaf                                   layers/fireflies.ts
 //   post     contrast, vignette, grain
 //   wire     debug only (dev builds' wireframe button): every draw's edges, one colour per shader or material
 // The canopy and its shade map stay in the slice rather than in a layer: they come before every layer (the depth the
@@ -50,6 +51,7 @@ import { TrunkKind } from './layers/trunks';
 import { BuriedKind } from './layers/buried';
 import { RootKind } from './layers/roots';
 import { HyphaeKind } from './layers/hyphae';
+import { FireflyKind } from './layers/fireflies';
 import { Leaves, SHADE_GRID, SHADE_RECT, Slice } from './slice';
 import type { Part, Stage } from './slice';
 
@@ -166,6 +168,7 @@ export class ForestRenderer {
     new HyphaeKind(),
     this.trunks,
     new BuriedKind(),
+    new FireflyKind(),
   ];
   /** what the slices share (null without WebGL2) */
   private stage: Stage | null;

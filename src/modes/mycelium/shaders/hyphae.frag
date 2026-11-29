@@ -7,7 +7,9 @@
 // fade in under the moss and out deep down, where the soil goes dark. Where the net comes up and fruits (hyphae.ts:
 // a cord swelling up to just under the moss, fine threads climbing off its top), light builds up along the cord in
 // the seconds before its mushroom comes up, beads running up it ever faster and brighter, a flash as the mushroom
-// breaks the moss, then a quiet flow into it; the cord and its knot stay in sight right up under the moss.
+// breaks the moss, then a quiet flow into it; the cord and its knot stay in sight right up under the moss. By night
+// (mycelium/11-night) the foxfire is what shows: the thread dims under the moon (lit()), its glow grows and spills
+// softly onto the soil around.
 
 #include "env.glsl"
 #include "ribbon.glsl"
@@ -59,6 +61,9 @@ const float FEED = 0.4;
 const float FRESH_DECAY = 0.9;
 const float FLASH_DECAY = 2.5;
 const float TIP = 0.4;
+/** by night: how much brighter the glow gets, and how much of it spills onto the soil around the strand */
+const float NIGHT_GLOW = 0.6;
+const float NIGHT_SPILL = 0.12;
 
 /** a bead `share` of a period long at the start of each period: a smooth swell, rising as softly as it falls */
 float swell(float wave, float share) {
@@ -126,5 +131,14 @@ void main() {
   glow += uSap * fade * (halo * (0.12 * vLink + 1.3 * sap) + thread * 1.6 * sap);
   // the build-up toward a mushroom, in the glow's own colour
   glow += uGlow * fade * rise * (1.2 * halo + 1.1 * thread);
+#ifdef WEATHER
+  // only the weather's variant: a calm frame's sum stays what it was to the bit (env.glsl, lit()). The spill reaches
+  // softly over the ribbon's whole width (no wider: a wider ribbon folds over itself in the net's tight bends); where
+  // strands cross or run close it adds up
+  if (uNight > 0.0) {
+    float spill = 1.0 - clamp(d / vHalf, 0.0, 1.0);
+    glow = glow * (1.0 + NIGHT_GLOW * uNight) + uGlow * fade * uNight * NIGHT_SPILL * spill * spill;
+  }
+#endif
   o = vec4(rgb + glow, a);
 }

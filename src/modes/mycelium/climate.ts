@@ -233,8 +233,7 @@ export function weathered(now: ClimateNow): boolean {
   return now.night > 0 || now.wet > 0 || now.pack > 0;
 }
 
-/** a moment of the day: how dark, the key light, the morning's mist, and the air it mixes in (by `mix`; none until
- * the night's port fills it: the air stays the season's) */
+/** a moment of the day: how dark, the key light, the morning's mist, and the air it mixes in (by `mix`) */
 export interface DayKey {
   at: number;
   night: number;
@@ -242,23 +241,75 @@ export interface DayKey {
   slant: number;
   warmth: number;
   mist: number;
-  air: Air | null;
+  air: Air;
   mix: number;
 }
 
-/** the day, keyed around from midnight; between keys it mixes neighbours. At night the light is the moon's. No air
- * yet (11's night fills it): a mix toward a neutral daylight would pull the season's air back to it all night. The
- * afternoon is today's calm day exactly (CALM) */
+/** the time of day's airs (mycelium/11-night's night, the hours between after it). Night: the sky a deep blue, a
+ * little lighter high up (through the canopy's gaps) than the dark air at the floor, so the crowns stand against it;
+ * the soil's darkness deeper. Its tint stays neutral: lit() turns the key light to MOON by `night` itself, and a
+ * neutral tint keeps the season's colour out of the moonlight (11's night tint is AIR's times MOON) */
+const NIGHT_AIR: Air = {
+  skyHigh: [0.1, 0.13, 0.2],
+  skyLow: [0.035, 0.045, 0.075],
+  light: [0.35, 0.45, 0.7],
+  tint: AIR.tint,
+  deep: [0.004, 0.005, 0.009],
+};
+/** before sunrise: still dark high up, a rose-grey glow low down where the sun will come */
+const DAWN_AIR: Air = {
+  skyHigh: [0.16, 0.17, 0.26],
+  skyLow: [0.38, 0.32, 0.36],
+  light: [0.95, 0.62, 0.5],
+  tint: [1, 0.9, 0.86],
+  deep: [0.012, 0.012, 0.016],
+};
+/** the morning: pale and a little cool */
+const MORNING_AIR: Air = {
+  skyHigh: [0.3, 0.36, 0.36],
+  skyLow: [0.74, 0.77, 0.74],
+  light: [1, 0.95, 0.86],
+  tint: [0.98, 0.98, 1],
+  deep: AIR.deep,
+};
+/** the late afternoon: the light lower, golden */
+const LATE_AIR: Air = {
+  skyHigh: [0.34, 0.32, 0.2],
+  skyLow: [0.82, 0.7, 0.46],
+  light: [1, 0.82, 0.5],
+  tint: [1.05, 0.95, 0.8],
+  deep: AIR.deep,
+};
+/** dusk: an orange glow low down under a sky going blue, the light warm and dim */
+const DUSK_AIR: Air = {
+  skyHigh: [0.16, 0.15, 0.22],
+  skyLow: [0.62, 0.4, 0.28],
+  light: [1, 0.6, 0.32],
+  tint: [1.05, 0.82, 0.65],
+  deep: [0.02, 0.016, 0.014],
+};
+/** the blue hour after sunset, almost night */
+const BLUE_AIR: Air = {
+  skyHigh: [0.08, 0.1, 0.18],
+  skyLow: [0.12, 0.13, 0.2],
+  light: [0.4, 0.45, 0.7],
+  tint: AIR.tint,
+  deep: [0.006, 0.006, 0.01],
+};
+
+/** the day, keyed around from midnight; between keys it mixes neighbours, each key's air in by its `mix` over the
+ * season's. At night the light is the moon's. Noon and the afternoon mix in none, so the afternoon is today's calm
+ * day exactly (CALM): its air, and its pictures, are the season's to the bit */
 export const DAY: readonly DayKey[] = [
-  { at: 0, night: 1, strength: 0.25, slant: 0.2, warmth: 0, mist: 0, air: null, mix: 1 },
-  { at: 0.21, night: 0.75, strength: 0.2, slant: -1.2, warmth: 0.6, mist: 0.5, air: null, mix: 0.9 },
-  { at: TIMES.morning, night: 0.12, strength: 0.7, slant: -0.8, warmth: 0.15, mist: 0.6, air: null, mix: 0.4 },
-  { at: 0.4, night: 0, strength: 0.95, slant: -0.35, warmth: 0.1, mist: 0, air: null, mix: 0.1 },
-  { at: TIMES.noon, night: 0, strength: 1, slant: 0.1, warmth: 0, mist: 0, air: null, mix: 0 },
-  { at: AFTERNOON, night: 0, strength: 1, slant: 0.35, warmth: 0.3, mist: 0, air: null, mix: 0 },
-  { at: 0.7, night: 0.1, strength: 0.85, slant: 0.8, warmth: 0.6, mist: 0, air: null, mix: 0.3 },
-  { at: TIMES.dusk, night: 0.55, strength: 0.5, slant: 1.2, warmth: 1, mist: 0, air: null, mix: 0.8 },
-  { at: 0.86, night: 0.9, strength: 0.3, slant: 0.6, warmth: 0.3, mist: 0, air: null, mix: 1 },
+  { at: 0, night: 1, strength: 0.25, slant: 0.2, warmth: 0, mist: 0, air: NIGHT_AIR, mix: 1 },
+  { at: 0.21, night: 0.75, strength: 0.2, slant: -1.2, warmth: 0.6, mist: 0.5, air: DAWN_AIR, mix: 0.9 },
+  { at: TIMES.morning, night: 0.12, strength: 0.7, slant: -0.8, warmth: 0.15, mist: 0.6, air: MORNING_AIR, mix: 0.4 },
+  { at: 0.4, night: 0, strength: 0.95, slant: -0.35, warmth: 0.1, mist: 0, air: AIR, mix: 0.1 },
+  { at: TIMES.noon, night: 0, strength: 1, slant: 0.1, warmth: 0, mist: 0, air: AIR, mix: 0 },
+  { at: AFTERNOON, night: 0, strength: 1, slant: 0.35, warmth: 0.3, mist: 0, air: AIR, mix: 0 },
+  { at: 0.7, night: 0.1, strength: 0.85, slant: 0.8, warmth: 0.6, mist: 0, air: LATE_AIR, mix: 0.3 },
+  { at: TIMES.dusk, night: 0.55, strength: 0.5, slant: 1.2, warmth: 1, mist: 0, air: DUSK_AIR, mix: 0.8 },
+  { at: 0.86, night: 0.9, strength: 0.3, slant: 0.6, warmth: 0.3, mist: 0, air: BLUE_AIR, mix: 1 },
 ];
 
 /** the season's air (mycelium/09-farwoods-v2, after the research prototype's themes): summer green-gold, the turn
@@ -749,16 +800,17 @@ function lerpAir(out: Air, a: Air, b: Air, f: number): void {
   for (const k of AIR_PARTS) for (let i = 0; i < 3; i++) out[k][i] = lerp(a[k][i]!, b[k][i]!, f);
 }
 
-/** `out` a share w on toward `to`; none: as it is (a table its port hasn't filled yet) */
+/** `out` a share w on toward `to`; none, or none of it: as it is, to the bit (a table its port hasn't filled yet; the
+ * afternoon) */
 function mixAir(out: Air, to: Air | null, w: number): void {
-  if (!to) return;
+  if (!to || w <= 0) return;
   for (const k of AIR_PARTS) for (let i = 0; i < 3; i++) out[k][i] += (to[k][i]! - out[k][i]!) * w;
 }
 
 /** the air's stages in order, each moving the air so far toward what its part of the climate makes of it: the
  * season's air, mixed toward the time of day's, toward the weather's (overcast, rain, snow), paler by fog (FOG_THICK
- * of the way at most). A Phase 1 port fills its table (until then its stage leaves the air alone); a stage that needs
- * more than a mix is a new function here */
+ * of the way at most). A Phase 1 port fills its table (until then its stage leaves the air alone: the weather's); a
+ * stage that needs more than a mix is a new function here */
 export const AIR_STAGES: readonly ((air: Air, now: ClimateNow) => void)[] = [
   (air, now) => {
     seek(SEASON_AIR, 4, now.year);
@@ -768,7 +820,6 @@ export const AIR_STAGES: readonly ((air: Air, now: ClimateNow) => void)[] = [
     seek(DAY, 1, now.day);
     const a = DAY[SEG.i]!;
     const b = DAY[SEG.j]!;
-    if (!a.air || !b.air) return;
     lerpAir(DAY_AIR, a.air, b.air, SEG.f);
     mixAir(air, DAY_AIR, lerp(a.mix, b.mix, SEG.f));
   },
@@ -781,7 +832,7 @@ export const AIR_STAGES: readonly ((air: Air, now: ClimateNow) => void)[] = [
 ];
 
 /** the air for `now`, copied into `out`'s arrays in place (the renderer's shared uniforms hold them): the season's,
- * paled by fog, until the time of day and the weather fill their tables */
+ * turned by the time of day, paled by fog, until the weather fills its table */
 export function airOf(now: ClimateNow, out: Air): void {
   for (const stage of AIR_STAGES) stage(out, now);
 }

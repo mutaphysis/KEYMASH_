@@ -7,6 +7,9 @@
 // Solid: the mip blur spreads the picture's alpha into a wide translucent fringe, through which the rows behind
 // showed, so the blurred alpha is drawn tighter again: the body opaque, only the silhouette's edge soft. Depth shows
 // as fog toward the sky, never as what stands behind showing through.
+//
+// A row come close on a journey is the next forest's trees: its bark is lit as the forest lights its trunks (lit():
+// the key light's tint, and in the WEATHER twin night, wet and snow), so nothing jumps as that forest takes over.
 
 #include "far.glsl"
 
@@ -23,13 +26,16 @@ uniform sampler2D uTree; // premultiplied
 out vec4 o;
 
 void main() {
+  float px = pxOf(vWorld);
   vec4 c = texture(uTree, vUV, vLook.y);
   float a = smoothstep(0.2, 0.8, c.a) * smoothstep(0.0, 0.03, vDown);
   if (a < 0.004) discard;
   // seen against the light: the bark's colour goes toward the deep air's, its shade stays, darker than the sky. A row
-  // come close (a journey's) turns back toward its bark as the forest shows it
+  // come close (a journey's) turns back toward its bark as the forest shows it, lit as the forest's trunks are
   vec3 bark = c.rgb / max(c.a, 1e-4);
-  vec3 rgb = mix(bark * 0.85, mix(bark, vec3(luma(bark)), 0.6) * airAt(vWorld.y + 900.0) * 1.5, smoothstep(1.0, 1.7, vLook.x));
+  // out in the air, above any floor: no soil for the night to darken, nothing soaked from below
+  vec3 close = lit(surface(vec4(bark * 0.85, 1.0), BARK, vWorld, -100.0, px));
+  vec3 rgb = mix(close, mix(bark, vec3(luma(bark)), 0.6) * airAt(vWorld.y + 900.0) * 1.5, smoothstep(1.0, 1.7, vLook.x));
   float fog = clamp(vLook.z * (0.85 + 0.3 * vDown), 0.0, 1.0);
   fog = mix(fog, 1.0, 1.0 - smoothstep(0.0, 0.4, vDown));
   fog = mix(fog, 1.0, farMist(vRow, vRow.y - vGround, vLook.x));
