@@ -77,15 +77,16 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   claims a capsule chain ('root'). At most `ROOT_POINTS` in `ROOT_LINES`; whole from the start (no growth). Nothing
   of ground.ts at the top level (ground → world → roots cycle).
 - `hyphae.ts` — `readHyphae(r, trees, roots, soil, x0, x1)` → `Hyphae`: 08's net (sheath threads on each tree's
-  longest fine roots, strands from their tips that wander, fork and fuse, a link of two cords between neighbouring
+  longest fine roots, none whose tip lies within `SIDE` of the world's sides, strands from their tips that wander, fork and fuse, a link of two cords between neighbouring
   trees, spores, strands rising under the moss: `rises`, where F2's mushrooms go; 3–6 loose `deep` strands from the
-  net's lower part down to `HYPHAE_DEEPEST`, steered down, never fusing, rarely forking), every point timed by
+  net's lower part down to `HYPHAE_DEEPEST`, steered down, never fusing, rarely forking; a free strand within `SIDE` of a side bends back in), every point timed by
   `birth` (along the roots at `ALONG` after `LAG`); `pts` `HYPHA_STRIDE` floats (x, depth, radius, birth, arc, seed,
   link, moss, lead: how far its strand fades in, `LEAD_*`: 0 where it is joined, so the net has no holes),
   `strands`, `grown`, `births` sorted for `coverage(h, age)` (0 … 1, the slice trigger's metric). Band from
   `mossDepth` + `UNDER_MOSS` to `DEEP`; `steer` around what lies buried; corners sharper than `SHARP` cut by
   `soften()` (Chaikin, never at a `pinned` join point); each strand claims a capsule chain ('hypha'); `rises` (at most
-  `RISES`, `RISE_EDGE` from the world's sides) where the net comes up under the moss, and when: the mushrooms' places. A rising strand swells to
+  `RISES`, `RISE_EDGE` from the world's sides) where the net comes up under the moss, and when: the mushrooms' places (hyphae.frag lifts a rise's cord and knot up
+  under the moss only if it fruits; otherwise it fades into the moss like any strand). A rising strand swells to
   `RISE_CORD` over its last `RISE_SWELL`, and `KNOT` fine threads climb off its last `KNOT_FROM` up to where the moss
   begins (`up` tips: not bent back by the band, never fusing); their points carry their rise
   (float 9 of a point: 1 + index), the layer passes each rise's fruit time (`uFruit`, from the mushrooms' `rise`) and

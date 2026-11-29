@@ -118,8 +118,10 @@ void main() {
 
   // out of the moss above, into the dark deep down (dim, never gone: the loose strands below the net stay in sight);
   // in from the strand's start where it fades in at all (softly where it leaves a root; a fork is joined, none)
-  // a cord and its knot right up under the moss: they are where the net comes up
-  float fade = (vRise > 0.5 ? smoothstep(vMoss - 25.0, vMoss + 5.0, vDepth) : smoothstep(vMoss - 20.0, vMoss + 50.0, vDepth)) *
+  // a cord and its knot right up under the moss: they are where the net comes up. Only where a mushroom does come up:
+  // a rise that doesn't fruit (the season, a trunk's foot in the way) fades into the moss like any strand, so nothing
+  // stands there as if one were coming
+  float fade = (fruit >= 0.0 ? smoothstep(vMoss - 25.0, vMoss + 5.0, vDepth) : smoothstep(vMoss - 20.0, vMoss + 50.0, vDepth)) *
     mix(1.0, 0.55, smoothstep(300.0, 850.0, vDepth));
   if (vLead > 0.0) fade *= smoothstep(0.0, vLead, vAlong);
   float a = clamp(thread + fuzz, 0.0, 1.0) * fade * 0.85;

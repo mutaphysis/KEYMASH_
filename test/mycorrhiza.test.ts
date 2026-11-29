@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readGround } from '../src/modes/mycelium/ground';
+import { readGround, WORLD } from '../src/modes/mycelium/ground';
 import { coverage, HYPHA_STRIDE, HYPHAE_DEEPEST, HYPHAE_POINTS, HYPHAE_STRANDS } from '../src/modes/mycelium/hyphae';
 import { ROOT_LINES, ROOT_POINTS, ROOT_STRIDE } from '../src/modes/mycelium/roots';
 import { Ribbons } from '../src/modes/mycelium/ribbon';
@@ -66,6 +66,21 @@ test('the net: under the moss, a few loose strands below it, around what lies bu
     }
   }
   expect(deepNets).toBeGreaterThan(TEXTS.length / 2);
+});
+
+test('the net keeps off the world’s sides: hardly a strand runs on into one', () => {
+  let strands = 0;
+  let atSide = 0;
+  for (let i = 0; i < 40; i++) {
+    const h = readWorld(`moss ${i}`).get(HYPHAE);
+    for (const [first, count] of h.strands) {
+      const x = h.pts[(first + count - 1) * HYPHA_STRIDE]!;
+      strands++;
+      if (x < WORLD.x0 + 30 || x > WORLD.x1 - 30) atSide++;
+    }
+  }
+  // was about 3 % (a thousand of 31,000) before the net kept off them
+  expect(atSide / strands).toBeLessThan(1e-3);
 });
 
 test('the net grows after the roots it lives on, and its coverage runs from 0 to 1 with its slice’s age', () => {

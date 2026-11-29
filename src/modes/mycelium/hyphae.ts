@@ -45,6 +45,11 @@ const RISE_APART = 150;
 /** and this far from the world's sides (view units, 80 cm): a troop fruits around where the net comes up, and none
  * may stand at the edge or reach past it (user, 29 Nov; undergrowth.ts SHROOM_EDGE) */
 export const RISE_EDGE = 300;
+/** the net keeps off the world's sides: no root nearer a side than SIDE (view units, 70 cm) is sheathed, so no strand
+ * sets out there, and a free strand nearer than that bends back in, harder the nearer (at most SIDE_BEND of a step's
+ * direction). Strands ran on into a side and ended there, as if they went out of the world (user, 29 Nov) */
+const SIDE = 260;
+const SIDE_BEND = 0.45;
 /** view units a tip grows per step */
 const STEP = 6;
 /** the band they keep to: from this far under the moss (view units) down to DEEP, mostly in the leafy and dark
@@ -237,7 +242,9 @@ export function readHyphae(
       const p = root.pts;
       const k = p.length - ROOT_STRIDE;
       const l = lenOf(root);
-      return l.at(-1)! - l[0]! > BARE && p[k + 1]! < DEEP - 80 && p[k + 1]! > top(p[k]!);
+      // its sheathed stretch ends at its tip: none in reach of a side
+      const side = p[k]! < x0 + SIDE || p[k]! > x1 - SIDE;
+      return !side && l.at(-1)! - l[0]! > BARE && p[k + 1]! < DEEP - 80 && p[k + 1]! > top(p[k]!);
     });
     // the longest first: the far-reaching fine roots, where trees meet
     own.sort((a, b) => lenOf(b).at(-1)! - lenOf(a).at(-1)!);
@@ -370,7 +377,11 @@ export function readHyphae(
         if (p.d < shallow + 25 && !p.up) dy -= 0.3 * (1 - (p.d - shallow) / 25);
         if (p.deep) dy -= 0.15;
         else if (p.d > DEEP - 200) dy += 0.25 * ((p.d - DEEP + 200) / 200);
-        h = Math.atan2(dy, Math.cos(h));
+        // and back in from the world's sides
+        let dx = Math.cos(h);
+        if (p.x < x0 + SIDE) dx += SIDE_BEND * (1 - (p.x - x0) / SIDE);
+        else if (p.x > x1 - SIDE) dx -= SIDE_BEND * (1 - (x1 - p.x) / SIDE);
+        h = Math.atan2(dy, dx);
       }
       // something buried in the way: along it, toward whichever way the tip already leans (steer's angles point
       // down, these up)
