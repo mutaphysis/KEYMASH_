@@ -28,7 +28,7 @@ export type RGBA = [number, number, number, number];
  *   soil.roots   roots, over the soil and its holes
  *   soil.fungi   hyphae, over the roots they sheath
  *   air.back     in the air and on the floor behind every tree, behind every canopy piece: god rays, rain and snow
- *                (their pass behind the leaves), leaves falling behind, sheet webs
+ *                (all of their air, which every leaf hides), leaves falling behind, sheet webs
  *   tree.*       the forest, tree by tree from the back (crown.ts sorts them, forestOrder steps through them): each
  *                tree's canopy pieces behind its trunk, then `tree.behind`, `tree.trunk` (the trunks), `tree.front`,
  *                then its other pieces. The three share the trunk's depth: drawn in that order, all hidden by the
@@ -40,9 +40,12 @@ export type RGBA = [number, number, number, number];
  *                the trunks because their feet are sunk into the floor and painted as the floor below it
  *                (shaders/tree.frag): a stone lying in the soil there must cover the foot, not hide behind it. Its
  *                depth, nearer than any canopy piece, is moot: no piece reaches into the soil
- *   air.front    nearer than every canopy piece (every anchor after the forest is), so nothing hides it: rain, snow
- *                and sun shafts in front of the lowest leaves (their second pass, masked to the air in front),
- *                fireflies, leaves falling in front
+ *   air.front    nearer than every canopy piece (every anchor after the forest is), so nothing hides it: fireflies,
+ *                leaves falling in front, what is near the eye (rain's near streaks: in front of everything, once);
+ *                and, with ctx.leaves(true), only where a leaf stands: what lay at air.back but also in front of the
+ *                leaves (a sun shaft), drawn again there, so it shows in front of the lowest leaves without doubling
+ *                in the open (where no leaf stands, its air.back pass shows already). air.back lies behind the trunks
+ *                too: what passes in front of them goes at an anchor after the forest
  */
 export const ANCHORS = [
   'sky',
@@ -174,6 +177,13 @@ export interface DrawCtx {
   /** draws from here on lie at this anchor's depth (a tree anchor's: that tree's). The frame sets it before each
    * draw() already; a layer that also draws at another of its anchors in the same call says so */
   at(anchor: Anchor, tree?: number): void;
+  /**
+   * on: draws from here on show only where a canopy piece stands, in front of it (the air between the eye and the
+   * leaves: at `air.front`, the near share of what a layer drew at `air.back`, which the leaves hid); off: back to the
+   * anchor's depth, everywhere. The frame turns it off after each draw(). It costs nothing: the canopy is the only
+   * thing in the depth buffer, so the test only has to turn round (drawn at the back, kept where something is nearer)
+   */
+  leaves(on: boolean): void;
 }
 
 /** what a layer's frame() sees: its slice's clock (the source of all growth: age), the climate, the ground, and where

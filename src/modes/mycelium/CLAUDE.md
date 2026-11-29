@@ -186,7 +186,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
 - `layer.ts` — `ANCHORS`: sky, far, ridge, floor.back, ground, soil.voids/roots/fungi, air.back, the tree anchors per
   tree in the forest's order (behind / trunk / front, at the trunk's depth), floor.front, soil.front, air.front, each
   documented. `Clock`, `Shared`, `DrawCtx` (gl, programs, common, clock, climate, ground, view, `at(anchor, tree)`,
-  `follows`), `FrameCtx`, `LayerKind` (once per renderer: anchors, `setup`, `upload`, `slice()`), `Layer` (per
+  `follows`, `leaves(on)`: draws kept to where a canopy piece stands, in front of it — the depth test turned round at
+  the back, since only the canopy writes depth; the frame turns it off after each draw), `FrameCtx`, `LayerKind` (once per renderer: anchors, `setup`, `upload`, `slice()`), `Layer` (per
   slice: `setup`, `build`, `bind`, `prepare` (draws into targets of its own before the slice's pass: the sky),
   `frame`, `draw`, `legend`, `wire`, `dispose`), `edges()`, `freeMesh()`.
 - `layers/`

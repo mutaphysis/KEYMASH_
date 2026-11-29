@@ -213,6 +213,9 @@ export class Slice {
   /** who draws at each anchor (in kind order); the layers and the canopy in painter's order, for the wireframe */
   private placed = new Map<Anchor, Layer[]>();
   private painted: (Layer | 'canopy')[] = [];
+  /** the slot the frame drew at last (DrawCtx.at), and whether draws are kept to the leaves (DrawCtx.leaves) */
+  private here = 0;
+  private masked = false;
   /** the anchors' depth slots (assignSlots): an anchor with a layer at it, and each tree's trunk */
   private slot = new Map<Anchor, number>();
   private trunkSlot: number[] = [];
@@ -540,7 +543,8 @@ export class Slice {
       empty: s.empty!,
       tree: -1,
       follows: false,
-      at: (a, tree = -1) => this.depth(isTreeAnchor(a) ? this.trunkSlot[tree]! : this.slot.get(a)!),
+      at: (a, tree = -1) => this.depth((this.here = isTreeAnchor(a) ? this.trunkSlot[tree]! : this.slot.get(a)!)),
+      leaves: (on) => this.onLeaves(on),
     });
     // lit with the weather's terms only while there is any: calm, the plain programs cost nothing extra
     ctx.p = weathered(climate) ? s.pw! : s.p!;
@@ -613,9 +617,27 @@ export class Slice {
       ctx.follows = l === last;
       ctx.at(a, tree);
       l.draw(a, ctx);
+      if (this.masked) this.onLeaves(false);
       last = l;
     }
     return last;
+  }
+
+  /**
+   * ctx.leaves: on, the test turned round at a depth behind every slot (nearer only than nothing drawn at all), so a
+   * draw shows only where the canopy wrote a depth, nearer than it: on the leaves. Off, the anchor's slot again.
+   */
+  private onLeaves(on: boolean): void {
+    const gl = this.stage.gl;
+    this.masked = on;
+    if (on) {
+      gl.depthFunc(gl.GREATER);
+      const d = 1 - 0.5 / (this.slots + 1);
+      gl.depthRange(d, d);
+    } else {
+      gl.depthFunc(gl.LESS);
+      this.depth(this.here);
+    }
   }
 
   /**
