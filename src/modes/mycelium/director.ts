@@ -43,7 +43,9 @@ export const PREFETCH = 0.6;
 export const EDIT_MIST = 0.8;
 /** a journey's seconds: the camera rises, flies, comes down; the next forest fades in over the row it was, from
  * HANDOVER on into the landing, so its trunks come in with the ground the camera comes down to; then the row it was
- * sinks into the mist over rowGo before it goes. Picked once per journey, so each part can be retimed on its own */
+ * sinks into the mist over rowGo before it goes. Picked once per journey, so each part can be retimed on its own; but
+ * handFade + rowGo must fit in what is left of the flight after HANDOVER plus land, or the camera waits on the floor
+ * (test/director.test.ts holds every tempo to it) */
 export interface Tempo {
   readonly rise: number;
   readonly fly: number;
@@ -60,7 +62,8 @@ export const EDIT_SETTLE = 0.5;
  * the zoom it travels at (render.ts: 1 is VIEW_H tall) */
 export const LIFT = 0.52;
 export const JOURNEY_ZOOM = 1;
-/** how far through the flight the next slice takes over (in rows), and where the forest left behind fades out */
+/** how far through the flight the next slice takes over, and where the forest left behind fades out: in rows
+ * (FAR_STEP each), PASS ending before HANDOVER, as the forest left behind is dropped there */
 export const HANDOVER = 0.85;
 export const PASS: readonly [number, number] = [0.5, 0.8];
 
@@ -199,16 +202,18 @@ export class Director<S extends Shown> {
           this.coming!.grows = true;
           return this.land();
         }
-        const z = smooth(k) * FAR_STEP;
+        // rows flown (HANDOVER and PASS are in rows), and how far that is (far.ts depths)
+        const rows = smooth(k);
+        const z = rows * FAR_STEP;
         const focus: [number, number] = [f.cam.x, f.cam.y];
         const s = this.coming!;
         const old = this.leaving;
         if (old) {
           old.view.scale = 1 / Math.max(0.05, 1 - z);
           old.view.focus = focus;
-          old.view.opacity = 1 - smoothstep(PASS[0], PASS[1], z);
+          old.view.opacity = 1 - smoothstep(PASS[0], PASS[1], rows);
         }
-        if (z < HANDOVER) {
+        if (rows < HANDOVER) {
           f.forward = z;
           break;
         }

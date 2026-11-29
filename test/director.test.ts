@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import {
   Director,
+  EDIT_JOURNEY,
   EDIT_MIST,
   EDIT_SETTLE,
   FULL_DWELL,
@@ -12,7 +13,7 @@ import {
   STAY,
 } from '../src/modes/mycelium/director';
 import type { Forest, Load, Shown } from '../src/modes/mycelium/director';
-import { FAR_BACK, FAR_FRONT } from '../src/modes/mycelium/far';
+import { FAR_BACK, FAR_FRONT, FAR_STEP } from '../src/modes/mycelium/far';
 import type { Ground } from '../src/modes/mycelium/ground';
 import type { SliceView } from '../src/modes/mycelium/slice';
 import type { Stand } from '../src/modes/mycelium/world';
@@ -104,6 +105,13 @@ function run(d: Director<FakeSlice>, f: FakeForest, seconds: number, dt = 0.05) 
   }
 }
 
+/** steps the director by dt until `done` (at most `seconds`): the seconds it took */
+function until(d: Director<FakeSlice>, f: FakeForest, done: () => boolean, seconds = 30, dt = 0.01): number {
+  let t = 0;
+  for (; !done() && t < seconds; t += dt) run(d, f, dt, dt);
+  return t;
+}
+
 /** a director on text 'a' asked to move on (moveOn), its next slice here */
 async function ready(gentle = false) {
   const f = new FakeForest(ground('a0'));
@@ -115,6 +123,19 @@ async function ready(gentle = false) {
   asked[0]!.resolve(ground('a1'));
   await settle();
   return { f, d, asked, first };
+}
+
+/** a director on text 'a' edited to 'b', the edit's forest here */
+async function edited() {
+  const f = new FakeForest(ground('a0'));
+  const { asked, load } = loader();
+  const d = new Director(f, load, 'a', false);
+  const first = f.current!;
+  d.edit('b');
+  run(d, f, EDIT_SETTLE + 0.1);
+  asked[0]!.resolve(ground('b0'));
+  await settle();
+  return { f, d, first };
 }
 
 test('a slice grows undisturbed; past PREFETCH the next is read, standing on the front far row, which stays as it is', async () => {
@@ -200,11 +221,11 @@ test('the journey: rise to the gap at the journey zoom, fly a row forward, the n
     forward = f.forward;
     run(d, f, 0.05);
   }
-  expect(forward).toBeLessThan(HANDOVER);
+  expect(forward).toBeLessThan(HANDOVER * FAR_STEP);
   expect(f.dropped).toEqual([first]);
   expect(first.view.opacity).toBe(0);
   expect(f.forward).toBeLessThan(0);
-  expect(f.forward + 1).toBeGreaterThanOrEqual(HANDOVER);
+  expect(f.forward + FAR_STEP).toBeGreaterThanOrEqual(HANDOVER * FAR_STEP);
   expect(next.view.opacity).toBeLessThan(1);
   expect(next.view.scale).toBeCloseTo(1 / (1 - f.forward), 5);
   while (d.phase === 'flying') run(d, f, 0.05);
@@ -228,6 +249,21 @@ test('the journey: rise to the gap at the journey zoom, fly a row forward, the n
   expect(d.phase).toBe('growing');
   expect(d.travelling).toBe(false);
   expect(d.slice).toBe(1);
+});
+
+test.each([
+  ['a journey', JOURNEY, ready],
+  ["an edit's journey", EDIT_JOURNEY, edited],
+] as const)('%s: the forest left behind is gone by the handover, and the landing ends as the camera is down', async (_, tempo, start) => {
+  const { f, d, first } = await start();
+  until(d, f, () => d.phase === 'rising');
+  until(d, f, () => f.dropped.includes(first));
+  expect(first.view.opacity).toBe(0);
+  until(d, f, () => d.phase === 'landing');
+  // the next forest's fade and its row's going fit in the landing: the camera never waits on the floor
+  const landed = until(d, f, () => d.phase !== 'landing');
+  expect(d.phase).toBe('growing');
+  expect(landed).toBeLessThanOrEqual(tempo.land + 0.02);
 });
 
 test("an edit: nothing is read while the typing goes on; the newest text's own forest takes the front row in the mist, then on", async () => {
