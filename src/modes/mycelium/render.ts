@@ -187,7 +187,7 @@ export class ForestRenderer {
   readonly debug: Debug = { climate: null, rates: null, wind: 1, hidden: new Set() };
   /** the climate the frame steps toward: the current text's with the debug menu's overrides, made again only when
    * either changes */
-  private goalOf = { base: null as Climate | null, change: null as ClimateChange | null, goal: null as Climate | null };
+  private goalOf = { change: null as ClimateChange | null, goal: null as Climate | null };
   /** what the text asks of the climate: the first forest's, then each edit's (Ground.carried false). A journey's next
    * forest reads the climate going on, a snapshot taken seconds before it takes over: as a goal, with the clocks
    * running, that lies in the past, and the climate (only ever running forward) went round a whole day to reach it */
@@ -276,16 +276,17 @@ export class ForestRenderer {
     this.text = g.climate;
   }
 
-  /** the climate the frame steps toward: `text`'s, with the debug menu's overrides (the same object while neither
-   * changes, so the climate doesn't re-target every frame) */
+  /** the climate the frame steps toward: `text`'s; with the debug menu's overrides, the climate as it was when they
+   * last changed, with them in it (made once per change, so the climate doesn't re-target every frame). Built on the
+   * live climate, not the text's: moving one slider leaves the time, the season and the weather where they stand
+   * (with the clocks running, the text's lie elsewhere, and the climate went to them) */
   private goal(text: Climate): Climate {
     const m = this.goalOf;
     const change = this.debug.climate;
     if (!change) return text;
-    if (m.base !== text || m.change !== change || !m.goal) {
-      m.base = text;
+    if (m.change !== change || !m.goal) {
       m.change = change;
-      m.goal = climateWith(text, change);
+      m.goal = climateWith(this.climate ? climateOf(this.climate) : text, change);
     }
     return m.goal;
   }

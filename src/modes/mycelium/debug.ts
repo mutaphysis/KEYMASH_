@@ -2,8 +2,9 @@
 // production chunk): a corner button opening a popover (the browser's own: no open or close code here, Escape and a
 // click outside close it) with every knob the forest has, to look at one thing at a time.
 //
-// - Climate: each slider shows the live value and follows it; moving one pins it (the renderer's goal takes it over
-//   the text's, eased like an edit, or at once), its section's reset hands it back to the text.
+// - Climate: each slider shows the live value and follows it; moving one pins it (the renderer's goal: the live
+//   climate as it is then with the pins in it, eased like an edit, or at once), its section's reset hands it back to
+//   the text. While the clock runs, the time and the season are set where it runs on from, not pinned.
 // - Clock: the day, the year and the weather's spells run at a speed of your choosing (RATES are all 0: a forest
 //   stands still), and what the weather leaves (wet, soak, snow pack) builds up.
 // - Wind: its breeze and gusts scaled.
@@ -165,6 +166,9 @@ export class DebugMenu {
         if (k.key === 'day' || k.key === 'year' || k.key === 'cold') this.change[k.key] = v;
         else this.change.weather = { ...this.change.weather, [k.key]: v };
         this.apply();
+        // while the clock runs, a time or season is where it runs on from: set once, not pinned (a later change, built
+        // on the live climate, would take it back there)
+        if (this.host.r.debug.rates && (k.key === 'day' || k.key === 'year')) delete this.change[k.key];
       });
       const out = document.createElement('span');
       out.className = value;
