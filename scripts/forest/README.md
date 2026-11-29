@@ -28,6 +28,7 @@ bun scripts/forest/9-broken.ts             # snags, stump, log, tall trunks: bro
 bun scripts/forest/10-cut.ts [--model inspyrenet|birefnet|vision] [--grade]   # local cut-outs of everything the prototype uses
 bun scripts/forest/12-library.ts [--only a,b] [--regen a,b] [--recut a,b|all]   # the asset library (rules: ASSETS.md) → cells, graded, plan.json
 uv run scripts/forest/matte/pack.py samples/12-library samples/pack [--ts <manifest.ts>]   # checks, sizes, atlases + manifest + report
+uv run scripts/forest/matte/clean.py <atlas-plants-0.webp> <manifest.json> [--preview p.png] [--dry]   # after pack: the grey backdrop out of the plants' fine gaps (per-frame KEEP / ONLY / SKIP by hand); update the atlas's bytes in the manifest
 bun scripts/forest/proto.ts --library      # stills of every page of the library viewer (proto/library.html)
 bun scripts/forest/proto.ts --tiling       # soil anti-tiling techniques side by side (proto/tiling.html) → samples/14-tiling/
 bun scripts/forest/13-styles.ts            # illustrated mushrooms and critters in five styles, composited into a prototype still
