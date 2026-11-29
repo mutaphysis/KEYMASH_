@@ -32,7 +32,7 @@ import type { Stand } from './world';
 import { FAR_FRONT, ahead, frontOf, onward, settled as settledWoods } from './far';
 import type { FarRow } from './far';
 import { forestRow } from './layers/far';
-import { AIR, MOON, airOf, climateOf, climateWith, enterSlice, litOf, settled, stepClimate } from './climate';
+import { AIR, MOON, airOf, climateOf, climateWith, enterSlice, litOf, setClock, settled, stepClimate } from './climate';
 import type { Air, Climate, ClimateChange, ClimateNow, ClimateRates } from './climate';
 import { windOf } from './wind';
 import { freeTarget, target } from './gl';
@@ -295,6 +295,11 @@ export class ForestRenderer {
   snapClimate(): void {
     const current = this.current;
     if (current && this.climate) this.climate = settled(this.goal(this.text ?? current.ground.climate));
+  }
+
+  /** the debug menu, while the clock runs: the time or the season set straight there, the clock running on from it */
+  setClock(day?: number, year?: number): void {
+    if (this.climate) setClock(this.climate, day, year);
   }
 
   /** the debug menu: the climate as it is now (read only) */

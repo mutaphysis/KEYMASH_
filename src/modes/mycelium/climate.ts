@@ -625,6 +625,15 @@ export function enterSlice(now: ClimateNow): void {
   felt(now);
 }
 
+/** the clock set straight to `day` and or `year` (the debug menu, while the clock runs): a re-target under way
+ * arrives first, so nothing eases it back; the goal stays, so nothing re-targets, and the clock runs on from there */
+export function setClock(now: ClimateNow, day?: number, year?: number): void {
+  if (now.easing) arrive(now);
+  if (day !== undefined) now.day = wrap(day, 1);
+  if (year !== undefined) now.year = wrap(year, 4);
+  felt(now);
+}
+
 /** the live climate as a new slice's world reads it: a copy of its state and values, the sky's own (without a push,
  * which only bends the travel) */
 export function climateOf(now: ClimateNow): Climate {

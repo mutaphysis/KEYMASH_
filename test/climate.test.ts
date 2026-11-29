@@ -11,6 +11,7 @@ import {
   litOf,
   readClimate,
   SEASON_AIR,
+  setClock,
   settled,
   stepClimate,
   sunDir,
@@ -478,4 +479,26 @@ test('fireflies: out on warm nights only, a few at dusk, none by day, in winter,
   expect(out('night', YEAR.winter)).toBe(0);
   expect(out('night rain')).toBeLessThan(out('night'));
   expect(out('night snow')).toBe(0);
+});
+
+test('setClock: the clock goes straight there, backwards too, and runs on from it; nothing eases or re-targets', () => {
+  const goal = read('');
+  const now = settled(goal);
+  const rates = { ...LIVELY, weather: 0 };
+  stepClimate(now, goal, 1, false, rates);
+  for (const day of [0.9, 0.2, 0.95]) {
+    setClock(now, day, 1.5);
+    expect(now.day).toBe(day);
+    expect(now.year).toBe(1.5);
+    stepClimate(now, goal, 1, false, rates);
+    expect(now.easing).toBe(false);
+    expect(now.day).toBeCloseTo((day + rates.day) % 1, 9);
+    expect(now.year).toBeCloseTo(1.5 + rates.year, 9);
+  }
+  // under way to an edit's goal: it arrives first, so nothing eases the clock back
+  stepClimate(now, read('rain at dusk'), 0.1, false, rates);
+  expect(now.easing).toBe(true);
+  setClock(now, 0.1);
+  expect(now.easing).toBe(false);
+  expect(now.day).toBe(0.1);
 });

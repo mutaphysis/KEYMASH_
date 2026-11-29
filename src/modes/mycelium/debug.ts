@@ -4,7 +4,7 @@
 //
 // - Climate: each slider shows the live value and follows it; moving one pins it (the renderer's goal: the live
 //   climate as it is then with the pins in it, eased like an edit, or at once), its section's reset hands it back to
-//   the text. While the clock runs, the time and the season are set where it runs on from, not pinned.
+//   the text. While the clock runs, the time and the season move the clock itself (setClock), not pinned.
 // - Clock: the day, the year and the weather's spells run at a speed of your choosing (RATES are all 0: a forest
 //   stands still), and what the weather leaves (wet, soak, snow pack) builds up.
 // - Wind: its breeze and gusts scaled.
@@ -68,6 +68,8 @@ export class DebugMenu {
   private snows!: HTMLInputElement;
   private text!: HTMLElement;
   private shown = 0;
+  /** the slider being dragged, if any */
+  private held: HTMLInputElement | null = null;
   private fps = 60;
 
   constructor(private host: DebugHost) {
@@ -115,7 +117,7 @@ export class DebugMenu {
       // a pinned time or season sets where the clock starts from: while it runs, the slider shows it running on
       const clock = running && (k.key === 'day' || k.key === 'year');
       const v = pinned && !clock ? Number(s.input.value) : this.live(c, k.key);
-      if (clock && document.activeElement !== s.input) s.input.value = String(v);
+      if (clock && this.held !== s.input) s.input.value = String(v);
       if (!pinned) s.input.value = String(v);
       s.out.textContent = k.show(v);
       s.line.classList.toggle('pinned', pinned);
@@ -163,13 +165,19 @@ export class DebugMenu {
       input.step = String(k.step);
       input.addEventListener('input', () => {
         const v = Number(input.value);
+        // while the clock runs, the time and the season move the clock itself, straight there: no goal, no easing
+        // (each step of a drag eased anew, and backwards it went round the whole day), and nothing pinned
+        if (this.host.r.debug.rates && (k.key === 'day' || k.key === 'year')) {
+          this.host.r.setClock(k.key === 'day' ? v : undefined, k.key === 'year' ? v : undefined);
+          return;
+        }
         if (k.key === 'day' || k.key === 'year' || k.key === 'cold') this.change[k.key] = v;
         else this.change.weather = { ...this.change.weather, [k.key]: v };
         this.apply();
-        // while the clock runs, a time or season is where it runs on from: set once, not pinned (a later change, built
-        // on the live climate, would take it back there)
-        if (this.host.r.debug.rates && (k.key === 'day' || k.key === 'year')) delete this.change[k.key];
       });
+      // while it is held, the slider is the hand's: the clock doesn't pull it along
+      input.addEventListener('pointerdown', () => (this.held = input));
+      for (const ev of ['pointerup', 'pointercancel', 'change'] as const) input.addEventListener(ev, () => (this.held = null));
       const out = document.createElement('span');
       out.className = value;
       line.append(this.label(k.key), input, out);
