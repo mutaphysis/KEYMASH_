@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { hash, mulberry32 } from '../src/lang/rng';
 import { heightAt, readGround, readTerrain, WORLD } from '../src/modes/mycelium/ground';
 import { treeSeason } from '../src/modes/mycelium/crown';
+import { climateOf, settled as settledClimate } from '../src/modes/mycelium/climate';
 import {
   FAR_BACK,
   FAR_FRONT,
@@ -334,4 +335,12 @@ test('the far woods move on: an edit’s forest in front, then every row a step 
   // the journey over: the row standing where the forest stands goes
   expect(settled(on).rows.map((r) => r.depth)).toEqual([...FAR_ROWS]);
   expect(settled(on).rows).toEqual(on.rows.slice(0, -1));
+});
+
+test('a later slice carries the climate going on, a text’s own forest reads its words: the renderer keeps the text’s goal across journeys', () => {
+  const first = readGround('night rain');
+  expect(first.carried).toBe(false);
+  const next = readGround('night rain', { slice: 1, ongoing: climateOf(settledClimate(first.climate)) });
+  expect(next.carried).toBe(true);
+  expect(readGround('a sunny edit').carried).toBe(false);
 });

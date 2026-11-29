@@ -188,6 +188,10 @@ export class ForestRenderer {
   /** the climate the frame steps toward: the current text's with the debug menu's overrides, made again only when
    * either changes */
   private goalOf = { base: null as Climate | null, change: null as ClimateChange | null, goal: null as Climate | null };
+  /** what the text asks of the climate: the first forest's, then each edit's (Ground.carried false). A journey's next
+   * forest reads the climate going on, a snapshot taken seconds before it takes over: as a goal, with the clocks
+   * running, that lies in the past, and the climate (only ever running forward) went round a whole day to reach it */
+  private text: Climate | null = null;
 
   constructor(cv: HTMLCanvasElement) {
     this.cv = cv;
@@ -269,6 +273,7 @@ export class ForestRenderer {
     if (!s) return;
     for (const o of this.slices.filter((o) => o !== s)) this.dropSlice(o);
     this.climate = settled(g.climate);
+    this.text = g.climate;
   }
 
   /** the climate the frame steps toward: `text`'s, with the debug menu's overrides (the same object while neither
@@ -288,7 +293,7 @@ export class ForestRenderer {
   /** the debug menu: the climate there at once, as a first forest's is (what lies wet or snowed on included) */
   snapClimate(): void {
     const current = this.current;
-    if (current && this.climate) this.climate = settled(this.goal(current.ground.climate));
+    if (current && this.climate) this.climate = settled(this.goal(this.text ?? current.ground.climate));
   }
 
   /** the debug menu: the climate as it is now (read only) */
@@ -455,7 +460,9 @@ export class ForestRenderer {
     // the climate goes on, the air, the light and the wind every program shares follow it
     const climate = this.climate;
     const d = this.debug;
-    stepClimate(climate, this.goal(current.ground.climate), dt, this.gentle, d.rates ?? undefined);
+    const g = current.ground;
+    if (!g.carried || !this.text) this.text = g.climate;
+    stepClimate(climate, this.goal(this.text), dt, this.gentle, d.rates ?? undefined);
     if (d.wind !== 1) {
       // after stepClimate, which derives the wind anew each frame: the scale never builds up
       climate.wind.breeze *= d.wind;

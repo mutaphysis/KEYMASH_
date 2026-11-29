@@ -107,10 +107,14 @@ export class DebugMenu {
     this.shown = 0;
     const c = this.host.r.climateNow();
     if (!c) return;
+    const running = !!this.host.r.debug.rates;
     for (const k of KNOBS) {
       const s = this.sliders.get(k.key)!;
       const pinned = this.pinned(k.key) !== undefined;
-      const v = pinned ? Number(s.input.value) : this.live(c, k.key);
+      // a pinned time or season sets where the clock starts from: while it runs, the slider shows it running on
+      const clock = running && (k.key === 'day' || k.key === 'year');
+      const v = pinned && !clock ? Number(s.input.value) : this.live(c, k.key);
+      if (clock && document.activeElement !== s.input) s.input.value = String(v);
       if (!pinned) s.input.value = String(v);
       s.out.textContent = k.show(v);
       s.line.classList.toggle('pinned', pinned);

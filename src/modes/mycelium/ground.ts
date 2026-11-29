@@ -37,6 +37,9 @@ export interface Ground {
   crown: Crown;
   /** the climate the text asks for (climate.ts): swapped like the trees; the renderer eases its own toward the goal's */
   climate: Climate;
+  /** whether `climate` is the session's going on (a later slice of the same text, read on a journey: world.ts
+   * ongoing) rather than what the text asks for: then the climate's goal stays the text's, and nothing re-targets */
+  carried: boolean;
   /** what every feature of the world read (world.ts FEATURES), by its id: the four above, and every later feature's
    * own data, read with partOf. Plain data like the rest: what the readers needed while reading (streams, the order
    * checks) stays behind in world.ts */
@@ -67,6 +70,7 @@ export function readGround(src: string, options: WorldOptions = {}): Ground {
     trees: w.get(TREES),
     crown: w.get(CROWN),
     climate: w.get(CLIMATE),
+    carried: !!options.ongoing,
     parts: w.parts,
     soil: w.soil,
     surface: w.surface,

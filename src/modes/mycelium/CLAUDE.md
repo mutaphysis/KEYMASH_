@@ -161,7 +161,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     with an opacity); `ready` and the programs (a hot relink re-bakes every slice's shade).
   - The kinds of layers (`kinds`: their pictures as textures; the trunks' kind counts who stands a trunk (each
     slice's trunks and far woods) and frees its textures with the last, so `addTrunks()` before `setGround()`).
-  - The one `ClimateNow` (`settled`, `stepClimate` toward the current slice's text,
+  - The one `ClimateNow` (`settled`, `stepClimate` toward the text's climate (`text`: the first forest's or an edit's; a journey's forest is `carried`, its climate a snapshot of the one going on, never a goal),
     `airOf`, `litOf` and `windOf` into `common`, the uniforms every program shares: `Shared` in layer.ts, one owner
     per group); `ongoing()` the climate as a next slice reads it (`enterSlice`, `climateOf`).
   - `slices` in drawing order, `current`, `setGround(g)` (shown alone: the start), `addSlice(g, from)` (far woods
