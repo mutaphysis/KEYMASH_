@@ -61,9 +61,10 @@ const float FEED = 0.4;
 const float FRESH_DECAY = 0.9;
 const float FLASH_DECAY = 2.5;
 const float TIP = 0.4;
-/** by night: how much brighter the glow gets, and how much of it spills onto the soil around the strand */
-const float NIGHT_GLOW = 0.6;
-const float NIGHT_SPILL = 0.12;
+/** by night: how much brighter the glow gets, and how much of it spills onto the soil around the strand (11's 1.6 and
+ * 0.12, a tenth less: user, 29 Nov) */
+const float NIGHT_GLOW = 0.44;
+const float NIGHT_SPILL = 0.108;
 
 /** a bead `share` of a period long at the start of each period: a smooth swell, rising as softly as it falls */
 float swell(float wave, float share) {

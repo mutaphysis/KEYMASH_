@@ -247,14 +247,15 @@ export interface DayKey {
 
 /** the time of day's airs (mycelium/11-night's night, the hours between after it). Night: the sky a deep blue, a
  * little lighter high up (through the canopy's gaps) than the dark air at the floor, so the crowns stand against it;
- * the soil's darkness deeper. Its tint stays neutral: lit() turns the key light to MOON by `night` itself, and a
+ * the soil's darkness a little deeper and bluer than by day (11's near black left the cut face all black: user, 29
+ * Nov). Its tint stays neutral: lit() turns the key light to MOON by `night` itself, and a
  * neutral tint keeps the season's colour out of the moonlight (11's night tint is AIR's times MOON) */
 const NIGHT_AIR: Air = {
   skyHigh: [0.1, 0.13, 0.2],
   skyLow: [0.035, 0.045, 0.075],
   light: [0.35, 0.45, 0.7],
   tint: AIR.tint,
-  deep: [0.004, 0.005, 0.009],
+  deep: [0.02, 0.024, 0.034],
 };
 /** before sunrise: still dark high up, a rose-grey glow low down where the sun will come */
 const DAWN_AIR: Air = {

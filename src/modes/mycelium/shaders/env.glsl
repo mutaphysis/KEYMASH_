@@ -64,7 +64,7 @@ vec3 flecks(Surface s, vec3 o) {
 // the weather's terms: only a lit program's WEATHER variant has them (lit())
 
 const float DESATURATE = 0.6;       // how much colour the night takes out (in moonlight the eye sees little colour)
-const float NIGHT_SOIL = 0.3;       // and how much darker the soil's cut face gets deep down: the moon doesn't reach
+const float NIGHT_SOIL = 0.15;      // and how much darker the soil's cut face gets deep down: the moon doesn't reach
 const vec3 SNOW = vec3(0.93, 0.95, 0.99); // snow in daylight
 const vec3 SKY_IN_DROP = vec3(0.85, 0.9, 0.95); // what a drop or a wet sheen mirrors: the sky's light
 const vec3 SHEEN_TOWARD = vec3(-0.25, 0.55, 1.0); // where a wet sheen catches the light: upper left and in front
