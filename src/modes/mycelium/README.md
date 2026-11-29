@@ -266,11 +266,13 @@ slice's `hyphae.coverage`, `growth.fruit` and age; past `PREFETCH` it asks for t
 `gapNear` and zooms to `JOURNEY_ZOOM`; input is ignored while `travelling`) → `flying` (`addSlice` puts the next in,
 unseen and not growing, taking the far woods over a row on: `onward`; the forest's view scales 1 / (1 − z) about
 the camera, fading over `PASS`; the far woods come z closer, `forward` → `uForward`; at `HANDOVER` the next slice is
-`current`, the old dropped, `forward` z − 1, and its forest fades in at 1 / (2 − z) over `HAND_FADE`, on into the
+`current`, the old dropped, `forward` z − 1, and its forest fades in at 1 / (2 − z) over `handFade`, on into the
 landing, so its trunks come in with the ground) → `landing` (the camera comes down; once the forest is wholly in, the
 row it came as sinks into the mist and goes, `settle`; the new back row comes out of the mist; its clock
 starts) → `growing`. An edit's text (once unchanged for `EDIT_SETTLE`) is read on its own, and the front row sinks
-into the mist (`mist`, `uMist`), comes back as that forest (`preview`, `ahead`) and clears before the journey.
+into the mist (`mist`, `uMist`), comes back as that forest (`preview`, `ahead`) and clears before the journey. A
+journey's seconds (rise, fly, land, `handFade`, `rowGo`) are its `Tempo`: `JOURNEY`, or an edit's quicker
+`EDIT_JOURNEY`.
 
 **Layers and anchors.** A layer (`layer.ts`, `layers/*.ts`) comes in two halves: its kind, once per renderer
 (`LayerKind`: where it draws, and what every slice's layer of it shares: its pictures as textures), and its layer

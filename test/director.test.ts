@@ -3,14 +3,12 @@ import {
   Director,
   EDIT_MIST,
   EDIT_SETTLE,
-  FLY,
   FULL_DWELL,
   HANDOVER,
+  JOURNEY,
   JOURNEY_ZOOM,
-  LAND,
   LIFT,
   PREFETCH,
-  RISE,
   STAY,
 } from '../src/modes/mycelium/director';
 import type { Forest, Load, Shown } from '../src/modes/mycelium/director';
@@ -180,7 +178,7 @@ test('the journey: rise to the gap at the journey zoom, fly a row forward, the n
   run(d, f, 0.05);
   expect(d.phase).toBe('rising');
   expect(d.travelling).toBe(true);
-  run(d, f, RISE + 0.05);
+  run(d, f, JOURNEY.rise + 0.05);
   expect(f.zoom).toBe(JOURNEY_ZOOM);
   expect(f.cam.x).toBeCloseTo(-50, 5);
   expect(f.cam.y).toBeCloseTo(f.homeY() + LIFT * f.viewH, 5);
@@ -192,7 +190,7 @@ test('the journey: rise to the gap at the journey zoom, fly a row forward, the n
   expect(next.view.opacity).toBe(0);
   expect(next.mist.get(FAR_BACK)).toBe(1);
   expect(f.current).toBe(first);
-  run(d, f, FLY * 0.4);
+  run(d, f, JOURNEY.fly * 0.4);
   expect(f.forward).toBeGreaterThan(0);
   expect(first.view.scale).toBeCloseTo(1 / (1 - f.forward), 5);
   expect(first.view.focus).toEqual([f.cam.x, f.cam.y]);
@@ -218,7 +216,7 @@ test('the journey: rise to the gap at the journey zoom, fly a row forward, the n
   expect(next.view.opacity).toBeLessThan(1);
   expect(next.mist.get(FAR_FRONT - 1) ?? 0).toBe(0);
   expect(next.grows).toBe(false);
-  run(d, f, LAND + 0.05);
+  run(d, f, JOURNEY.land + 0.05);
   expect(f.cam.y).toBeCloseTo(f.homeY(), 5);
   expect(next.mist.get(FAR_FRONT - 1)).toBe(1);
   expect(next.mist.get(FAR_BACK)).toBe(0);
@@ -312,14 +310,14 @@ test('reduced motion: nothing moves, the next forest fades in over the old, then
   expect(d.phase).toBe('flying');
   const next = f.slices[1]!;
   expect(f.current).toBe(first);
-  run(d, f, FLY / 2);
+  run(d, f, JOURNEY.fly / 2);
   expect(f.cam).toEqual({ x: 0, y: -86.4 });
   expect(f.zoom).toBe(2);
   expect(f.forward).toBe(0);
   expect(first.view).toEqual(still());
   expect(next.view.opacity).toBeGreaterThan(0);
   expect(next.view.opacity).toBeLessThan(1);
-  run(d, f, FLY / 2 + 0.1);
+  run(d, f, JOURNEY.fly / 2 + 0.1);
   expect(f.dropped).toEqual([first]);
   expect(f.current).toBe(next);
   expect(next.settled).toBe(true);

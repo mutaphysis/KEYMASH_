@@ -20,9 +20,9 @@
 //   flying     one row forward (far.ts FAR_STEP): the forest's view grows 1 / (1 - z) about the camera, fading out
 //              over PASS; the far woods come z closer (forward). At HANDOVER the next slice is the one shown: its far
 //              woods (the old ones a row on) take over, its forest fades in over the row that has come to stand there
-//              (HAND_FADE, on into the landing, so its trunks come in with the ground)
+//              (Tempo.handFade, on into the landing, so its trunks come in with the ground)
 //   landing    the camera comes down to the next forest's floor; once its forest is wholly in, the row it came as
-//              sinks into the mist and goes (ROW_GO), the new back row comes out of it; then its mycelium grows
+//              sinks into the mist and goes (Tempo.rowGo), the new back row comes out of it; then its mycelium grows
 //
 // With reduced motion nothing moves: the next forest fades in over the old one, then the far woods are a row on. A
 // next slice that can't be loaded leaves the forest shown where it is.
@@ -40,13 +40,19 @@ export const FULL_DWELL = 8;
 export const PREFETCH = 0.6;
 /** seconds an edit's forest takes to sink into the mist in the front row, and again to come out of it */
 export const EDIT_MIST = 0.8;
-/** seconds the camera rises, flies, comes down (an edit's quicker) */
-export const RISE = 2;
-export const FLY = 5.5;
-export const LAND = 2.2;
-export const EDIT_RISE = 1.2;
-export const EDIT_FLY = 3;
-export const EDIT_LAND = 1.4;
+/** a journey's seconds: the camera rises, flies, comes down; the next forest fades in over the row it was, from
+ * HANDOVER on into the landing, so its trunks come in with the ground the camera comes down to; then the row it was
+ * sinks into the mist over rowGo before it goes. Picked once per journey, so each part can be retimed on its own */
+export interface Tempo {
+  readonly rise: number;
+  readonly fly: number;
+  readonly land: number;
+  readonly handFade: number;
+  readonly rowGo: number;
+}
+export const JOURNEY: Tempo = { rise: 2, fly: 5.5, land: 2.2, handFade: 2.2, rowGo: 0.4 };
+/** an edit's journey: quicker, the text's forest is what the user is waiting for */
+export const EDIT_JOURNEY: Tempo = { rise: 1.2, fly: 3, land: 1.4, handFade: 1.4, rowGo: 0.4 };
 /** seconds an edited text has to stay unchanged before its forest is read: the typing goes on meanwhile */
 export const EDIT_SETTLE = 0.5;
 /** how far the camera rises, a share of the view's height: the floor from FLOOR_AT (render.ts) to near the bottom;
@@ -56,12 +62,6 @@ export const JOURNEY_ZOOM = 1;
 /** how far through the flight the next slice takes over (in rows), and where the forest left behind fades out */
 export const HANDOVER = 0.85;
 export const PASS: readonly [number, number] = [0.5, 0.8];
-/** seconds the next forest takes to fade in over the row it was, from HANDOVER on into the landing (an edit's
- * quicker), so its trunks come in with the ground the camera comes down to; then the row it was sinks into the mist
- * over ROW_GO seconds before it goes */
-export const HAND_FADE = 2.2;
-export const EDIT_HAND_FADE = 1.4;
-export const ROW_GO = 0.4;
 
 /** what the director needs of a slice: its forest's view, its clock and whether it runs, what its layers report */
 export interface Shown {
@@ -123,9 +123,9 @@ export class Director<S extends Shown> {
   private next: Next | null = null;
   private front: Next | null = null;
   private mist = 0;
-  /** this journey's: for an edit (quicker), the slice leaving, the one coming, where the camera started (x, y, zoom)
-   * and the gap it turns to */
-  private quick = false;
+  /** this journey's: its tempo (an edit's quicker), the slice leaving, the one coming, where the camera started (x, y,
+   * zoom) and the gap it turns to */
+  private tempo: Tempo = JOURNEY;
   private leaving: S | null = null;
   private coming: S | null = null;
   private from: [number, number, number] = [0, 0, 1];
@@ -168,7 +168,7 @@ export class Director<S extends Shown> {
         this.grow(dt);
         break;
       case 'rising': {
-        const e = smooth(Math.min(1, this.t / (this.quick ? EDIT_RISE : RISE)));
+        const e = smooth(Math.min(1, this.t / this.tempo.rise));
         const [x0, y0, z0] = this.from;
         f.zoom = z0 + (JOURNEY_ZOOM - z0) * e;
         f.cam.x = x0 + (this.gap - x0) * e;
@@ -187,7 +187,7 @@ export class Director<S extends Shown> {
         break;
       }
       case 'flying': {
-        const k = Math.min(1, this.t / (this.quick ? EDIT_FLY : FLY));
+        const k = Math.min(1, this.t / this.tempo.fly);
         if (this.gentle) {
           this.coming!.view.opacity = smooth(k);
           if (k < 1) break;
@@ -230,17 +230,17 @@ export class Director<S extends Shown> {
         break;
       }
       case 'landing': {
-        const k = Math.min(1, this.t / (this.quick ? EDIT_LAND : LAND));
+        const k = Math.min(1, this.t / this.tempo.land);
         const s = this.coming!;
         const [, y0] = this.from;
         f.cam.y = y0 + (f.homeY(f.cam.x) - y0) * smooth(k);
         this.handed += dt;
         s.view.opacity = this.handing();
         // the row it was goes once the forest is wholly in
-        const fade = this.quick ? EDIT_HAND_FADE : HAND_FADE;
-        f.mist(s, FAR_FRONT - FAR_STEP, smoothstep(fade, fade + ROW_GO, this.handed));
+        const { handFade, rowGo } = this.tempo;
+        f.mist(s, FAR_FRONT - FAR_STEP, smoothstep(handFade, handFade + rowGo, this.handed));
         f.mist(s, FAR_BACK, 1 - smooth(k));
-        if (k < 1 || this.handed < fade + ROW_GO) break;
+        if (k < 1 || this.handed < handFade + rowGo) break;
         f.settle(s);
         s.grows = true;
         this.land();
@@ -251,7 +251,7 @@ export class Director<S extends Shown> {
 
   /** how far the next forest has faded in over the row it was */
   private handing(): number {
-    return smooth(Math.min(1, this.handed / (this.quick ? EDIT_HAND_FADE : HAND_FADE)));
+    return smooth(Math.min(1, this.handed / this.tempo.handFade));
   }
 
   /** the slice shown grows; what comes next takes the front row; on once it stands there clear */
@@ -315,7 +315,7 @@ export class Director<S extends Shown> {
     this.asked = false;
     this.next = null;
     this.full = 0;
-    this.quick = quick;
+    this.tempo = quick ? EDIT_JOURNEY : JOURNEY;
     this.leaving = cur;
     if (this.gentle) {
       // nothing flies: the next forest fades in over the old, the old one's far woods staying until it has
