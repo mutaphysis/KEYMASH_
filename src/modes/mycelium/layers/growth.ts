@@ -10,7 +10,7 @@ import type { Assets, GrowthKey } from '../assets';
 import { atlases, frames } from '../assets/manifest.json';
 import { STRIP_H, STRIP_LIFT, STRIP_MOSS, heightAt, mossAt, ridgeAt } from '../ground';
 import { PLANTS_MAX, SHROOMS_MAX, browned, fruited, lifeAt, summerShows } from '../undergrowth';
-import type { GrowthFrame } from '../undergrowth';
+import type { GrowthFrame, Life, Shroom } from '../undergrowth';
 import { swayAt } from '../wind';
 import { MUSHROOMS, PLANTS, partOf } from '../world';
 import type { GL } from '../../../engine/gl';
@@ -76,6 +76,8 @@ class GrowthLayer implements Layer {
   private count = 0;
   private floats = 0;
   private uploaded = false;
+  /** this frame's mushrooms where they stand, reused frame to frame: drawn from the highest foot to the lowest */
+  private standing: { life: Life; m: Shroom; top: number; rest: number }[] = [];
 
   constructor(private kind: GrowthKind) {}
 
@@ -129,14 +131,20 @@ class GrowthLayer implements Layer {
       o = this.sprite(p.frame, p.frame, 0, p.x, foot, p.scale, p.flip, p.tilt, bend, 0, look, NO_CUT, o);
     }
     this.plants = o / (ROWS * 2 * STRIDE);
+    // where each stands this frame: its own depth down in the moss (ground.ts: where the strip's moss ends)
+    const standing = this.standing;
+    standing.length = 0;
     for (const m of shrooms) {
       const life = lifeAt(m, age, gentle);
       if (!life) continue;
-      const fr = frames[life.a];
-      // standing its own depth down in the moss (ground.ts: where the strip's moss ends), the moss in front covering
-      // its foot; a rotting one sinks further in, fading as it goes
       const top = heightAt(g, life.x);
-      const rest = top - m.deep * STRIP_H * (STRIP_MOSS * mossAt(g, life.x) - STRIP_LIFT);
+      standing.push({ life, m, top, rest: top - m.deep * STRIP_H * (STRIP_MOSS * mossAt(g, life.x) - STRIP_LIFT) });
+    }
+    // one further back in the moss stands higher and lies behind the ones in front: the lowest foot drawn last
+    standing.sort((a, b) => b.rest - a.rest);
+    for (const { life, m, top, rest } of standing) {
+      const fr = frames[life.a];
+      // the moss in front covering its foot; a rotting one sinks further in, fading as it goes
       const foot = rest - life.sink * fr.h * fr.s * m.scale;
       const cut = Math.min(rest + SHROOM_COVER, top - SOLID);
       const bend = SHROOM_BEND * WIND_BEND * swayAt(f.climate, life.x, m.seed % 7);
