@@ -319,8 +319,18 @@ export const SEASON_AIR: readonly { at: number; air: Air }[] = [
  * None yet (12's rain, 17's snow fill them): until then the weather leaves the season's air alone */
 export const WEATHER_AIR: { cloud: Air | null; rain: Air | null; snow: Air | null } = { cloud: null, rain: null, snow: null };
 
-/** the air fog mixes in, by how thick. None yet (20's ground fog fills it) */
-export const FOG_AIR: Air | null = null;
+/** the air in a thick fog (mycelium/20-groundfog, which paled the sky alone): the light scattered all through it, so
+ * the sky high up and at the floor turn pale, the light's glow and the key light softer, whiter and a little cooler.
+ * The soil's darkness stays AIR's. Mixed in by how thick the fog lies, FOG_THICK of the way at most: a white morning
+ * still keeps something of its season */
+export const FOG_AIR: Air = {
+  skyHigh: [0.6, 0.62, 0.56],
+  skyLow: [0.82, 0.81, 0.72],
+  light: [0.93, 0.92, 0.86],
+  tint: [0.94, 0.95, 0.95],
+  deep: AIR.deep,
+};
+export const FOG_THICK = 0.35;
 
 /** the kinds of weather the simulation moves between */
 export type Spell = 'clear' | 'cloud' | 'fog' | 'fall' | 'storm';
@@ -746,9 +756,9 @@ function mixAir(out: Air, to: Air | null, w: number): void {
 }
 
 /** the air's stages in order, each moving the air so far toward what its part of the climate makes of it: the
- * season's air, mixed toward the time of day's, toward the weather's (overcast, rain, snow), paler by fog. A Phase 1
- * port fills its table (until then its stage leaves the air alone); a stage that needs more than a mix is a new
- * function here */
+ * season's air, mixed toward the time of day's, toward the weather's (overcast, rain, snow), paler by fog (FOG_THICK
+ * of the way at most). A Phase 1 port fills its table (until then its stage leaves the air alone); a stage that needs
+ * more than a mix is a new function here */
 export const AIR_STAGES: readonly ((air: Air, now: ClimateNow) => void)[] = [
   (air, now) => {
     seek(SEASON_AIR, 4, now.year);
@@ -767,11 +777,11 @@ export const AIR_STAGES: readonly ((air: Air, now: ClimateNow) => void)[] = [
     mixAir(air, WEATHER_AIR.rain, now.rain);
     mixAir(air, WEATHER_AIR.snow, now.snow);
   },
-  (air, now) => mixAir(air, FOG_AIR, now.fog),
+  (air, now) => mixAir(air, FOG_AIR, FOG_THICK * now.fog),
 ];
 
 /** the air for `now`, copied into `out`'s arrays in place (the renderer's shared uniforms hold them): the season's,
- * until the time of day, the weather and fog fill their tables */
+ * paled by fog, until the time of day and the weather fill their tables */
 export function airOf(now: ClimateNow, out: Air): void {
   for (const stage of AIR_STAGES) stage(out, now);
 }

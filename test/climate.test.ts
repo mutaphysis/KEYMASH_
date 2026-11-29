@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import {
   AIR,
+  FOG_AIR,
+  FOG_THICK,
   airOf,
   CALM,
   climateOf,
@@ -325,7 +327,7 @@ test("the season's air: each key exactly at its point in the year, mixed between
   expect(apart(airAt(now, 4 - 1e-9), summer!)).toBeLessThan(1e-8);
 });
 
-test("the air is the season's whatever the day, the weather and fog, until their tables are filled; live, in place", () => {
+test("the air is the season's whatever the day and the weather until their tables are filled, paled by fog; live, in place", () => {
   const out = air();
   const arrays = Object.values(out);
   const r = mulberry32(3);
@@ -336,8 +338,13 @@ test("the air is the season's whatever the day, the weather and fog, until their
     now.day = r();
     stepClimate(now, now, 0, true, undefined, { weather: { fog: r(), cloud: r() }, weight: r() });
     airOf(now, out);
-    // the season as the climate has it now, not as the text started it: the year turns while a forest stands
-    expect(out).toEqual(airAt(calm, now.year));
+    // the season as the climate has it now, not as the text started it: the year turns while a forest stands; fog
+    // takes it FOG_THICK of the way toward FOG_AIR at most, as thick as it lies now
+    const season = airAt(calm, now.year);
+    if (now.fog === 0) expect(out).toEqual(season);
+    for (const c of AIR_KEYS)
+      for (let k = 0; k < 3; k++)
+        expect(out[c][k]!).toBeCloseTo(season[c][k]! + (FOG_AIR[c][k]! - season[c][k]!) * FOG_THICK * now.fog, 12);
     expect(Object.values(out)).toEqual(arrays);
     expect(Object.values(out).every((a, k) => a === arrays[k])).toBe(true);
   }

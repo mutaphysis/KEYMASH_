@@ -58,8 +58,9 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     travel's fog); `enterSlice` / `climateOf` carry it to a new slice.
   - `airOf` composes the air every frame from the live climate through `AIR_STAGES` (season → time of day → weather
     → fog): `SEASON_AIR` keyed around the year (09's summer green-gold, turning amber, autumn rust, winter cool grey;
-    spring summer's a third back toward winter's, `SPRING_CHILL`); `DAY[].air`, `WEATHER_AIR`, `FOG_AIR` null until
-    their ports fill them (a stage without air leaves the air alone).
+    spring summer's a third back toward winter's, `SPRING_CHILL`); `FOG_AIR` (paler, softer, the soil's darkness
+    kept) by the fog, `FOG_THICK` of the way at most; `DAY[].air`, `WEATHER_AIR` null until their ports fill them (a
+    stage without air leaves the air alone).
   - `litOf` fills lit()'s uniforms, and the sky's `uSunDir` (`sunDir`: a unit vector toward the key light from its
     slant, the one sun) and `uFog`.
 - `wind.ts` — the one wind field, the same formula as `shaders/wind.glsl`: `gustAt(now, x)` 0 … `wind.gust`,

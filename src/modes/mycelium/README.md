@@ -197,9 +197,12 @@ year like `Climate.year`, mixed between neighbours, spring into summer across th
 far woods branch, after the research prototype's themes: summer green-gold, the turn amber, autumn's peak rust,
 winter a cool grey. Spring had none there (its seasons were the crown's, which has none): late spring, where the
 crown is fresh green again, is summer's air a third of the way back toward winter's (`SPRING_CHILL`), the green
-coming in under a light still cool and pale. The other stages have no air yet (`DAY[].air`, `WEATHER_AIR`, `FOG_AIR`
-are null until the night, rain, snow and fog ports fill them): a stage without one leaves the air as the season made
-it, rather than pulling it back toward a neutral daylight.
+coming in under a light still cool and pale. Fog (`FOG_AIR`, mycelium/20-groundfog) pales the air toward a scattered
+white: the sky high up and at the floor, the light's glow and the key light softer, whiter and a little cooler, the
+soil's darkness kept; `FOG_THICK` of the way at most, by how thick the fog lies, so a white morning keeps something of
+its season. The other stages have no air yet (`DAY[].air`, `WEATHER_AIR` are null until the night, rain and snow
+ports fill them): a stage without one leaves the air as the season made it, rather than pulling it back toward a
+neutral daylight.
 
 **Wind.** One field over the whole forest (`wind.ts`, and the same formula in `shaders/wind.glsl`), so the gust that
 shakes leaves loose is the one that sways the crowns, bends the plants, quickens the sun flecks and slants the rain.
