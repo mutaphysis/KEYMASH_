@@ -263,7 +263,8 @@ the front row: the player reads it with `readGround(src, { slice, ongoing, stand
 the world and its terrain (`Stand` in `world.ts`), the text giving the rest. The director watches the current
 slice's `hyphae.coverage`, `growth.fruit` and age; past `PREFETCH` it asks for the next slice; whole, fruited for `FULL_DWELL` and shown
 `STAY`, or at `moveOn()` (Space), it moves on: `growing` → `rising` (the camera rises by `LIFT`, turns to the gap
-`gapNear` and zooms to `JOURNEY_ZOOM`; input is ignored while `travelling`) → `flying` (`addSlice` puts the next in,
+`gapNear` and zooms to `JOURNEY_ZOOM`, each over its own share of the rise: `RISE_LIFT`, `RISE_TURN`, `RISE_ZOOM`;
+input is ignored while `travelling`) → `flying` (`addSlice` puts the next in,
 unseen and not growing, taking the far woods over a row on: `onward`; the forest's view scales 1 / (1 − z) about
 the camera, fading over `PASS`; the far woods come z closer, `forward` → `uForward`; at `HANDOVER` the next slice is
 `current`, the old dropped, `forward` z − 1, and its forest fades in at 1 / (2 − z) over `handFade`, on into the

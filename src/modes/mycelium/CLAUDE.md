@@ -249,7 +249,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   slice's `hyphae.coverage`, `growth.fruit` and age, reads the next slice at `PREFETCH` standing on the front far row
   (`forest.stand`), moves on when whole and fruited for `FULL_DWELL` and shown `STAY` or at `moveOn()` (Space); an `edit()` is
   read on its own and takes the front row in the mist (`EDIT_MIST`, `preview`) first. Phases `growing` → `rising`
-  (`LIFT`, to `gapNear`, zoom to `JOURNEY_ZOOM`) → `flying` (the forest's view 1 / (1 − z), fading over `PASS`; the far
+  (`LIFT`, to `gapNear`, zoom to `JOURNEY_ZOOM`, each over its own share of the rise: `RISE_LIFT`, `RISE_TURN`,
+  `RISE_ZOOM`) → `flying` (the forest's view 1 / (1 − z), fading over `PASS`; the far
   woods `forward` z; at `HANDOVER` the next slice is current, `forward` z − 1, its forest fading in over `handFade`,
   on into the landing) → `landing` (down to `homeY`; the arrived row misted (`rowGo`) once the forest is wholly in
   and `settle`d, the new back row out of the mist; `grows` from then). Every duration of a journey is in its `Tempo`

@@ -62,6 +62,11 @@ export const EDIT_SETTLE = 0.5;
  * the zoom it travels at (render.ts: 1 is VIEW_H tall) */
 export const LIFT = 0.52;
 export const JOURNEY_ZOOM = 1;
+/** when in the rise each part of the camera's move runs, start and end as shares of it: lifting by LIFT, turning to
+ * the gap, zooming to JOURNEY_ZOOM. Each is eased over its own window, so one can lead or trail the others */
+export const RISE_LIFT: readonly [number, number] = [0, 1];
+export const RISE_TURN: readonly [number, number] = [0, 1];
+export const RISE_ZOOM: readonly [number, number] = [0, 1];
 /** how far through the flight the next slice takes over, and where the forest left behind fades out: in rows
  * (FAR_STEP each), PASS ending before HANDOVER, as the forest left behind is dropped there */
 export const HANDOVER = 0.85;
@@ -172,12 +177,12 @@ export class Director<S extends Shown> {
         this.grow(dt);
         break;
       case 'rising': {
-        const e = ramp(this.t, 0, this.tempo.rise);
+        const k = Math.min(1, this.t / this.tempo.rise);
         const [x0, y0, z0] = this.from;
-        f.zoom = z0 + (JOURNEY_ZOOM - z0) * e;
-        f.cam.x = x0 + (this.gap - x0) * e;
-        f.cam.y = y0 + (f.homeY(this.gap) + LIFT * f.viewH - y0) * e;
-        if (e < 1) break;
+        f.zoom = z0 + (JOURNEY_ZOOM - z0) * smoothstep(...RISE_ZOOM, k);
+        f.cam.x = x0 + (this.gap - x0) * smoothstep(...RISE_TURN, k);
+        f.cam.y = y0 + (f.homeY(this.gap) + LIFT * f.viewH - y0) * smoothstep(...RISE_LIFT, k);
+        if (k < 1) break;
         const s = f.addSlice(this.front!.ground!, this.leaving!);
         this.front = null;
         if (!s) return this.land();
