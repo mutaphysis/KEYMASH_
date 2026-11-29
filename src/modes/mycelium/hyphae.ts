@@ -29,7 +29,7 @@ export interface Hyphae {
   /** every point's birth, sorted: coverage() counts them */
   births: Float32Array;
   /** where the net has come up under the moss, and when: where mushrooms come up (F2). A strand rising there swells
-   * into a cord near its top and ends in a knot of short threads */
+   * into a cord near its top, fine threads climbing off its top stretch toward the moss */
   rises: { x: number; birth: number }[];
 }
 
@@ -94,12 +94,13 @@ const GUIDED = 260;
 const RISE_DEEP = 330;
 const RISE_TRUNK = 130;
 /** a rising strand swells over its last RISE_SWELL view units to RISE_CORD thick (a cord, as fungi form toward where
- * they fruit), and ends in KNOT short threads fanning out under the moss, KNOT_STEPS long: the knot a mushroom grows
- * from */
+ * they fruit), and from its last KNOT_FROM view units KNOT fine threads climb up toward the moss, KNOT_STEPS long, up
+ * to where it begins (the net never reaches into the moss): the knot a mushroom grows from */
 const RISE_SWELL = 160;
 const RISE_CORD = 2.8;
 const KNOT: readonly [number, number] = [6, 9];
-const KNOT_STEPS: readonly [number, number] = [3, 8];
+const KNOT_STEPS: readonly [number, number] = [4, 10];
+const KNOT_FROM = 60;
 /** a thread keeps this far from what lies buried (view units, past its own radius) */
 const KEEP = 4;
 const AROUND: readonly SoilKind[] = ['stone', 'treasure'];
@@ -170,6 +171,8 @@ export function readHyphae(
     toward?: number;
     /** one of the loose strands wandering below the net, and how far its strand fades in from its start */
     deep?: boolean;
+    /** a knot's thread: it climbs up toward the moss, the band doesn't bend it back, and fuses into nothing */
+    up?: boolean;
     lead?: number;
   }
   const tips: Tip[] = [];
@@ -360,7 +363,7 @@ export function readHyphae(
         // keep to the band: bend back near its edges (up is +sin), and level out a little: hyphae spread more than dive.
         // A loose strand below the net keeps going down a little instead
         let dy = Math.sin(h) * 0.96;
-        if (p.d < shallow + 25) dy -= 0.3 * (1 - (p.d - shallow) / 25);
+        if (p.d < shallow + 25 && !p.up) dy -= 0.3 * (1 - (p.d - shallow) / 25);
         if (p.deep) dy -= 0.15;
         else if (p.d > DEEP - 200) dy += 0.25 * ((p.d - DEEP + 200) / 200);
         h = Math.atan2(dy, Math.cos(h));
@@ -373,7 +376,8 @@ export function readHyphae(
       // a guided strand is not stopped by the band (it stays in it) nor by a stone (it tries again next round)
       if (goal) nd = Math.max(top(nx) - 10, Math.min(DEEP, nd));
       const stuck = nx < x0 || nx > x1 || !soil.free(nx, nd, p.w / 2, AROUND);
-      const dead = p.left <= 0 || (goal ? false : stuck || nd < shallow - 15 || nd > (p.deep ? HYPHAE_DEEPEST : DEEP));
+      const ceiling = p.up ? shallow - UNDER_MOSS + 1 : shallow - 15;
+      const dead = p.left <= 0 || (goal ? false : stuck || nd < ceiling || nd > (p.deep ? HYPHAE_DEEPEST : DEEP));
       if (dead) {
         tips.splice(i, 1);
         continue;
@@ -406,15 +410,24 @@ export function readHyphae(
         p.done = true;
         if (!p.rise) continue;
         rises.push({ x: gx, birth: p.t });
-        // the cord leads to this rise, all of it; and from its end a knot of short threads fans out under the moss,
-        // sideways and up (the band bends them back below the moss)
+        // the cord leads to this rise, all of it; and from its top stretch fine threads climb up toward the moss, each
+        // leaning a little out to its side, born after the cord has arrived: the knot it fruits from
         const toward = rises.length;
-        for (const j of lists[p.strand]!) R[j] = toward;
+        const cord = lists[p.strand]!;
+        for (const j of cord) R[j] = toward;
         pinned.add(X.length - 1);
+        const from = cord.filter((j) => D[j]! < gd + KNOT_FROM);
         const n = Math.round(span(...KNOT));
         for (let k = 0; k < n; k++) {
-          const h = (Math.PI * (k + span(0.2, 0.8))) / n + span(-0.15, 0.15);
-          sprout(gx, gd, h, p.t + span(0.1, 0.9), p.arc, THICK * span(0.35, 0.6), 6, { left: Math.round(span(...KNOT_STEPS)), toward });
+          // more of them near the top
+          const j = from[from.length - 1 - Math.floor(r() ** 2 * from.length)]!;
+          pinned.add(j);
+          const side = k % 2 ? 1 : -1;
+          sprout(X[j]!, D[j]!, Math.PI / 2 + side * span(0.1, 0.6), p.t + span(0.1, 0.9), A[j]!, THICK * span(0.35, 0.6), 6, {
+            left: Math.round(span(...KNOT_STEPS)),
+            toward,
+            up: true,
+          });
         }
         continue;
       }
@@ -424,7 +437,7 @@ export function readHyphae(
       // another strand within reach: fuse into it and end here (a guided one keeps on to its goal; a loose one below
       // the net runs on, past its own forks)
       let fuse = -1;
-      if (!goal && !p.deep && p.since > 4) {
+      if (!goal && !p.deep && !p.up && p.since > 4) {
         const cx = Math.floor(nx / CELL);
         const cd = Math.floor(nd / CELL);
         for (let a = -1; a <= 1 && fuse < 0; a++)
@@ -459,6 +472,7 @@ export function readHyphae(
           sprout(nx, nd, h + side * span(0.4, 1.1), p.t, p.arc, Math.max(0.55, (p.link ? THICK : p.w) * THIN), p.gen + 1, {
             deep: p.deep,
             toward: p.toward,
+            up: p.up,
           });
       }
     }

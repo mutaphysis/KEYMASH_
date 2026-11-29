@@ -5,7 +5,7 @@
 // feeding tree to the fed one (the link's arc runs so, hyphae.ts): what the wood wide web trades. Premultiplied: the
 // thread covers the soil, lit as something in it (lit()); the glow is light of its own, added (alpha 0). Strands
 // fade in under the moss and out deep down, where the soil goes dark. Where the net comes up and fruits (hyphae.ts:
-// a cord swelling up to just under the moss, a knot of short threads at its top), light builds up along the cord in
+// a cord swelling up to just under the moss, fine threads climbing off its top), light builds up along the cord in
 // the seconds before its mushroom comes up, beads running up it ever faster and brighter, a flash as the mushroom
 // breaks the moss, then a quiet flow into it; the cord and its knot stay in sight right up under the moss.
 

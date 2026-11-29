@@ -90,7 +90,7 @@ The whole text seeds the ground. The same text always gives the same ground; any
   the threads wound along a root and a spore's fade in. Where a strand turned at once (round a stone, into another),
   its corner is rounded off. From shallow sheathed tips away from the trunks, strands rise to just under
   the moss: where the net comes up, and where its mushrooms come up. Each swells into a pale cord near its top and
-  ends in a knot of short threads fanning out under the moss, in sight right up to it; in the seconds before its
+  fine threads climb off its top stretch toward the moss, in sight right up to it; in the seconds before its
   mushroom comes up, light builds up along the cord, beads running up it ever faster and brighter, a flash as the
   mushroom breaks the moss, then a quiet flow into it. The net grows for about 15–20 s; how much of it
   has grown, and whether it has fruited, is what tells the forest when to move on (integration.md §9).

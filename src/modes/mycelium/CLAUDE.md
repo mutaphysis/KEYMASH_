@@ -83,7 +83,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   `mossDepth` + `UNDER_MOSS` to `DEEP`; `steer` around what lies buried; corners sharper than `SHARP` cut by
   `soften()` (Chaikin, never at a `pinned` join point); each strand claims a capsule chain ('hypha'); `rises` (at most
   `RISES`) where the net comes up under the moss, and when: the mushrooms' places. A rising strand swells to
-  `RISE_CORD` over its last `RISE_SWELL` and ends in a knot of `KNOT` short threads; their points carry their rise
+  `RISE_CORD` over its last `RISE_SWELL`, and `KNOT` fine threads climb off its last `KNOT_FROM` up to where the moss
+  begins (`up` tips: not bent back by the band, never fusing); their points carry their rise
   (float 9 of a point: 1 + index), the layer passes each rise's fruit time (`uFruit`, from the mushrooms' `rise`) and
   hyphae.frag builds the light up along them.
 - `undergrowth.ts` (after 15) — `readPlants(r, trees, terrain, surface, x0, x1)` → `Plant[]`: `CLUMPS` of library

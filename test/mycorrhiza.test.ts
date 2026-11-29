@@ -86,7 +86,7 @@ test('the net grows after the roots it lives on, and its coverage runs from 0 to
   }
 });
 
-test('where the net comes up: a cord thickening to just under the moss, a knot of short threads at its top', () => {
+test('where the net comes up: a cord thickening to just under the moss, fine threads climbing off its top stretch', () => {
   let knots = 0;
   for (const src of TEXTS) {
     const h = readWorld(src).get(HYPHAE);
@@ -101,9 +101,13 @@ test('where the net comes up: a cord thickening to just under the moss, a knot o
       if (!cord) return;
       const top = cord[0] + cord[1] - 1;
       expect(at(top, 2)).toBeGreaterThan(at(cord[0], 2) * 1.5);
-      // the knot: short threads starting at the cord's top
-      const knot = own.filter(([f, n]) => f !== cord[0] && n < 30 && Math.hypot(at(f, 0) - rise.x, at(f, 1) - at(top, 1)) < 2);
+      // the knot: short threads off the cord's top stretch, climbing up toward the moss
+      const onCord = (j: number) =>
+        Array.from({ length: cord[1] }, (_, k) => cord[0] + k).some((c) => Math.hypot(at(c, 0) - at(j, 0), at(c, 1) - at(j, 1)) < 1);
+      const knot = own.filter(([f, n]) => f !== cord[0] && n < 30 && onCord(f) && at(f, 1) - at(top, 1) < 70);
       expect(knot.length).toBeGreaterThanOrEqual(4);
+      const climbing = knot.filter(([f, n]) => at(f + n - 1, 1) < at(f, 1) - 5);
+      expect(climbing.length).toBeGreaterThanOrEqual(knot.length * 0.7);
       knots++;
     });
   }
