@@ -1,6 +1,17 @@
 import { expect, test } from 'bun:test';
 import { WORLD } from '../src/modes/mycelium/ground';
-import { DECAY, GROW, PLANTS_MAX, SHROOMS, SHROOMS_MAX, fruited, lifeAt, readShrooms } from '../src/modes/mycelium/undergrowth';
+import {
+  DECAY,
+  GROW,
+  PLANTS_MAX,
+  SHROOM_EDGE,
+  SHROOMS,
+  SHROOMS_MAX,
+  fruited,
+  lifeAt,
+  readShrooms,
+} from '../src/modes/mycelium/undergrowth';
+import { RISE_EDGE } from '../src/modes/mycelium/hyphae';
 import { createSurface } from '../src/modes/mycelium/space';
 import { mulberry32 } from '../src/lang/rng';
 import { HYPHAE, MUSHROOMS, PLANTS, readWorld, TREES } from '../src/modes/mycelium/world';
@@ -54,6 +65,29 @@ test('mushrooms: only where the net comes up, after it has, clear of the trunks�
   }
   // most forests fruit
   expect(fruiting).toBeGreaterThan(TEXTS.length * 0.6);
+});
+
+test('none at the world’s edges: the net comes up away from them, and no mushroom reaches into the margin in any of its lives', () => {
+  for (const src of [...TEXTS, ...Array.from({ length: 60 }, (_, i) => `edge ${i} 🍄`)]) {
+    const w = readWorld(src);
+    for (const r of w.get(HYPHAE).rises) {
+      expect(r.x).toBeGreaterThanOrEqual(WORLD.x0 + RISE_EDGE);
+      expect(r.x).toBeLessThanOrEqual(WORLD.x1 - RISE_EDGE);
+    }
+    for (const m of w.get(MUSHROOMS)) {
+      // its widest picture, wandered as far aside as a later life may
+      const reach = SHROOMS[m.kind]!.reach * m.scale + 70;
+      expect(m.x - reach).toBeGreaterThanOrEqual(WORLD.x0 + SHROOM_EDGE);
+      expect(m.x + reach).toBeLessThanOrEqual(WORLD.x1 - SHROOM_EDGE);
+      for (let n = 0; n < 6; n++) {
+        const life = lifeAt(m, m.delay + n * 80 + 3, false);
+        if (life) {
+          expect(life.x - SHROOMS[m.kind]!.reach * m.scale).toBeGreaterThanOrEqual(WORLD.x0 + SHROOM_EDGE);
+          expect(life.x + SHROOMS[m.kind]!.reach * m.scale).toBeLessThanOrEqual(WORLD.x1 - SHROOM_EDGE);
+        }
+      }
+    }
+  }
 });
 
 test('the season decides how much fruits: autumn more than winter', () => {

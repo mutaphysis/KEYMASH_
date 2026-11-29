@@ -85,7 +85,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   `strands`, `grown`, `births` sorted for `coverage(h, age)` (0 … 1, the slice trigger's metric). Band from
   `mossDepth` + `UNDER_MOSS` to `DEEP`; `steer` around what lies buried; corners sharper than `SHARP` cut by
   `soften()` (Chaikin, never at a `pinned` join point); each strand claims a capsule chain ('hypha'); `rises` (at most
-  `RISES`) where the net comes up under the moss, and when: the mushrooms' places. A rising strand swells to
+  `RISES`, `RISE_EDGE` from the world's sides) where the net comes up under the moss, and when: the mushrooms' places. A rising strand swells to
   `RISE_CORD` over its last `RISE_SWELL`, and `KNOT` fine threads climb off its last `KNOT_FROM` up to where the moss
   begins (`up` tips: not bent back by the band, never fusing); their points carry their rise
   (float 9 of a point: 1 + index), the layer passes each rise's fruit time (`uFruit`, from the mushrooms' `rise`) and
@@ -95,7 +95,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   hill where it clears the floor by `HILL_CLEAR`; per plant its sway, phase, `turns` (how far it browns: `browned`
   of the live season) and `summer` (gone in winter: `summerShows`). `readShrooms(r, rises, season, surface, x0, x1)`
   → `Shroom[]`: per rise (by `FRUITS` of the season) a troop of one `SHROOMS` kind (weighed by its seasons), its
-  first `FRUIT_LAG` after the rise's birth, clear of trunk feet, each claiming its foot ('mushroom'); `lifeAt(m, t,
+  first `FRUIT_LAG` after the rise's birth, clear of trunk feet and (its widest picture, `reach`, wandered `WANDER` aside) `SHROOM_EDGE` inside the world's sides, each claiming its foot ('mushroom'); `lifeAt(m, t,
   still)` its life on its slice's clock (`GROW`, hold, `DECAY`, gone, again `WANDER` aside); `fruited` the share
   whose first one is up. `PLANTS_MAX`, `SHROOMS_MAX` size the layer's buffer.
 - `ribbon.ts` — `Ribbons`, the one builder for floor-relative polylines (roots, hyphae, tunnels, burrows).

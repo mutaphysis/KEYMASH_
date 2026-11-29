@@ -42,6 +42,9 @@ export const HYPHAE_STRANDS = 2300;
 /** at most this many places the net comes up, this far apart at the least */
 export const RISES = 12;
 const RISE_APART = 150;
+/** and this far from the world's sides (view units, 80 cm): a troop fruits around where the net comes up, and none
+ * may stand at the edge or reach past it (user, 29 Nov; undergrowth.ts SHROOM_EDGE) */
+export const RISE_EDGE = 300;
 /** view units a tip grows per step */
 const STEP = 6;
 /** the band they keep to: from this far under the moss (view units) down to DEEP, mostly in the leafy and dark
@@ -307,12 +310,13 @@ export function readHyphae(
   }
   // strands rising to just under the moss, from the shallow sheathed tips away from the trunks
   const nearTrunk = (x: number) => trees.some((t) => Math.abs(t.x - x) <= RISE_TRUNK);
+  const nearEdge = (x: number) => x < x0 + RISE_EDGE || x > x1 - RISE_EDGE;
   const spots = ends.filter((e) => e.d < RISE_DEEP && !nearTrunk(e.x));
   let risen = 0;
   for (let k = 0; k < 60 && spots.length && risen < RISES; k++) {
     const e = spots.splice(Math.floor(r() * spots.length), 1)[0]!;
-    const gx = Math.max(x0 + 20, Math.min(x1 - 20, e.x + span(-50, 50)));
-    if (nearTrunk(gx) || tips.some((t) => t.goal && Math.abs(t.goal[0] - gx) < RISE_APART)) continue;
+    const gx = e.x + span(-50, 50);
+    if (nearEdge(gx) || nearTrunk(gx) || tips.some((t) => t.goal && Math.abs(t.goal[0] - gx) < RISE_APART)) continue;
     risen++;
     sprout(e.x, e.d, Math.PI / 2, e.t, e.arc, THICK, 1, { goal: [gx, top(gx) - 3], left: GUIDED, rise: true });
   }
@@ -490,7 +494,7 @@ export function readHyphae(
   // too few rose: the net also comes up where it reached up under the moss away from the trunks
   if (rises.length < 8) {
     const up: number[] = [];
-    for (let j = 0; j < X.length; j++) if (D[j]! < top(X[j]!) + 4 && !nearTrunk(X[j]!)) up.push(j);
+    for (let j = 0; j < X.length; j++) if (D[j]! < top(X[j]!) + 4 && !nearTrunk(X[j]!) && !nearEdge(X[j]!)) up.push(j);
     for (let k = 0; k < 100 && up.length && rises.length < RISES; k++) {
       const j = up[Math.floor(r() * up.length)]!;
       if (rises.some((f) => Math.abs(f.x - X[j]!) < RISE_APART)) continue;

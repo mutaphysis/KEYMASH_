@@ -120,12 +120,17 @@ export const SHROOMS = [
   { name: 'inkcap', size: [1.5, 1.9], troop: 4, seasons: [0.5, 1, 1, 0.5] },
   { name: 'bonnets', size: [1.7, 2.1], troop: 2, seasons: [0.4, 1, 1, 0.7] },
   { name: 'ghost', size: [1.8, 2.2], troop: 2, seasons: [0.3, 1, 1, 0.4] },
-].map((s) => ({
-  ...s,
-  size: s.size as [number, number],
-  grow: sequences[`life-${s.name}.grow` as keyof typeof sequences] as GrowthFrame[],
-  decay: sequences[`life-${s.name}.decay` as keyof typeof sequences] as GrowthFrame[],
-}));
+].map((s) => {
+  const grow = sequences[`life-${s.name}.grow` as keyof typeof sequences] as GrowthFrame[];
+  const decay = sequences[`life-${s.name}.decay` as keyof typeof sequences] as GrowthFrame[];
+  return { ...s, size: s.size as [number, number], grow, decay, reach: reachOf([...grow, ...decay]) };
+});
+
+/** how far a picture of these frames reaches either side of its foot at scale 1 (view units): its widest frame's
+ * wider side, a mirrored one either way */
+function reachOf(life: readonly GrowthFrame[]): number {
+  return Math.max(...life.map((f) => Math.max(frames[f].ax, frames[f].w - frames[f].ax) * frames[f].s));
+}
 
 /** how likely a place where the net comes up fruits, by season (summer, turning, autumn's peak, winter): the wood
  * fruits most in autumn, hardly in winter */
@@ -161,6 +166,9 @@ const TRUNK_CLEAR = 45;
 /** how wide a plant's and a mushroom's foot takes the floor (view units either side, times its scale) */
 const PLANT_FOOT = 12;
 const SHROOM_FOOT = 8;
+/** no part of a mushroom comes closer to the world's sides than this (view units), wherever it comes up in its life
+ * (WANDER aside, leaning in the wind): none at the very edge, none reaching past it (user, 29 Nov) */
+export const SHROOM_EDGE = 120;
 
 /** what a season's weight is between its four values (summer, turning, autumn's peak, winter), 0 … 3 */
 function bySeason(w: readonly number[], season: number): number {
@@ -266,7 +274,8 @@ export function readShrooms(
       const x = rise.x + (i === 0 ? 0 : span(18, 45) * (i % 2 ? 1 : -1) * Math.ceil(i / 2));
       const scale = span(...k.size) * (i === 0 ? 1 : span(0.6, 0.85));
       const foot = SHROOM_FOOT * scale;
-      if (x - foot < x0 || x + foot > x1 || !surface.free(x - foot, x + foot, ['trunk'])) continue;
+      const reach = k.reach * scale + WANDER;
+      if (x - reach < x0 + SHROOM_EDGE || x + reach > x1 - SHROOM_EDGE || !surface.free(x - foot, x + foot, ['trunk'])) continue;
       surface.claim('mushroom', 'mushrooms', x - foot, x + foot);
       shrooms.push({
         kind,
