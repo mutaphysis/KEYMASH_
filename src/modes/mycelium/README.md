@@ -157,7 +157,8 @@ ground all its life: there is no easing between two grounds. In dev builds Space
 while typing in the editor).
 
 **Debug menu** (dev builds only, `debug.ts`; never in a production chunk): the flask button in the stage's corner opens
-a popover with every knob the forest has. The climate's sliders (time of day, season, cloud, how hard it falls and
+a popover with every knob the forest has. A weather to pick (clear, cloud, fog, rain, snow, storm: the simulation's
+own spells) sets the weather's sliders to it, or hands them back to the text. The climate's sliders (time of day, season, cloud, how hard it falls and
 whether as snow, storm, fog, the morning's mist, the wind's direction, cold) show the live climate and follow it until
 moved: a moved one pins its value over the text's (eased like an edit, or at once), the section's reset hands it back.
 The clock lets the day, the year and the weather's spells run, and what the weather leaves (wet, soak, snow pack)

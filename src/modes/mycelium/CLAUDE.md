@@ -291,7 +291,9 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
 ## Perf harness (`bun scripts/perf.ts`)
 
 - `debug.ts` (+ `debug.css.ts`) — `DebugMenu`, dev builds only: a corner button opening a popover (the browser's own:
-  `popoverTargetElement`, no open/close code) with the climate's sliders (live until moved, then pinned into
+  `popoverTargetElement`, no open/close code) with a weather select (`WEATHERS`: the simulation's `SPELLS`, a fall as
+  rain or snow, pinning every weather slider but `dir`; the text's takes those pins away; `own` once a slider is moved
+  by hand), the climate's sliders (live until moved, then pinned into
   `ForestRenderer.debug.climate`, a `ClimateChange` the frame applies over the text's with `climateWith`; `snapClimate()`
   for at once), the clock (`debug.rates`), the wind's scale (`debug.wind`), each layer kind and the canopy on or off
   (`debug.hidden`, which the slices skip by kind id), the wireframe and its legend, a journey, the live values read

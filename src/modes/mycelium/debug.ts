@@ -2,14 +2,16 @@
 // production chunk): a corner button opening a popover (the browser's own: no open or close code here, Escape and a
 // click outside close it) with every knob the forest has, to look at one thing at a time.
 //
-// - Climate: each slider shows the live value and follows it; moving one pins it (the renderer's goal: the live
-//   climate as it is then with the pins in it, eased like an edit, or at once), its section's reset hands it back to
-//   the text. While the clock runs, the time and the season move the clock itself (setClock), not pinned.
+// - Climate: a weather to pick (the simulation's own spells, SPELLS, rain and snow apart: the sliders pinned to it),
+//   then each slider shows the live value and follows it; moving one pins it (the renderer's goal: the live climate
+//   as it is then with the pins in it, eased like an edit, or at once), its section's reset hands it back to the
+//   text. While the clock runs, the time and the season move the clock itself (setClock), not pinned.
 // - Clock: the day, the year and the weather's spells run at a speed of your choosing (RATES are all 0: a forest
 //   stands still), and what the weather leaves (wet, soak, snow pack) builds up.
 // - Wind: its breeze and gusts scaled.
 // - Layers: each kind of layer, and the canopy, drawn or not.
 // - View: the wireframe and its legend; a journey now (as Space does); the live values read out.
+import { SPELLS } from './climate';
 import type { ClimateChange, ClimateNow, ClimateRates, Weather } from './climate';
 import type { ForestRenderer } from './render';
 import { t } from './messages';
@@ -55,6 +57,20 @@ const KNOBS: readonly Knob[] = [
   { key: 'cold', min: 0, max: 1, step: 0.01, show: pct },
 ];
 
+/** the weathers to pick: each pins the sliders to one of the simulation's spells (its wind direction left alone);
+ * a fall as rain or as snow */
+const WEATHERS: Record<string, Omit<Weather, 'dir'>> = {
+  clear: SPELLS.clear,
+  cloud: SPELLS.cloud,
+  fog: SPELLS.fog,
+  rain: SPELLS.fall,
+  snow: { ...SPELLS.fall, snows: true },
+  storm: SPELLS.storm,
+};
+/** the select's values besides WEATHERS: the text's weather (no pins), and the sliders' own (pinned one by one) */
+const TEXT = '';
+const OWN = 'own';
+
 /** the clock's speeds: minutes a day takes, minutes a season takes, seconds an average weather spell lasts */
 const CLOCK = { day: 5, season: 3, spell: 40 };
 
@@ -66,6 +82,7 @@ export class DebugMenu {
   private snap = false;
   private sliders = new Map<Key, { input: HTMLInputElement; out: HTMLElement; line: HTMLElement }>();
   private snows!: HTMLInputElement;
+  private weather!: HTMLSelectElement;
   private text!: HTMLElement;
   private shown = 0;
   /** the slider being dragged, if any */
@@ -153,8 +170,10 @@ export class DebugMenu {
   private build(): void {
     const climate = this.section(t('debugClimate'), () => {
       this.change = {};
+      this.weather.value = TEXT;
       this.apply();
     });
+    climate.append(this.weatherSelect());
     for (const k of KNOBS) {
       const line = document.createElement('div');
       line.className = row;
@@ -172,7 +191,10 @@ export class DebugMenu {
           return;
         }
         if (k.key === 'day' || k.key === 'year' || k.key === 'cold') this.change[k.key] = v;
-        else this.change.weather = { ...this.change.weather, [k.key]: v };
+        else {
+          this.change.weather = { ...this.change.weather, [k.key]: v };
+          if (k.key !== 'dir') this.weather.value = OWN;
+        }
         this.apply();
       });
       // while it is held, the slider is the hand's: the clock doesn't pull it along
@@ -188,6 +210,7 @@ export class DebugMenu {
     flags.className = checks;
     this.snows = this.check(flags, t('debugSnows'), false, (on) => {
       this.change.weather = { ...this.change.weather, snows: on };
+      this.weather.value = OWN;
       this.apply();
     });
     this.check(flags, t('debugSnap'), false, (on) => {
@@ -271,6 +294,38 @@ export class DebugMenu {
     this.text = document.createElement('div');
     this.text.className = readout;
     view.append(this.text);
+  }
+
+  /** the weather picked: one of WEATHERS pins every weather slider but the wind's direction to it; the text's
+   * takes those pins away (the time, the season, the cold and the direction stay as pinned); `own` is only shown, for
+   * sliders pinned one by one */
+  private weatherSelect(): HTMLElement {
+    const line = document.createElement('div');
+    line.className = row;
+    const select = (this.weather = document.createElement('select'));
+    const option = (v: string, text: string, hidden = false) => {
+      const o = document.createElement('option');
+      o.value = v;
+      o.textContent = text;
+      o.hidden = hidden;
+      select.append(o);
+    };
+    option(TEXT, t('debugWeatherText'));
+    for (const name of Object.keys(WEATHERS)) option(name, name);
+    option(OWN, t('debugWeatherOwn'), true);
+    select.addEventListener('change', () => {
+      const dir = this.change.weather?.dir;
+      const w = WEATHERS[select.value];
+      this.change.weather = w ? { ...w, ...(dir === undefined ? {} : { dir }) } : dir === undefined ? {} : { dir };
+      // a pinned slider shows its own value: the spell's
+      if (w) for (const [k, s] of this.sliders) if (k in w) s.input.value = String(w[k as keyof typeof w]);
+      if (w) this.snows.checked = w.snows;
+      this.apply();
+    });
+    const name = document.createElement('span');
+    name.textContent = t('debugWeather');
+    line.append(name, select);
+    return line;
   }
 
   /** the wireframe's legend: its materials' colours and triangles (taken when it is turned on) */

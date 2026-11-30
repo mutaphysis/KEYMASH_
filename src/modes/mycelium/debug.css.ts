@@ -62,3 +62,13 @@ export const readout = style({ whiteSpace: 'pre', color: rgba(vars.rgb.fg, 0.75)
 globalStyle(`${panel} input[type="range"]`, { width: '100%', accentColor: rgba(vars.rgb.accent, 1) });
 globalStyle(`${panel} input[type="checkbox"]`, { accentColor: rgba(vars.rgb.accent, 1), margin: '0 4px 0 0' });
 globalStyle(`${panel} label`, { cursor: 'pointer', userSelect: 'none' });
+globalStyle(`${panel} select`, {
+  gridColumn: 'span 2',
+  font: 'inherit',
+  padding: '1px 4px',
+  border: `1px solid ${rgba(vars.rgb.fg, 0.25)}`,
+  borderRadius: 6,
+  background: 'transparent',
+  color: 'inherit',
+});
+globalStyle(`${panel} option`, { background: 'rgb(8,10,8)', color: vars.color.text });
