@@ -180,6 +180,19 @@ test('with every rate 0 nothing evolves but the wind clocks, over many frames', 
   }
 });
 
+test('what the weather leaves gets there: a pack melting out of winter reaches 0, wet and soak dry out to 0', () => {
+  const now = settled(read('snow and rain'));
+  now.pack = 0.9;
+  now.wet = 0.8;
+  now.soak = 150;
+  const summer = read('a dry summer afternoon');
+  const rates = { day: 0, year: 0, weather: 0, wet: 0.2, soak: 0.05, pack: 0.1 };
+  for (let i = 0; i < 60 * 600; i++) stepClimate(now, summer, 1 / 60, false, rates);
+  expect(now.pack).toBe(0);
+  expect(now.wet).toBe(0);
+  expect(now.soak).toBe(0);
+});
+
 /** runs `now` through `n` seeded frames: rates on, an edit halfway, a push in and out */
 function simulate(src: string, n: number) {
   const a = read(src, 0.5);

@@ -106,6 +106,9 @@ void main() {
   c *= mix(shade, 1.0, 0.35);
   float haze = 0.0;
 #endif
+  // a pack melting away goes thin, then fades out over its last bit (the hill's band and the rimed tips keep a
+  // depth of their own: without this they stayed a white line)
+  a *= smoothstep(0.0, 0.15, uPack);
   Surface s = surface(vec4(c * a, a), SOIL, vWorld, -rel, px);
   o = vec4(mix(lit(s), airAt(vWorld.y) * a, haze), a);
 }

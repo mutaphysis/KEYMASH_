@@ -647,9 +647,11 @@ export function stepClimate(
   else run(now, dt, rates);
   now.pushed = approach(now.pushed, weight, 1 - Math.exp(-dt / now.pushEase));
   felt(now);
-  now.wet += (wetLevel(now) - now.wet) * (1 - Math.exp(-rates.wet * dt));
-  now.soak += (now.rain * SOAK_DEPTH - now.soak) * (1 - Math.exp(-rates.soak * dt));
-  now.pack += (packLevel(now) - now.pack) * (1 - Math.exp(-rates.pack * dt));
+  // there once close (approach): eased exponentially alone they never got there, and a melted pack went on drawing a
+  // trace of snow all summer
+  now.wet = approach(now.wet, wetLevel(now), 1 - Math.exp(-rates.wet * dt));
+  now.soak = approach(now.soak, now.rain * SOAK_DEPTH, 1 - Math.exp(-rates.soak * dt));
+  now.pack = approach(now.pack, packLevel(now), 1 - Math.exp(-rates.pack * dt));
   stepWind(now, dt);
 }
 
