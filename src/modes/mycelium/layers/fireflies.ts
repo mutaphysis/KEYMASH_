@@ -18,13 +18,15 @@ const DUSK = 0.4;
  * all through summer, gone as the leaves turn */
 const SPRING = [3.4, 3.7] as const;
 const TURN = [0.8, 1.3] as const;
+/** rain this hard keeps every fly down: a few out in a drizzle, none once the streaks show (layers/rain.ts) */
+const RAIN_DOWN = 0.3;
 const WIRE: RGBA = [1, 1, 0.3, 0.9];
 
-/** how much the flies are out in `now`: by the night, the season, and not in rain or snow */
+/** how much the flies are out in `now`: by the night, the season, not in rain (a few in a drizzle) or snow */
 export function fliesOut(now: ClimateNow): number {
   const y = now.year;
   const season = y >= 3 ? smoothstep(SPRING[0], SPRING[1], y) : 1 - smoothstep(TURN[0], TURN[1], y);
-  return smoothstep(DUSK, 1, now.night) * season * (1 - now.rain) * (1 - now.snow);
+  return smoothstep(DUSK, 1, now.night) * season * (1 - smoothstep(0, RAIN_DOWN, now.rain)) * (1 - now.snow);
 }
 
 /** nothing to share: they are made of the climate and the floor */

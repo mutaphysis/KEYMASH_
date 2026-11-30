@@ -66,6 +66,9 @@ const PROGRAMS = {
   ...WEATHER,
   // the ground fog: a band of the view per veil, at its depth (layers/fog.ts VEILS)
   fog: ['fog.vert', 'fog.frag'],
+  // rain: far streaks behind everything; the rest at air.back, air.front and through a journey (layers/rain.ts)
+  rainFar: ['screen.vert', 'rain.frag', 'FAR'],
+  rain: ['screen.vert', 'rain.frag'],
   // fireflies by night, six vertices a fly, no buffers (layers/fireflies.ts)
   firefly: ['firefly.vert', 'firefly.frag'],
   // slice.ts: bakes a layer of the shade map (full screen over the world)

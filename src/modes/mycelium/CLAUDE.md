@@ -61,8 +61,9 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     spring summer's a third back toward winter's, `SPRING_CHILL`); `FOG_AIR` (paler, softer, the soil's darkness
     kept) by the fog, `FOG_THICK` of the way at most; `DAY[].air` the time of day's (11's `NIGHT_AIR`, dawn, morning,
     late afternoon, dusk, the blue hour; noon and the afternoon mix none, so calm stays the season's to the bit; the
-    night's tint neutral, lit() brings the moon); `WEATHER_AIR` null until its ports fill it (a stage without air, or
-    a mix of 0, leaves the air alone).
+    night's tint neutral, lit() brings the moon); cloud and rain by `overcast()` (`OVERCAST_AIR`: relative, its
+    colours drained toward `OVERCAST_GREY` as bright as they are and dimmed, so a rainy night stays dark);
+    `WEATHER_AIR.snow` null until its port fills it (a stage without air, or a mix of 0, leaves the air alone).
   - `litOf` fills lit()'s uniforms, and the sky's `uSunDir` (`sunDir`: a unit vector toward the key light from its
     slant, the one sun) and `uFog`.
 - `wind.ts` — the one wind field, the same formula as `shaders/wind.glsl`: `gustAt(now, x)` 0 … `wind.gust`,
@@ -182,14 +183,17 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     `'back'` the prepare and the `BACK` anchors only (as the camera is), `'fore'` the canopy and the rest. Each slice
     (or forest) is drawn after a depth clear, so slices never compare depths. render.ts draws whole slices, or while
     split the current slice's `back` then every `fore`, one with an opacity through its own target and `fade`, the
-    far floors reaching to the view's bottom (`uReach`).
+    far floors reaching to the view's bottom (`uReach`). Then, while split and no forest is whole, `drawJourney(…,
+    share)`: each layer's `journey()` (the session's weather, which mustn't fade with the forest it fell on), through
+    the camera as it is, over everything.
 - `layer.ts` — `ANCHORS`: sky, far, ridge, floor.back, ground, soil.voids/roots/fungi, air.back, the tree anchors per
   tree in the forest's order (behind / trunk / front, at the trunk's depth), floor.front, soil.front, air.front, each
   documented. `Clock`, `Shared`, `DrawCtx` (gl, programs, common, clock, climate, ground, view, `at(anchor, tree)`,
   `follows`, `leaves(on)`: draws kept to where a canopy piece stands, in front of it — the depth test turned round at
   the back, since only the canopy writes depth; the frame turns it off after each draw), `FrameCtx`, `LayerKind` (once per renderer: anchors, `setup`, `upload`, `slice()`), `Layer` (per
   slice: `setup`, `build`, `bind`, `prepare` (draws into targets of its own before the slice's pass: the sky),
-  `frame`, `draw`, `legend`, `wire`, `dispose`), `edges()`, `freeMesh()`.
+  `frame`, `draw`, `journey` (what of its air keeps falling while a journey shows no forest whole: the rain),
+  `legend`, `wire`, `dispose`), `edges()`, `freeMesh()`.
 - `layers/`
   - `sky.ts` — the sky worked out at 1/`SKY_DOWN` of the canvas in `prepare` into a target of its own, `uSky` in
     `Shared`, shown full screen by `skyShow`.
@@ -212,9 +216,12 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     `'hyphae.coverage'`. By night (hyphae.frag's `WEATHER` twin) the glow grows (`NIGHT_GLOW`) and spills onto the
     soil (`NIGHT_SPILL`).
   - `fireflies.ts` — `FireflyKind` at `air.front`: `fliesOut(climate)` (the night from `DUSK`, the season by the
-    year, no rain or snow); `FLIES` quads from `gl_VertexID` (firefly.vert: homes across the world from the
+    year, a few in a drizzle, none from `RAIN_DOWN` of rain or in snow); `FLIES` quads from `gl_VertexID` (firefly.vert: homes across the world from the
     forest's seed, wandering over `floorAt`, flashing on their own beats), nothing drawn while none are out;
     `wireFly` their quads.
+  - `rain.ts` — `RainKind` at `sky` (far streaks, `rainFar`), `air.back` (streaks into the moss, drips, veil) and
+    `air.front` (the nearest streaks, splashes): rain.frag, `uPart` the pass; the slant `slantAt` at `FALL`, eased
+    once a frame; `journey()` draws the streaks and veil on no floor while a journey shows no forest whole.
   - `growth.ts` — `GrowthKind` (the `GROWTH` atlases): the plants at `floor.back`, the mushrooms at `floor.front`
     (each `deep` in the moss, cut below a ragged line `SHROOM_COVER` over its foot: `aCut`). Per frame (`frame()`) a
     column of `ROWS` rows per plant and mushroom rebuilt on the CPU (`swayAt` bend, live browning, `lifeAt`),

@@ -16,6 +16,8 @@
 //            body, recoloured by the tree's season (the climate's); trees further back smaller and fading into the
 //            air. The canopy's shade on itself, the trunks, hill and floor is baked once per slice into its shade map
 //   buried   treasure and stones in the soil (buried.ts)                                       layers/buried.ts
+//   rain     while it rains: far streaks after the sky, streaks and drips behind the trees, the nearest streaks and
+//            splashes in front of everything; drawn on by the renderer through a journey      layers/rain.ts
 //   flies    fireflies on warm nights, nearer than every leaf                                   layers/fireflies.ts
 //   post     contrast, vignette, grain
 //   wire     debug only (dev builds' wireframe button): every draw's edges, one colour per shader or material
@@ -52,6 +54,7 @@ import { BuriedKind } from './layers/buried';
 import { RootKind } from './layers/roots';
 import { HyphaeKind } from './layers/hyphae';
 import { FireflyKind } from './layers/fireflies';
+import { RainKind } from './layers/rain';
 import { Leaves, SHADE_GRID, SHADE_RECT, Slice } from './slice';
 import type { Part, Stage } from './slice';
 
@@ -177,6 +180,7 @@ export class ForestRenderer {
     new HyphaeKind(),
     this.trunks,
     new BuriedKind(),
+    new RainKind(),
     new FireflyKind(),
   ];
   /** what the slices share (null without WebGL2) */
@@ -522,6 +526,12 @@ export class ForestRenderer {
       s.p.fade.use(null, { uScene: into.tex, uOpacity: opacity });
       gl.bindVertexArray(s.empty);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    // the weather the session keeps: what of it the forests shown no longer carry (each fading with its own),
+    // over everything
+    if (split) {
+      const shown = Math.max(0, ...this.slices.map((sl) => Math.min(1, sl.view.opacity)));
+      if (shown < 1) current.drawJourney(b, climate, t, 1 - shown);
     }
     if (!aside && this.aside) {
       freeTarget(gl, this.aside);

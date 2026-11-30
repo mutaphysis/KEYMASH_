@@ -4,6 +4,7 @@ import {
   FOG_AIR,
   FOG_THICK,
   airOf,
+  OVERCAST_GREY,
   CALM,
   climateOf,
   DAY,
@@ -343,7 +344,7 @@ function dayAir(day: number): { air: Air; mix: number } {
   return { air: out, mix: a.mix + (b.mix - a.mix) * f };
 }
 
-test("the air is the season's turned by the time of day, whatever the weather until its table is filled, paled by fog; live, in place", () => {
+test("the air is the season's turned by the time of day, paled by fog (under a clear sky, dry); live, in place", () => {
   const out = air();
   const arrays = Object.values(out);
   const r = mulberry32(3);
@@ -352,7 +353,10 @@ test("the air is the season's turned by the time of day, whatever the weather un
     const now = settled(read(['', 'night', 'winter storm at dusk', 'foggy morning', 'spring rain'][i % 5]!, r() * 3));
     now.year = r() * 4;
     now.day = r();
-    stepClimate(now, now, 0, true, undefined, { weather: { fog: r(), cloud: r() }, weight: r() });
+    stepClimate(now, now, 0, true, undefined, { weather: { fog: r(), cloud: 0 }, weight: r() });
+    // cloud and rain grey it (the next test); snow has no air yet
+    now.cloud = 0;
+    now.rain = 0;
     airOf(now, out);
     // the season as the climate has it now, not as the text started it: the year turns while a forest stands; the
     // time of day's air mixed in by its key's mix; fog takes it FOG_THICK of the way toward FOG_AIR at most, as thick
@@ -367,6 +371,46 @@ test("the air is the season's turned by the time of day, whatever the weather un
     expect(Object.values(out)).toEqual(arrays);
     expect(Object.values(out).every((a, k) => a === arrays[k])).toBe(true);
   }
+});
+
+test('cloud and rain grey and dim the air whatever the time of day: a rainy dusk stays a dusk, a rainy night as dark', () => {
+  const at = (src: string, year = 0) => {
+    const out = air();
+    const now = settled(read(src));
+    now.year = year;
+    airOf(now, out);
+    return out;
+  };
+  const luma = (c: number[]) => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+  // how far from the grey an overcast drains toward
+  const sat = (c: number[]) => {
+    const g = c.map((v, i) => v / OVERCAST_GREY[i]!);
+    return Math.max(...g) - Math.min(...g);
+  };
+  for (const year of [YEAR.summer, YEAR.autumn, YEAR.winter]) {
+    const day = at('', year);
+    const cloud = at('cloudy', year);
+    const rain = at('rain', year);
+    for (const k of ['skyHigh', 'skyLow', 'light', 'tint'] as const) {
+      // greyer than clear, and no brighter the more weather: clear, cloud, rain (which falls from cloud)
+      expect(sat(cloud[k])).toBeLessThan(sat(day[k]));
+      expect(sat(rain[k])).toBeLessThan(sat(day[k]));
+      expect(luma(cloud[k])).toBeLessThanOrEqual(luma(day[k]) + 1e-9);
+      expect(luma(rain[k])).toBeLessThanOrEqual(luma(cloud[k]) + 1e-9);
+    }
+    // the sun goes behind the cloud: its glow dims most
+    expect(luma(rain.light)).toBeLessThan(0.7 * luma(day.light));
+    // the soil's darkness stays
+    expect(rain.deep).toEqual(day.deep);
+  }
+  // relative, not a daylight overcast mixed in: no rainy hour is brighter than its dry one
+  for (const t of ['night', 'dusk', 'dawn', 'morning']) {
+    const dry = at(t);
+    const wet = at(`${t} rain`);
+    for (const k of ['skyHigh', 'skyLow', 'light'] as const) expect(luma(wet[k])).toBeLessThanOrEqual(luma(dry[k]) + 1e-9);
+  }
+  // a dry, clear text keeps the season's air to the bit
+  expect(at('')).toEqual(airAt(settled(read('')), 0));
 });
 
 test("the time of day's air: the afternoon is the season's to the bit, the night dark and blue, dusk and dawn between", () => {
@@ -477,7 +521,7 @@ test('fireflies: out on warm nights only, a few at dusk, none by day, in winter,
   expect(out('night', YEAR.spring)).toBeGreaterThan(0.5);
   expect(out('night', YEAR.autumn)).toBe(0);
   expect(out('night', YEAR.winter)).toBe(0);
-  expect(out('night rain')).toBeLessThan(out('night'));
+  expect(out('night rain')).toBe(0);
   expect(out('night snow')).toBe(0);
 });
 

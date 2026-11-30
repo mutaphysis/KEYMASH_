@@ -236,6 +236,11 @@ export interface Layer {
   prepare?(ctx: DrawCtx): void;
   frame?(f: FrameCtx): void;
   draw(at: Anchor, ctx: DrawCtx): void;
+  /** while a journey shows no forest whole (render.ts: one fading out, the next not yet in), what of its air the
+   * session's weather keeps falling: `share` of what its draws put in front of the far woods (1 with no forest shown
+   * at all), over everything, through the camera as it is, nothing to test against. The slice's forest and all it drew
+   * fade with it; the climate doesn't */
+  journey?(ctx: DrawCtx, share: number): void;
   /** its materials in the wireframe's legend, and their edges (the wire program, over the finished picture) */
   legend(clock: Clock): WireMaterial[];
   wire(ctx: DrawCtx): void;

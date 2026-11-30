@@ -613,6 +613,25 @@ export class Slice {
     }
   }
 
+  /** what its layers keep falling while a journey shows no forest whole (Layer.journey): `share` of it, into `into`,
+   * over everything, through the camera as it is */
+  drawJourney(base: View, climate: ClimateNow, into: Target, share: number): void {
+    const gl = this.stage.gl;
+    const ctx = this.look(base, climate, STILL);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, into.fbo);
+    gl.viewport(0, 0, into.w, into.h);
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    for (const l of this.layers) {
+      if (!l.journey || (this.stage.hidden.size && this.stage.hidden.has(this.ids.get(l)!))) continue;
+      ctx.tree = -1;
+      ctx.follows = false;
+      l.journey(ctx, share);
+    }
+  }
+
   /** the layers at anchor `a` (for `tree`, at a tree anchor), each at its depth; returns the last one drawn */
   private drawAt(ctx: DrawCtx, a: Anchor, tree: number, last: Layer | null): Layer | null {
     const ls = this.placed.get(a);
