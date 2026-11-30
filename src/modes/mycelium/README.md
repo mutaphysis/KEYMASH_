@@ -229,7 +229,10 @@ A text naming none of these is a calm, dry summer afternoon in the crown's seaso
 
 From there the climate is a simulation, the session's rather than one forest's: the day and the year turn, the
 weather moves from spell to spell (clear, cloudy, foggy, rain or snow, storm), rain wets the surfaces and soaks into
-the soil, snow piles up. Each part moves at its rate in `ClimateRates`; for now every rate is 0 (`RATES`). The
+the soil, snow piles up. When the year crosses into winter what is falling turns to snow, and out of it back to rain
+(the one stops before the other starts); out of winter the pack melts, the last flakes of a snowfall too light to
+hold it (`HOLD`), so it is out of sight within half a minute of winter's end at the debug menu's speeds. A text with a
+chill (cold, frost …) snows in any season. Each part moves at its rate in `ClimateRates`; for now every rate is 0 (`RATES`). The
 surfaces answer the climate already (**Light** below): a text naming night, rain or snow starts the forest moonlit,
 wet or snowed on. An edit whose words read a different climate eases there in a few seconds (forward in time: from
 noon to the night goes through dusk; at once with reduced motion, which also stops the clocks); an edit that names

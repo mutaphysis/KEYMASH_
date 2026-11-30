@@ -156,6 +156,8 @@ const STORM_FALL = 0.85;
 /** the calm wind (wind.ts tunes its field at it), and what a full storm adds */
 const WIND = CALM_WIND;
 const STORM_WIND = { breeze: 0.6, gust: 0.5 };
+/** snow falling at least this hard keeps the pack from melting */
+const HOLD = 0.15;
 /** how deep full rain soaks into the soil, in view units (about a quarter metre) */
 const SOAK_DEPTH = 240;
 /** seconds: a re-target's time constant (it is there in about five), and a push's if it names none */
@@ -584,9 +586,10 @@ function wetLevel(c: Climate): number {
 }
 
 /** how deep snow comes to lie: piling up while it snows (never less than lies), melting in rain or out of winter,
- * else staying */
+ * else staying. The last flakes of a snowfall easing out (under HOLD) no longer hold it up: they kept a full pack
+ * lying for half a minute into spring */
 function packLevel(now: ClimateNow): number {
-  if (now.snow > 0) return Math.max(now.pack, 0.5 + 0.5 * now.snow);
+  if (now.snow > HOLD) return Math.max(now.pack, 0.5 + 0.5 * now.snow);
   return now.rain > 0 || !snowy(now.cold, now.year) ? 0 : now.pack;
 }
 
@@ -734,7 +737,12 @@ function ease(now: ClimateNow, dt: number): void {
 /** the simulation: the day and the year turn, the weather moves from spell to spell */
 function run(now: ClimateNow, dt: number, rates: ClimateRates): void {
   now.day = wrap(now.day + rates.day * dt, 1);
+  const wintry = snowy(now.cold, now.year);
   now.year = wrap(now.year + rates.year * dt, 4);
+  // the year crossing into or out of winter turns what is falling (turn() lets the one stop before the other starts):
+  // a snowfall begun late in winter went on deep into spring, the pack lying full on fresh green crowns. Only on the
+  // crossing, so a text asking for snow out of winter keeps it
+  if (now.spell.fall > 0 && snowy(now.cold, now.year) !== wintry) now.spell.snows = !wintry;
   if (rates.weather <= 0) return;
   if (now.spellLeft === Infinity) now.spellLeft = spellLength(now, rates);
   now.spellLeft -= dt;

@@ -11,6 +11,7 @@ import {
   enterSlice,
   litOf,
   readClimate,
+  seasonOf,
   SEASON_AIR,
   setClock,
   settled,
@@ -191,6 +192,36 @@ test('what the weather leaves gets there: a pack melting out of winter reaches 0
   expect(now.pack).toBe(0);
   expect(now.wet).toBe(0);
   expect(now.soak).toBe(0);
+});
+
+test("a year running at the debug menu's speeds: snow lies only from winter on, and is out of sight soon after it ends", () => {
+  // a season in 3 min, a spell about every 40 s, wet, soak and snow building up
+  const rates = { day: 1 / 300, year: 1 / 180, weather: 1 / 40, wet: 0.2, soak: 0.05, pack: 0.1 };
+  const dt = 1 / 30;
+  let winters = 0;
+  for (const src of ['snow falls in the winter forest', 'a winter storm', 'under the spruces', 'snowy night', 'rain', 'jfkdlsöä']) {
+    const goal = read(src, 3);
+    const now = settled(goal);
+    let ended = -1;
+    let t = 0;
+    let wasWinter = seasonOf(now.year) >= 2.5;
+    for (let i = 0; i < (720 * 3) / dt; i++) {
+      stepClimate(now, goal, dt, false, rates);
+      t += dt;
+      const winter = seasonOf(now.year) >= 2.5;
+      if (wasWinter && !winter) ended = t;
+      wasWinter = winter;
+      // spring, summer and autumn: what lay melts within half a minute of winter's end (out of sight under 0.15,
+      // snowpack.frag), and nothing piles up again before the next winter
+      if (!winter && ended >= 0 && t - ended > 30) expect(now.pack).toBeLessThan(0.15);
+      if (!winter && ended >= 0 && t - ended > 90) expect(now.pack).toBe(0);
+      if (winter && ended >= 0) {
+        winters++;
+        ended = -1;
+      }
+    }
+  }
+  expect(winters).toBeGreaterThan(6);
 });
 
 /** runs `now` through `n` seeded frames: rates on, an edit halfway, a push in and out */
