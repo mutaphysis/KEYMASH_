@@ -34,7 +34,11 @@ void main() {
   // come close (a journey's) turns back toward its bark as the forest shows it, lit as the forest's trunks are
   vec3 bark = c.rgb / max(c.a, 1e-4);
   // out in the air, above any floor: no soil for the night to darken, nothing soaked from below
-  vec3 close = lit(surface(vec4(bark * 0.85, 1.0), BARK, vWorld, -100.0, px));
+  Surface s = surface(vec4(bark * 0.85, 1.0), BARK, vWorld, -100.0, px);
+  // its foot in a drift against it, as the forest's trunks' moss is (lit(): snow over a trunk's moss), as high as
+  // the pack lies and a little more: so the row arrives as its forest will stand
+  s.moss = 1.0 - smoothstep(0.0, 30.0 + 90.0 * uPack, vRow.y - vGround);
+  vec3 close = lit(s);
   vec3 rgb = mix(close, mix(bark, vec3(luma(bark)), 0.6) * airAt(vWorld.y + 900.0) * 1.5, smoothstep(1.0, 1.7, vLook.x));
   float fog = clamp(vLook.z * (0.85 + 0.3 * vDown), 0.0, 1.0);
   fog = mix(fog, 1.0, 1.0 - smoothstep(0.0, 0.4, vDown));

@@ -107,8 +107,9 @@ The whole text seeds the ground. The same text always gives the same ground; any
   crystals glinting; the moss's tips poke up through its bottom, rimed, and the moss lies under it in the cut. The
   hill is snowed over whole (a light pack leaves holes where the moss shows). The moss at a trunk's foot lies under a
   drift, so the pack goes over into the bark through snow; higher up the bark, the leaves and the plants catch snow
-  where they face up. It keeps falling while the forest travels. With reduced motion the flakes hang still and
-  nothing glints.
+  where they face up. The far woods lie in snow too, their floors white, their trunks' feet in drifts, so the next
+  forest comes out of the mist snowed in already. It keeps falling while the forest travels. With reduced motion the
+  flakes hang still and nothing glints.
 - **The roots**: from under each trunk's foot six to nine main roots, the outer ones flaring out nearly level (they
   hold the tree), the middle ones diving; each wanders in slow curves, droops as it thins, forks into thinner roots
   and hairs of rootlets, and tapers out. They keep under the moss, slide along the stones and treasure in their way
