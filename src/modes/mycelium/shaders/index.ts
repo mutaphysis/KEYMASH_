@@ -41,6 +41,9 @@ const LIT = {
   // slice.ts: a canopy piece's body, and its fringe of hanging leaves cut out at their edges
   crown: ['crown.vert', 'crown.frag'],
   crownFringe: ['crown.vert', 'crown.frag', 'CUTOUT'],
+  // the snow lying on the floor, and on the hill (layers/snow.ts)
+  snowpack: ['snowpack.vert', 'snowpack.frag'],
+  snowHill: ['snowpack.vert', 'snowpack.frag', 'HILL'],
 } satisfies ProgramTable;
 type Lit = keyof typeof LIT;
 
@@ -69,6 +72,9 @@ const PROGRAMS = {
   // rain: far streaks behind everything; the rest at air.back, air.front and through a journey (layers/rain.ts)
   rainFar: ['screen.vert', 'rain.frag', 'FAR'],
   rain: ['screen.vert', 'rain.frag'],
+  // falling snow: far flakes behind everything; the rest at air.back, air.front and through a journey
+  flakesFar: ['screen.vert', 'flakes.frag', 'FAR'],
+  flakes: ['screen.vert', 'flakes.frag'],
   // fireflies by night, six vertices a fly, no buffers (layers/fireflies.ts)
   firefly: ['firefly.vert', 'firefly.frag'],
   // slice.ts: bakes a layer of the shade map (full screen over the world)

@@ -367,30 +367,29 @@ export const SEASON_AIR: readonly { at: number; air: Air }[] = [
   { at: YEAR.spring, air: between(SUMMER_AIR, WINTER_AIR, SPRING_CHILL) },
 ];
 
-/** what a cover of cloud, or rain falling, does to the air at full strength (mycelium/12-rain's overcast): `grey` how
- * far its colours drain toward a cool grey as bright as they are (OVERCAST_GREY), then each part dimmed: the sky (`sky`), the light's
- * glow (`light`: the sun is behind the cloud), the key light on everything (`tint`). Relative, not an air to mix
- * toward: a rainy dusk stays a dusk and a rainy night a night, only greyer and dimmer, where a daylight overcast mixed
- * in would light them up. Cloud and rain stack (rain falls from cloud); the soil's darkness stays */
+/** what a cover of cloud, rain or snow falling does to the air at full strength (mycelium/12-rain's overcast,
+ * 17-snow's pale air): `grey` how far its colours drain toward a cool grey as bright as they are (OVERCAST_GREY), then
+ * each part scaled: the sky (`sky`), the light's glow (`light`: the sun is behind the cloud), the key light on
+ * everything (`tint`). Rain dims them; snow lights the sky (low cloud, lit from below by the white ground and the
+ * flakes in the air), up to white at most. Relative, not an air to mix toward: a rainy dusk stays a dusk and a snowy
+ * night a night, where a daylight overcast mixed in would light them up. Cloud and what falls from it stack; the
+ * soil's darkness stays */
 export interface Overcast {
   grey: number;
   sky: number;
   light: number;
   tint: number;
 }
-export const OVERCAST_AIR: { cloud: Overcast; rain: Overcast } = {
+export const OVERCAST_AIR: { cloud: Overcast; rain: Overcast; snow: Overcast } = {
   cloud: { grey: 0.55, sky: 0.94, light: 0.65, tint: 0.9 },
   rain: { grey: 0.5, sky: 0.92, light: 0.85, tint: 0.94 },
+  snow: { grey: 0.6, sky: 1.35, light: 0.95, tint: 1.03 },
 };
 /** the grey an overcast drains toward, against plain grey: a little blue (the light through cloud) */
 export const OVERCAST_GREY: RGB = [0.94, 0.98, 1.04];
 
-/** the air the falling snow mixes in, by how hard it falls. None yet (17's snow fills it): until then snow leaves the
- * air to the cloud it falls from */
-export const WEATHER_AIR: { snow: Air | null } = { snow: null };
-
-/** `air` under overcast `o` at strength w (0 none … 1 full): its colours drained toward OVERCAST_GREY, dimmed. None: as it
- * is, to the bit */
+/** `air` under overcast `o` at strength w (0 none … 1 full): its colours drained toward OVERCAST_GREY, scaled, never
+ * past white. None: as it is, to the bit */
 function overcast(air: Air, o: Overcast, w: number): void {
   if (w <= 0) return;
   const parts = [
@@ -403,7 +402,11 @@ function overcast(air: Air, o: Overcast, w: number): void {
     const c = air[k];
     const l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
     const f = 1 - (1 - dim) * w;
-    for (let i = 0; i < 3; i++) c[i] = (c[i]! + (l * OVERCAST_GREY[i]! - c[i]!) * o.grey * w) * f;
+    for (let i = 0; i < 3; i++) {
+      const v = (c[i]! + (l * OVERCAST_GREY[i]! - c[i]!) * o.grey * w) * f;
+      // brightened (snow) never past white; dimmed as it comes (a warm tint over 1 stays)
+      c[i] = f > 1 ? Math.min(1, v) : v;
+    }
   }
 }
 
@@ -867,7 +870,7 @@ function mixAir(out: Air, to: Air | null, w: number): void {
 }
 
 /** the air's stages in order, each moving the air so far toward what its part of the climate makes of it: the
- * season's air, mixed toward the time of day's, greyer and dimmer under cloud and rain (overcast), toward snow's, paler by fog (FOG_THICK
+ * season's air, mixed toward the time of day's, greyer and dimmer under cloud and rain, paler under snow (overcast), paler by fog (FOG_THICK
  * of the way at most). A Phase 1 port fills its table (until then its stage leaves the air alone: the weather's); a
  * stage that needs more than a mix is a new function here */
 export const AIR_STAGES: readonly ((air: Air, now: ClimateNow) => void)[] = [
@@ -885,13 +888,13 @@ export const AIR_STAGES: readonly ((air: Air, now: ClimateNow) => void)[] = [
   (air, now) => {
     overcast(air, OVERCAST_AIR.cloud, now.cloud);
     overcast(air, OVERCAST_AIR.rain, now.rain);
-    mixAir(air, WEATHER_AIR.snow, now.snow);
+    overcast(air, OVERCAST_AIR.snow, now.snow);
   },
   (air, now) => mixAir(air, FOG_AIR, FOG_THICK * now.fog),
 ];
 
 /** the air for `now`, copied into `out`'s arrays in place (the renderer's shared uniforms hold them): the season's,
- * turned by the time of day, greyed by cloud and rain, paled by fog */
+ * turned by the time of day, greyed by cloud, rain and snow, paled by fog */
 export function airOf(now: ClimateNow, out: Air): void {
   for (const stage of AIR_STAGES) stage(out, now);
 }

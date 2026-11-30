@@ -354,9 +354,10 @@ test("the air is the season's turned by the time of day, paled by fog (under a c
     now.year = r() * 4;
     now.day = r();
     stepClimate(now, now, 0, true, undefined, { weather: { fog: r(), cloud: 0 }, weight: r() });
-    // cloud and rain grey it (the next test); snow has no air yet
+    // cloud, rain and snow grey it (the next test)
     now.cloud = 0;
     now.rain = 0;
+    now.snow = 0;
     airOf(now, out);
     // the season as the climate has it now, not as the text started it: the year turns while a forest stands; the
     // time of day's air mixed in by its key's mix; fog takes it FOG_THICK of the way toward FOG_AIR at most, as thick
@@ -373,7 +374,7 @@ test("the air is the season's turned by the time of day, paled by fog (under a c
   }
 });
 
-test('cloud and rain grey and dim the air whatever the time of day: a rainy dusk stays a dusk, a rainy night as dark', () => {
+test('cloud, rain and snow grey the air whatever the time of day: rain dims it, snow pales it; a rainy dusk stays a dusk, a snowy night a night', () => {
   const at = (src: string, year = 0) => {
     const out = air();
     const now = settled(read(src));
@@ -409,6 +410,14 @@ test('cloud and rain grey and dim the air whatever the time of day: a rainy dusk
     const wet = at(`${t} rain`);
     for (const k of ['skyHigh', 'skyLow', 'light'] as const) expect(luma(wet[k])).toBeLessThanOrEqual(luma(dry[k]) + 1e-9);
   }
+  // snow: greyer than clear too, its sky paler than cloud alone (low cloud lit by the white below), never past white
+  const cloudy = at('cloudy', YEAR.winter);
+  const snowy = at('snow', YEAR.winter);
+  expect(sat(snowy.skyLow)).toBeLessThan(sat(at('', YEAR.winter).skyLow));
+  expect(luma(snowy.skyLow)).toBeGreaterThan(luma(cloudy.skyLow));
+  for (const k of ['skyHigh', 'skyLow', 'light', 'tint'] as const) for (const v of snowy[k]) expect(v).toBeLessThanOrEqual(1);
+  // and a snowy night stays dark
+  expect(luma(at('snowy night').skyLow)).toBeLessThan(0.2);
   // a dry, clear text keeps the season's air to the bit
   expect(at('')).toEqual(airAt(settled(read('')), 0));
 });

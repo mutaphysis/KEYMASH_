@@ -61,9 +61,9 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     spring summer's a third back toward winter's, `SPRING_CHILL`); `FOG_AIR` (paler, softer, the soil's darkness
     kept) by the fog, `FOG_THICK` of the way at most; `DAY[].air` the time of day's (11's `NIGHT_AIR`, dawn, morning,
     late afternoon, dusk, the blue hour; noon and the afternoon mix none, so calm stays the season's to the bit; the
-    night's tint neutral, lit() brings the moon); cloud and rain by `overcast()` (`OVERCAST_AIR`: relative, its
-    colours drained toward `OVERCAST_GREY` as bright as they are and dimmed, so a rainy night stays dark);
-    `WEATHER_AIR.snow` null until its port fills it (a stage without air, or a mix of 0, leaves the air alone).
+    night's tint neutral, lit() brings the moon); cloud, rain and snow by `overcast()` (`OVERCAST_AIR`: relative,
+    its colours drained toward `OVERCAST_GREY` as bright as they are and scaled: rain dims, snow lights the sky,
+    never past white; so a rainy or snowy night stays dark). A stage with nothing to do leaves the air alone.
   - `litOf` fills lit()'s uniforms, and the sky's `uSunDir` (`sunDir`: a unit vector toward the key light from its
     slant, the one sun) and `uFog`.
 - `wind.ts` — the one wind field, the same formula as `shaders/wind.glsl`: `gustAt(now, x)` 0 … `wind.gust`,
@@ -192,7 +192,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   `follows`, `leaves(on)`: draws kept to where a canopy piece stands, in front of it — the depth test turned round at
   the back, since only the canopy writes depth; the frame turns it off after each draw), `FrameCtx`, `LayerKind` (once per renderer: anchors, `setup`, `upload`, `slice()`), `Layer` (per
   slice: `setup`, `build`, `bind`, `prepare` (draws into targets of its own before the slice's pass: the sky),
-  `frame`, `draw`, `journey` (what of its air keeps falling while a journey shows no forest whole: the rain),
+  `frame`, `draw`, `journey` (what of its air keeps falling while a journey shows no forest whole: the rain, the snow),
   `legend`, `wire`, `dispose`), `edges()`, `freeMesh()`.
 - `layers/`
   - `sky.ts` — the sky worked out at 1/`SKY_DOWN` of the canvas in `prepare` into a target of its own, `uSky` in
@@ -219,6 +219,11 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     year, a few in a drizzle, none from `RAIN_DOWN` of rain or in snow); `FLIES` quads from `gl_VertexID` (firefly.vert: homes across the world from the
     forest's seed, wandering over `floorAt`, flashing on their own beats), nothing drawn while none are out;
     `wireFly` their quads.
+  - `snow.ts` — `SnowKind` (given the hill's kind: its tufts' lift) at `sky` (far flakes, `flakesFar`), `ridge`
+    (the hill's pack, `snowHill`), `air.back`, `floor.front` (the floor's pack, `snowpack`) and `air.front`
+    (flakes.frag, `uPart` the pass): flakes while `snow`, the packs while `pack` (`DEPTH`); a two-ribbon mesh (`UNDER`,
+    `OVER` round each curve) built per forest; `journey()` the near flakes on no floor. Listed before the fog and the
+    plants, so the veils and the mushrooms come over the floor's pack.
   - `rain.ts` — `RainKind` at `sky` (far streaks, `rainFar`), `air.back` (streaks into the moss, drips, veil) and
     `air.front` (the nearest streaks, splashes): rain.frag, `uPart` the pass; the slant `slantAt` at `FALL`, eased
     once a frame; `journey()` draws the streaks and veil on no floor while a journey shows no forest whole.

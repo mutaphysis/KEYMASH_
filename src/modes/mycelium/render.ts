@@ -16,6 +16,8 @@
 //            body, recoloured by the tree's season (the climate's); trees further back smaller and fading into the
 //            air. The canopy's shade on itself, the trunks, hill and floor is baked once per slice into its shade map
 //   buried   treasure and stones in the soil (buried.ts)                                       layers/buried.ts
+//   snow     while it snows: far flakes after the sky, flakes behind the trees and in front of everything;
+//            while it lies, a pack over the hill and over the floor in front of the trees     layers/snow.ts
 //   rain     while it rains: far streaks after the sky, streaks and drips behind the trees, the nearest streaks and
 //            splashes in front of everything; drawn on by the renderer through a journey      layers/rain.ts
 //   flies    fireflies on warm nights, nearer than every leaf                                   layers/fireflies.ts
@@ -55,6 +57,7 @@ import { RootKind } from './layers/roots';
 import { HyphaeKind } from './layers/hyphae';
 import { FireflyKind } from './layers/fireflies';
 import { RainKind } from './layers/rain';
+import { SnowKind } from './layers/snow';
 import { Leaves, SHADE_GRID, SHADE_RECT, Slice } from './slice';
 import type { Part, Stage } from './slice';
 
@@ -169,10 +172,13 @@ export class ForestRenderer {
   /** the kinds of layers, in the order they draw at one anchor (the fog's veils before the plants and mushrooms that
    * stand in them); the trunks' also keep their textures, which the far woods and the roots' bark use too */
   private trunks = new TrunkKind();
+  private ridge = new RidgeKind();
   private kinds: LayerKind[] = [
     new SkyKind(),
     new FarKind(this.trunks),
-    new RidgeKind(),
+    this.ridge,
+    // its pack over the hill and the floor before the fog's veils and the mushrooms that stand on it
+    new SnowKind(this.ridge),
     new FogKind(),
     new GrowthKind(),
     new GroundKind(this.common),

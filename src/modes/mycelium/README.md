@@ -97,6 +97,18 @@ The whole text seeds the ground. The same text always gives the same ground; any
   colour, the bark glistening where the water runs down, drops twinkling on the moss and the leaves, the damp soaked
   down into the soil. The rain keeps falling while the forest travels. With reduced motion it stands still, no drips
   or splashes.
+- **Snow** (mycelium/17-snow): a text naming snow (or cold, or a winter forest's fall) snows. The air turns pale and
+  cool: low cloud lit from below, a flat bluish light (a snowy night stays a night). Flakes drift and tumble at
+  several distances: tiny hazy ones far behind the trees, small sharp ones among them, bigger ones in front of
+  everything up to soft blurs right in front of your eye, carried by the breeze, greyer under the crowns, none over
+  the soil's cut face. The snow piles up as it lies: on the floor a pack about 13 cm deep on average (deeper in
+  hollows, scoured thin on mounds, lumpy), cut by the trench like the soil, its face showing each snowfall as a
+  layer, some with a thin glazed crust, bluer the deeper, grey depth hoar at the bottom, a crisp skin on top,
+  crystals glinting; the moss's tips poke up through its bottom, rimed, and the moss lies under it in the cut. The
+  hill is snowed over whole (a light pack leaves holes where the moss shows). The moss at a trunk's foot lies under a
+  drift, so the pack goes over into the bark through snow; higher up the bark, the leaves and the plants catch snow
+  where they face up. It keeps falling while the forest travels. With reduced motion the flakes hang still and
+  nothing glints.
 - **The roots**: from under each trunk's foot six to nine main roots, the outer ones flaring out nearly level (they
   hold the tree), the middle ones diving; each wanders in slow curves, droops as it thins, forks into thinner roots
   and hairs of rootlets, and tapers out. They keep under the moss, slide along the stones and treasure in their way
@@ -227,7 +239,7 @@ pushes yet).
 **Air.** The colours every shader shares (`Air`: the sky high up and at the floor, the light's glow in the sky, the
 key light's tint on everything lit, the soil's darkness deep down) are composed in one place, `airOf`, every frame
 from the climate as it is then, in stages (`AIR_STAGES`): the season's air, mixed toward the time of day's, greyer and
-dimmer under cloud and rain, toward snow's, paler by fog. So a snowy night or a rainy autumn dusk is one sum, and the air
+dimmer under cloud and rain, paler under snow, paler by fog. So a snowy night or a rainy autumn dusk is one sum, and the air
 follows the year as it turns; nothing of it is baked into a forest. The season's air (`SEASON_AIR`, keyed around the
 year like `Climate.year`, mixed between neighbours, spring into summer across the turn of the year) comes from the
 far woods branch, after the research prototype's themes: summer green-gold, the turn amber, autumn's peak rust,
@@ -243,9 +255,9 @@ afternoon none, so a calm afternoon is the season's air to the bit. The night's 
 key light to the moon's by `night` itself. Cloud and rain (`OVERCAST_AIR`, mycelium/12-rain's overcast) work relative
 to the air they find rather than mixing toward a daylight overcast, which would light up a rainy night: by how much
 cloud covers the sky and how hard the rain falls, its colours drain toward a cool grey as bright as they are
-(`OVERCAST_GREY`) and dim, the light's glow most (the sun goes behind the cloud), the sky and the key light less; the
-two stack, the soil's darkness stays. Snow has no air yet (`WEATHER_AIR.snow` is null until its port fills it): a
-stage without one leaves the air as it is.
+(`OVERCAST_GREY`) and dim, the light's glow most (the sun goes behind the cloud), the sky and the key light less.
+Snow (mycelium/17-snow's pale air) the same way, but it lights the sky (low cloud lit from below by the white ground
+and the flakes), never past white. They stack, the soil's darkness stays.
 
 **Wind.** One field over the whole forest (`wind.ts`, and the same formula in `shaders/wind.glsl`), so the gust that
 shakes leaves loose is the one that sways the crowns, bends the plants, quickens the sun flecks and slants the rain.
@@ -301,7 +313,7 @@ a forest with an opacity below 1 is drawn into a target of its own, cleared, and
 (`fade.frag`), one at 0 not at all. Meanwhile the far floors reach down to the view's bottom (`uReach`): the forest
 floor in front of them isn't where its curve says. What a forest drew fades with it, but the session's weather
 doesn't: while no forest is whole, the renderer has the current slice draw what of its air the fading forests no
-longer carry (`Layer.journey`, `drawJourney`: the rain), over everything.
+longer carry (`Layer.journey`, `drawJourney`: the rain, the snow), over everything.
 
 **The director** (`director.ts`, pure: the tests drive it with a fake forest and loader) moves the forest on. Every
 far row is a forest still to come (`far.ts`): the rows stand `FAR_STEP` apart (depths 6 … 2), the row at depth
@@ -360,7 +372,9 @@ later light takes (the shade map, rays, flecks, glints), and `uFog`. What `lit()
   light, sliding down with the water;
 - **snow**: white on what faces up (the moss's top, the hill's band, the bark's ledges by its relief), on what stands
   out first, in patches that close up as the pack deepens, keeping the surface's own light and shade; never under
-  the floor or on the leaves' undersides. The pack lying on the floor is geometry of its own, still to come;
+  the floor or on the leaves' undersides; and over all the moss at a trunk's foot whichever way it faces (a drift
+  banked against it: the floor's pack goes over into the bark through snow, user, 30 Nov). The pack lying on the
+  floor and the hill is geometry of its own (`layers/snow.ts`), lit by lit() too;
 - **sun flecks**: a hook (`flecks()`), nothing yet.
 
 Calm (no night, dry, no snow: `weathered` false) a lit program is the plain product it always was, compiled without
@@ -428,6 +442,7 @@ shaded each pixel up to 20 times, each looping over every piece (`bun scripts/pe
 | buried | treasure and stones: a quad each from the library's atlases (`atlas-underground-0`, `atlas-ground-0`), in four passes: a halo of damp, disturbed earth around each treasure in its own shape (its alpha tapped over a disc of 48 taps reaching about a third of its narrow side plus 4 cm, so a sword gets a long narrow halo and a pot a round one; ragged by noise, the soil's colour darkened rather than black, at 40 % strength in the light upper soil rising to full deep down, fading out before the moss), a soft shadow under each thing (its alpha at a fixed mip level, dropped 3 units), then the picture: stained toward the soil's colour, earth clinging in blotches, in the soil's shade and darker with depth like it (gems stained a quarter as much, a little less shaded, darkening half as much: their colour is the find), then the gems' glints (a four-pointed star on a bright texel of the gem, its rays growing and fading over half a second, and meanwhile the gem glows a little in its own colour, a third of it added, blurred so the light spreads a few texels past its edge, fading out a little after the star; added over the picture on the halo quads, which leave the rays room) | `buried.vert`, `buried.frag` |
 | fireflies | at `air.front`, nearer than every leaf (`layers/fireflies.ts`, mycelium/11-night): only while they are out (`fliesOut`: from `DUSK` of night on, all by full night; late spring through summer by the year; a few in a drizzle, none from `RAIN_DOWN` of rain on or in snow), otherwise not drawn at all. `FLIES` (52) quads from `gl_VertexID`, no buffers: each fly's home somewhere across the world from its forest's seed (the ground's drift), wandering round it by slow sways at its own speeds, 30–330 units over the floor there (`floorat.glsl`), most low over the moss; a hot core, its halo with each flash (a quick swell, a slower fade every 2.6–6.6 s), added (alpha 0). With reduced motion they hang still and glow evenly | `firefly.vert` with `floorat.glsl`, `firefly.frag` |
 | rain | while it rains (`layers/rain.ts`, mycelium/12-rain), as hard as the climate's `rain`, the full-screen triangle three times: at `sky`, after the sky, far streaks (`FAR`: two fine, faint, slow layers toward the air's colour), behind the far woods and part of the slice's background, so drawn on through a journey; at `air.back`, behind every trunk and leaf, two layers of streaks falling into the moss (hidden by its tufts, `groundAt`), sparser under the crowns (`shadeAt`), drops dripping from the crowns (a bright bead with a dark rim; the leaves hide where they start) and the rain's grey veil; at `air.front`, in front of everything, the few long streaks nearest the eye and splashes on the moss's tips (`mossTop`: five droplets on parabolas and a puff of spray per drop). Streaks are motion-blurred drops along the wind's slant (`slantAt` at `FALL`, eased over `SLANT_TIME`), in curtains carried by the breeze (`uWindDrift`), never thinner than a pixel; they carry the sky's light (`uSkyLow`), so they are dim by night. While a journey shows no forest whole, the renderer draws what the fading forests no longer carry (`Layer.journey`, `Slice.drawJourney`): both streak layers and the veil, on no floor. With reduced motion it stands still (`uRainTime` 0), no drips or splashes. The wetting is lit()'s | `screen.vert`, `rain.frag` (`FAR`) with `air.glsl`, `shademap.glsl`, `groundat.glsl` |
+| snow | `layers/snow.ts` (mycelium/17-snow). Falling, as hard as the climate's `snow`: the full-screen triangle at `sky` (`flakesFar`: three tiny hazy layers, the slice's background, drawn on through a journey), `air.back` (two layers of small sharp flakes, behind every trunk and leaf) and `air.front` (three bigger ones up to soft blurs, in front of everything); each layer a grid of cells, one flake or none per cell wobbling and tumbling inside it, parallax by its scale, carried by the breeze (`uWindDrift`, `CARRY`), in the canopy's shade, lit by the key light (the moon's by night), none below the floor; `journey()` both near passes on no floor while a journey shows no forest whole. Lying, as deep as the climate's `pack` (`DEPTH` 48 at a full pack): a ribbon per column over the hill's tufts at `ridge` (covering the cushions whole, `HILL`) and over the floor at `floor.front` (over the trunks' feet; cut like the soil, the moss's tips through its bottom), built once per forest, the outline cut by `packTop`; lit through `lit()` (kind `SOIL`). The rest of the snow on surfaces is lit()'s (`uPack` on what faces up, and over the moss at a trunk's foot) | `screen.vert`, `flakes.frag` (`FAR`) with `air.glsl`, `shademap.glsl`, `floorat.glsl`; `snowpack.vert`, `snowpack.frag` (`HILL`) with `blend.glsl`, `groundat.glsl`, `shademap.glsl`, `air.glsl` |
 | post | a gentle contrast curve, vignette, film grain | `post.frag` |
 
 - **The strip** (`assets/tex-ground.webp`, moss over soil) is laid along the curve by arc length, 335 view units per

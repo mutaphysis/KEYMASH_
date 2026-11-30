@@ -108,7 +108,8 @@ float soakFront(vec2 world) {
  *   drops on the moss's tips and the brighter leaves, a sheen on the bark's channels where its relief faces the
  *   light, sliding down with the water (the sky's light mirrored, lit like the surface it lies on);
  * - snow (uPack): on what faces up, on what stands out first (moss tips, the bark's ridges), the gaps between last,
- *   in patches that close up as the pack deepens; lying on the surface it keeps the surface's own light and shade;
+ *   in patches that close up as the pack deepens, and over all the moss at a trunk's foot (a drift against it);
+ *   lying on the surface it keeps the surface's own light and shade;
  * - night (uNight): the colours drain, the soil's cut face falls into shadow, the key light turns to the moon's.
  * Each term in a branch of its own: only what the climate brings costs anything.
  */
@@ -140,7 +141,11 @@ void weather(Surface s, inout vec3 c, inout vec3 key) {
     float tone = luma(s.c.rgb) / max(a, 1e-4);
     float patches = 1.0 - smoothstep(0.45, 0.6, fbm(s.world / 6.0 + 21.0) - 0.25 * uPack);
     float caught = 2.2 * uPack * smoothstep(0.0, 0.4, s.up) * patches * smoothstep(0.1, 0.35, tone);
-    c = mix(c, SNOW * (0.82 + 0.18 * s.up) * mix(0.55, 1.1, smoothstep(0.05, 0.5, tone)) * a, clamp(caught, 0.0, 0.92));
+    // the moss climbing a trunk's foot lies under a drift banked against it, whichever way it faces, so the floor's
+    // pack goes over into the bark through snow, not through green moss (user, 30 Nov); its darkest hollows last
+    if (s.kind == BARK) caught = max(caught, 2.6 * uPack * s.moss * smoothstep(0.03, 0.2, tone));
+    float up = max(s.up, 0.0);
+    c = mix(c, SNOW * (0.82 + 0.18 * up) * mix(0.55, 1.1, smoothstep(0.05, 0.5, tone)) * a, clamp(caught, 0.0, 0.95));
   }
   if (uNight > 0.0) {
     c = mix(c, vec3(luma(c)), DESATURATE * uNight);
