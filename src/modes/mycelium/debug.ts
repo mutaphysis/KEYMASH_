@@ -27,7 +27,7 @@ export interface DebugHost {
   director(): { moveOn(): void } | null;
 }
 
-type Key = 'day' | 'year' | 'cold' | Exclude<keyof Weather, 'snows'>;
+type Key = 'day' | 'year' | Exclude<keyof Weather, 'snows'>;
 /** a climate slider: what it moves, its range, how its value reads */
 interface Knob {
   key: Key;
@@ -54,7 +54,6 @@ const KNOBS: readonly Knob[] = [
   { key: 'fog', min: 0, max: 1, step: 0.01, show: pct },
   { key: 'mist', min: 0, max: 1, step: 0.01, show: pct },
   { key: 'dir', min: -1, max: 1, step: 0.01, show: (v) => (v > 0.05 ? '→' : v < -0.05 ? '←' : '·') + Math.abs(v).toFixed(2) },
-  { key: 'cold', min: 0, max: 1, step: 0.01, show: pct },
 ];
 
 /** the weathers to pick: each pins the sliders to one of the simulation's spells (its wind direction left alone);
@@ -151,17 +150,17 @@ export class DebugMenu {
   }
 
   private live(c: ClimateNow, k: Key): number {
-    return k === 'day' || k === 'year' || k === 'cold' ? c[k] : c.weather[k];
+    return k === 'day' || k === 'year' ? c[k] : c.weather[k];
   }
 
   private pinned(k: Key): number | undefined {
-    return k === 'day' || k === 'year' || k === 'cold' ? this.change[k] : this.change.weather?.[k];
+    return k === 'day' || k === 'year' ? this.change[k] : this.change.weather?.[k];
   }
 
   /** the overrides to the renderer: the goal it eases to (or jumps to) */
   private apply(): void {
     const r = this.host.r;
-    const empty = this.change.day === undefined && this.change.year === undefined && this.change.cold === undefined;
+    const empty = this.change.day === undefined && this.change.year === undefined;
     r.debug.climate =
       empty && !Object.keys(this.change.weather ?? {}).length ? null : { ...this.change, weather: { ...this.change.weather } };
     if (this.snap) r.snapClimate();
@@ -190,7 +189,7 @@ export class DebugMenu {
           this.host.r.setClock(k.key === 'day' ? v : undefined, k.key === 'year' ? v : undefined);
           return;
         }
-        if (k.key === 'day' || k.key === 'year' || k.key === 'cold') this.change[k.key] = v;
+        if (k.key === 'day' || k.key === 'year') this.change[k.key] = v;
         else {
           this.change.weather = { ...this.change.weather, [k.key]: v };
           if (k.key !== 'dir') this.weather.value = OWN;
@@ -297,7 +296,7 @@ export class DebugMenu {
   }
 
   /** the weather picked: one of WEATHERS pins every weather slider but the wind's direction to it; the text's
-   * takes those pins away (the time, the season, the cold and the direction stay as pinned); `own` is only shown, for
+   * takes those pins away (the time, the season and the direction stay as pinned); `own` is only shown, for
    * sliders pinned one by one */
   private weatherSelect(): HTMLElement {
     const line = document.createElement('div');

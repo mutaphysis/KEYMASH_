@@ -53,7 +53,8 @@ export interface Climate {
   /** the time of day, 0 … 1 around: 0 midnight, about 0.25 sunrise, 0.5 noon, about 0.75 sunset */
   day: number;
   weather: Weather;
-  /** how cold the text says it is, 0 … 1: any chill makes what falls snow */
+  /** how cold the text says it is, 0 … 1: a chill brings winter when no season is named (readClimate). What falls is
+   * snow in winter only (snowy): a cold text with the year running snowed all summer (user, 30 Nov) */
   cold: number;
   /** the simulation's seed: the text's own, so two texts naming the same weather part ways once it moves */
   seed: number;
@@ -428,7 +429,8 @@ export const FOG_THICK = 0.35;
 /** the kinds of weather the simulation moves between */
 export type Spell = 'clear' | 'cloud' | 'fog' | 'fall' | 'storm';
 
-/** what each spell brings; whether a fall is snow is decided when it starts (cold or winter). The wind keeps blowing
+/** what each spell brings; whether a fall is snow is decided when it starts (in winter), and again as the year crosses
+ * winter's edge (run). The wind keeps blowing
  * where it blew: a spell brings no direction of its own */
 export const SPELLS: Record<Spell, Omit<Weather, 'dir'>> = {
   clear: { cloud: 0, fall: 0, snows: false, storm: 0, fog: 0, mist: 1 },
@@ -458,9 +460,9 @@ export function seasonOf(year: number): number {
   return year < SPRING_GREEN ? Math.min(year, 3) : 0;
 }
 
-/** whether what falls is snow: the text is cold, or it is winter */
-function snowy(cold: number, year: number): boolean {
-  return cold > 0 || seasonOf(year) >= WINTER_FROM;
+/** whether what falls is snow: in winter, and only then (a text's chill brings winter instead, readClimate) */
+function snowy(year: number): boolean {
+  return seasonOf(year) >= WINTER_FROM;
 }
 
 /** what a climate's state may be changed to (the debug menu's overrides): the time, the season, the chill, the weather */
@@ -510,7 +512,8 @@ const WEATHER_WORDS: readonly Effect[] = ['cloud', 'fog', 'rain', 'storm', 'snow
  *   afternoon;
  * - the season: the season word named most often, a tie to the later one in the year; none, winter if snow or cold is
  *   named, else the crown's;
- * - the weather: rain, snow or a storm fall (snow if snow or cold is named or it is winter: one kind at a time, so a
+ * - the weather: rain, snow or a storm fall (snow if snow is named or it is winter, which a chill brings unless a
+ *   season is named: one kind at a time, so a
  *   winter storm snows); a storm falls harder and blows gusts; any weather word clouds the sky until the sun is all
  *   but out ("sunny with showers" is a showery day); a fog word lies fog, whatever else ("klar" mostly means
  *   "obviously");
@@ -550,7 +553,7 @@ export function readClimate(w: Pick<World, 'words' | 'stream'>, season: number):
   const weather: Weather = {
     cloud: named < 0 ? 0 : CLOUDED + (1 - CLOUDED) * named,
     fall,
-    snows: fall > 0 && (words.has('snow') || snowy(cold, year)),
+    snows: fall > 0 && (words.has('snow') || snowy(year)),
     storm,
     fog: level('fog'),
     mist: words.has('clear') || words.has('sun') || words.has('noon') ? 0 : 1,
@@ -590,7 +593,7 @@ function wetLevel(c: Climate): number {
  * lying for half a minute into spring */
 function packLevel(now: ClimateNow): number {
   if (now.snow > HOLD) return Math.max(now.pack, 0.5 + 0.5 * now.snow);
-  return now.rain > 0 || !snowy(now.cold, now.year) ? 0 : now.pack;
+  return now.rain > 0 || !snowy(now.year) ? 0 : now.pack;
 }
 
 /** a ClimateNow standing at `c` already (a first forest, or reduced motion): what its weather leaves lies already,
@@ -737,19 +740,19 @@ function ease(now: ClimateNow, dt: number): void {
 /** the simulation: the day and the year turn, the weather moves from spell to spell */
 function run(now: ClimateNow, dt: number, rates: ClimateRates): void {
   now.day = wrap(now.day + rates.day * dt, 1);
-  const wintry = snowy(now.cold, now.year);
+  const wintry = snowy(now.year);
   now.year = wrap(now.year + rates.year * dt, 4);
   // the year crossing into or out of winter turns what is falling (turn() lets the one stop before the other starts):
   // a snowfall begun late in winter went on deep into spring, the pack lying full on fresh green crowns. Only on the
   // crossing, so a text asking for snow out of winter keeps it
-  if (now.spell.fall > 0 && snowy(now.cold, now.year) !== wintry) now.spell.snows = !wintry;
+  if (now.spell.fall > 0 && snowy(now.year) !== wintry) now.spell.snows = !wintry;
   if (rates.weather <= 0) return;
   if (now.spellLeft === Infinity) now.spellLeft = spellLength(now, rates);
   now.spellLeft -= dt;
   if (now.spellLeft <= 0) {
     const next = pick(NEXT[spellOf(now.spell)], rand(now));
     Object.assign(now.spell, SPELLS[next]);
-    now.spell.snows = now.spell.fall > 0 && snowy(now.cold, now.year);
+    now.spell.snows = now.spell.fall > 0 && snowy(now.year);
     now.spellLeft = spellLength(now, rates);
   }
   turn(now.weather, now.spell, 1 - Math.exp((-dt * rates.weather) / TURN));

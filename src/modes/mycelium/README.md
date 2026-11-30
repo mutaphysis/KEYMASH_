@@ -172,7 +172,7 @@ while typing in the editor).
 **Debug menu** (dev builds only, `debug.ts`; never in a production chunk): the flask button in the stage's corner opens
 a popover with every knob the forest has. A weather to pick (clear, cloud, fog, rain, snow, storm: the simulation's
 own spells) sets the weather's sliders to it, or hands them back to the text. The climate's sliders (time of day, season, cloud, how hard it falls and
-whether as snow, storm, fog, the morning's mist, the wind's direction, cold) show the live climate and follow it until
+whether as snow, storm, fog, the morning's mist, the wind's direction) show the live climate and follow it until
 moved: a moved one pins its value over the text's (eased like an edit, or at once), the section's reset hands it back.
 The clock lets the day, the year and the weather's spells run, and what the weather leaves (wet, soak, snow pack)
 build up; the wind's breeze and gusts scale; each kind of layer and the canopy can be turned off; the wireframe and its
@@ -220,7 +220,8 @@ German; `readClimate` settles conflicts):
   afternoon. By night the light is the moon's, and sun words only keep the sky clear.
 - **Season**: a season word chooses it (the most named, a tie to the later one in the year; spring is fresh summer
   green); otherwise snow or cold bring winter, else the crown's season stays.
-- **Weather**: rain, snow or a storm fall, one kind at a time: snow when snow or cold is named or it is winter, so a
+- **Weather**: rain, snow or a storm fall, one kind at a time: snow when snow is named or it is winter (a chill
+  brings winter unless a season is named; a cold summer rains), so a
   winter storm snows. A storm falls harder and blows strong gusts. Any weather word clouds the sky until the sun is
   all but out ("sunny with showers" is a showery day). Fog words lie fog, even with "clear" named. The morning brings
   mist unless clear, sun or noon is named.
@@ -231,8 +232,8 @@ From there the climate is a simulation, the session's rather than one forest's: 
 weather moves from spell to spell (clear, cloudy, foggy, rain or snow, storm), rain wets the surfaces and soaks into
 the soil, snow piles up. When the year crosses into winter what is falling turns to snow, and out of it back to rain
 (the one stops before the other starts); out of winter the pack melts, the last flakes of a snowfall too light to
-hold it (`HOLD`), so it is out of sight within half a minute of winter's end at the debug menu's speeds. A text with a
-chill (cold, frost …) snows in any season. Each part moves at its rate in `ClimateRates`; for now every rate is 0 (`RATES`). The
+hold it (`HOLD`), so it is out of sight within half a minute of winter's end at the debug menu's speeds. Snow falls in
+winter only: a text's chill (cold, frost …) brings winter, it doesn't snow in summer. Each part moves at its rate in `ClimateRates`; for now every rate is 0 (`RATES`). The
 surfaces answer the climate already (**Light** below): a text naming night, rain or snow starts the forest moonlit,
 wet or snowed on. An edit whose words read a different climate eases there in a few seconds (forward in time: from
 noon to the night goes through dusk; at once with reduced motion, which also stops the clocks); an edit that names

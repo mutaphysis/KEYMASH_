@@ -123,7 +123,7 @@ test('weather beats sun: named weather clouds the sky until the sun is all but o
   expect(read('sunny with showers').rain).toBeGreaterThan(0);
 });
 
-test('rain or snow: snow when snow, cold or winter is named or the season is winter, never both', () => {
+test('rain or snow: snow when snow is named or it is winter (which a chill brings unless a season is named), never both', () => {
   const rain = read('rain');
   expect(rain.rain).toBeGreaterThan(0);
   expect(rain.snow).toBe(0);
@@ -135,6 +135,11 @@ test('rain or snow: snow when snow, cold or winter is named or the season is win
   expect(cold.snow).toBeGreaterThan(0);
   expect(cold.rain).toBe(0);
   expect(cold.season).toBe(3);
+  // a chill doesn't snow outside winter
+  const coldSummer = read('a cold summer rain');
+  expect(coldSummer.season).toBe(0);
+  expect(coldSummer.rain).toBeGreaterThan(0);
+  expect(coldSummer.snow).toBe(0);
   const storm = read('winter storm');
   expect(storm.snow).toBeGreaterThanOrEqual(0.85);
   expect(storm.rain).toBe(0);
@@ -199,7 +204,16 @@ test("a year running at the debug menu's speeds: snow lies only from winter on, 
   const rates = { day: 1 / 300, year: 1 / 180, weather: 1 / 40, wet: 0.2, soak: 0.05, pack: 0.1 };
   const dt = 1 / 30;
   let winters = 0;
-  for (const src of ['snow falls in the winter forest', 'a winter storm', 'under the spruces', 'snowy night', 'rain', 'jfkdlsöä']) {
+  for (const src of [
+    'snow falls in the winter forest',
+    'a winter storm',
+    'under the spruces',
+    'snowy night',
+    'rain',
+    'jfkdlsöä',
+    'cold',
+    'frost and ice',
+  ]) {
     const goal = read(src, 3);
     const now = settled(goal);
     let ended = -1;
@@ -215,6 +229,8 @@ test("a year running at the debug menu's speeds: snow lies only from winter on, 
       // snowpack.frag), and nothing piles up again before the next winter
       if (!winter && ended >= 0 && t - ended > 30) expect(now.pack).toBeLessThan(0.15);
       if (!winter && ended >= 0 && t - ended > 90) expect(now.pack).toBe(0);
+      // and a text's chill snows in winter only
+      if (!winter && ended >= 0 && t - ended > 90) expect(now.snow).toBe(0);
       if (winter && ended >= 0) {
         winters++;
         ended = -1;
