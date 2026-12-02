@@ -99,7 +99,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   The shape is grown first with no time; every point's `birth` comes after, from `spreading()` (Dijkstra, a bucket queue in `SLOT`s) from the
   spores: along each strand at its pace, across its joins (forks, fusions, a link's meeting, a strand set out from a
   root tip and its sheath, a knot's wait), through a tree's roots (a node per tree, each sheath's start `ALONG` from
-  it), from tree to tree at `CREEP` where nothing else gets there; a rise's birth from the spread again, seeded at the
+  it), from tree to tree at `CREEP` where nothing else gets there, every second of it `PACE` times as long (user, 2 Dec:
+  more time before the mushrooms); a rise's birth from the spread again, seeded at the
   sheaths (fruiting only once joined to the roots); `pts` `HYPHA_STRIDE` floats (x, depth, radius, birth, arc, seed,
   link, moss, lead: how far its strand fades in, `LEAD_*`: 0 where it is joined, so the net has no holes),
   `strands`, `grown`, `births` sorted for `coverage(h, age)` (0 … 1, the slice trigger's metric). Band from
@@ -319,7 +320,11 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
 - `director.ts` — `Director`: moves the forest on (README "The forest moves on", "The director"): watches the current
   slice's `hyphae.coverage`, `growth.fruit` and age, reads the next slice at `PREFETCH` standing on the front far row
   (`forest.stand`), moves on when whole and fruited for `FULL_DWELL` and shown `STAY` or at `moveOn()` (Space); an `edit()` is
-  read on its own and takes the front row in the mist (`EDIT_MIST`, `preview`) first. Phases `growing` → `rising`
+  read on its own and takes the front row in the mist (`EDIT_MIST`, `preview`) first. While `growing` the camera
+  follows the current slice's `story` (`Shown.story`, a `CameraStory`: story.ts) on two critically damped springs one
+  after the other (`CAM_SPRING`: the shot eased, the camera following it: no cut, no kink at a turn), x, y and the
+  zoom's logarithm, until `hand()` (the player, on a drag, scroll or pinch: the hand's until the next slice); none
+  with reduced motion; `shot` names what the camera does (the debug menu). Phases `growing` → `rising`
   (`LIFT`, to `gapNear`, zoom to `JOURNEY_ZOOM`, each over its own share of the rise: `RISE_LIFT`, `RISE_TURN`,
   `RISE_ZOOM`) → `flying` (the forest's view 1 / (1 − z), fading over `PASS`; the far
   woods `forward` z; the year `passYear` on by `JOURNEY_SEASON` with the rows flown, none on an edit's journey; at `HANDOVER` the next slice is current, `forward` z − 1, its forest fading in over `handFade`,
@@ -328,10 +333,19 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   (`JOURNEY`, an edit's quicker `EDIT_JOURNEY`), picked once when it departs. `travelling`
   while not growing: the player ignores input then. Pure: `Forest` (the renderer) and `Load` (the player) are
   interfaces, `test/director.test.ts` drives it with fakes.
+- `story.ts` — `Story`: the camera's story through one slice (user, 2 Dec, INTEGRATION.md A11), pure, from
+  `sightsOf(g)` (the net, the mushrooms, the plants, the floor): `at(age)` → `Shot` (name, x, y, zoom, `lift` of the
+  view's height over y), asked frame by frame. `follow` (`FOLLOW` s: from the net's first point, the newest threads
+  within `FOLLOW_R` of where it looks, `FOLLOW_ZOOM`) → `net` (the grown net's middle, `NET_ZOOM`, `NET_DEEPEN`
+  deeper; `NET_LEAST` s at least, `NET_HOLD` without a bloom) → `bloom` (a mushroom coming up from `BLOOM_FROM` to
+  `BLOOM_TILL`, nearest the net's middle, else the latest after the follow shot; `BLOOM_LEAD` before it, through its
+  `GROW`) → `tour` (mushrooms up by then and the floor's plants, nearest next, `TOUR_APART` apart, `TOUR_HOLD` each).
+  `slice.ts` makes one per slice (`story`). `test/story.test.ts` (four forests).
 - `ease.ts` — the one easing the mode's animations share: `smooth(k)`, `smoothstep(a, b, x)`, `ramp(t, start, dur)`
   (eased, clamped). The director's journey, a mushroom's frames (`lifeAt`) and a tree's season use it; a new
   animation does too, with its timings named, not inline.
-- `player.ts` — drag/scroll pans, pinch/ctrl+scroll zooms (not while the director travels); starts the first slice
+- `player.ts` — drag/scroll pans, pinch/ctrl+scroll zooms (not while the director travels; one that moves the camera
+  hands it over: `director.hand()`); starts the first slice
   once its trunks are here, then steps the director each frame and loads slices for it (`readGround` with the
   climate going on and the `stand`, `fetchTrunks`); in dev builds the debug menu (`debug.ts`, loaded by a dynamic import there only).
 

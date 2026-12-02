@@ -115,6 +115,10 @@ const SPORE_LOOSE: readonly [number, number] = [1, 2];
  * there), it still gets there through the soil out of sight, from tree to tree this many view units a second: late,
  * but the net ends up whole */
 const CREEP = 25;
+/** how much slower than the speeds and seconds above the whole net grows: every second of its spread (a spore
+ * landing, a stretch of strand, a tree's roots, the soil between trees) this many times as long, so everything timed
+ * from it (where it comes up, the mushrooms, coverage) follows (user, 2 Dec: more time before the mushrooms come up) */
+const PACE = 1.35;
 /** spreading() sorts the seconds the fungus reaches points at into slices this long (its bucket queue; exact anyway) */
 const SLOT = 1 / 120;
 const SHEATHED = 14;
@@ -236,7 +240,7 @@ export function readHyphae(
   // what the spread crosses besides each strand's own stretches (a, b, seconds; both ways): where two strands are joined
   // (a fork and its parent, a fused end, a strand set out from a root's tip and the sheath there), `wait` seconds on
   const edges: number[] = [];
-  const join = (a: number, b: number, wait = 0) => edges.push(a, b, wait);
+  const join = (a: number, b: number, wait = 0) => edges.push(a, b, wait * PACE);
   const full = () => X.length >= HYPHAE_POINTS - 2 || lists.length >= HYPHAE_STRANDS;
   /** a new strand from x, d, joined at its start to the points `from` (none: a spore's), `wait` seconds after them */
   const sprout = (
@@ -425,7 +429,7 @@ export function readHyphae(
     );
     if (!dig) break;
     const spore = X.length - 1;
-    seeds.push(spore, lands);
+    seeds.push(spore, lands * PACE);
     const loose = Math.round(span(...SPORE_LOOSE));
     for (let k = 0; k < loose; k++)
       sprout([spore], x, d, -Math.PI / 2 + (k % 2 ? 1 : -1) * span(0.6, 1.2), 0, THICK * span(0.6, 0.8), 2, {

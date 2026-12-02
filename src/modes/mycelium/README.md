@@ -140,12 +140,12 @@ The whole text seeds the ground. The same text always gives the same ground; any
   turned at once (round a stone, into another),
   its corner is rounded off. From shallow sheathed tips away from the trunks, strands rise to just under
   the moss: where the net comes up, and where its mushrooms come up, never before the net there is joined to the
-  roots (the first after about 8–12 s). Each swells into a pale cord near its top and
+  roots (the first after about 13–14 s: the whole spread runs `PACE` slower than its speeds, user, 2 Dec). Each swells into a pale cord near its top and
   fine threads climb off its top stretch toward the moss, in sight right up to it; in the seconds before its
   mushroom comes up, light builds up along the cord, beads running up it ever faster and brighter, a flash as the
   mushroom breaks the moss, then a quiet flow into it. Where no mushroom comes up (the season, a trunk's foot in the
   way), the cord fades out about 20 cm under the moss and its fine threads don't show: nothing there looks as if it
-  were about to fruit. The net grows for about 25–35 s; how much of it
+  were about to fruit. The net grows for about 34–48 s; how much of it
   has grown, and whether it has fruited, is what tells the forest when to move on (integration.md §9).
 - **The undergrowth** (mycelium/15-undergrowth): clumps out of the moss every 75–170 cm along the floor (now and then
   a bare stretch), each of one kind and 1–6 plants, the biggest in its middle, smaller ones around it: a fern brake
@@ -181,8 +181,17 @@ The whole text seeds the ground. The same text always gives the same ground; any
   the air between, so the leaves of the forest left behind carry on into the next one's. The forest opens on one
   that has been shedding a while. With reduced motion they only lie on the floor.
 
+**The camera tells the story** (`story.ts`, user, 2 Dec). While a forest grows, the camera follows its mushrooms'
+story until a hand moves it (a drag, a scroll, a pinch: then it is the hand's until the next forest): close up on one
+of the spores, then along the hyphae as they grow (12 s), zoomed out over the net as it reaches and joins the trees'
+roots, panning slowly deeper, then up and in, above ground, to a mushroom just before it comes up (one from 21 s on,
+the nearest to the net's middle), staying while it grows, then a tour above ground from mushroom to mushroom and the
+plants, each held 6 s, until the journey; the next forest tells it again. It glides from shot to shot on two springs
+one after the other (`CAM_SPRING`), so a new shot is never a cut and a turn never a kink. With reduced motion the
+camera stays where it is.
+
 **The forest moves on** (`director.ts`). Once the mycelium has filled the soil and fruited (whole, its mushrooms up,
-for 8 s, the forest shown 20 s at least), the camera rises out of the soil, turns to the widest gap between two trunks and flies
+for 8 s, the forest shown 30 s at least), the camera rises out of the soil, turns to the widest gap between two trunks and flies
 through it into the far woods: the forest grows past and is left behind, every far row comes a row closer and
 clears, and the nearest arrives where the next forest stands. It is that forest: its trees stood there all along,
 where they now stand, on the floor they stand on, and it fades in over the row it was, its roots and soil and moss

@@ -19,6 +19,7 @@ import { TREES_MAX, TREE_SCALE } from './trees';
 import { WORLD } from './ground';
 import type { Ground } from './ground';
 import { FLECKS, partOf } from './world';
+import { Story, sightsOf } from './story';
 import { CALM, weathered } from './climate';
 import type { ClimateNow, RGB } from './climate';
 import { texture, vao, vertexBuffer } from './gl';
@@ -375,6 +376,12 @@ export class Slice {
   get ground(): Ground {
     return this.shown;
   }
+
+  /** the camera's story through it (story.ts), made when the director first asks */
+  get story(): Story {
+    return (this.told ??= new Story(sightsOf(this.shown)));
+  }
+  private told: Story | null = null;
 
   private live(): GL | null {
     return this.stage.lost ? null : this.stage.gl;

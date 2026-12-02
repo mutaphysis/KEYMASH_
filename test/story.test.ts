@@ -1,0 +1,83 @@
+import { expect, test } from 'bun:test';
+import { heightAt, readGround, WORLD } from '../src/modes/mycelium/ground';
+import { HYPHA_STRIDE } from '../src/modes/mycelium/hyphae';
+import { BLOOM_FROM, BLOOM_LEAD, BLOOM_TILL, FOLLOW, Story, sightsOf } from '../src/modes/mycelium/story';
+import type { Shot, ShotName } from '../src/modes/mycelium/story';
+import { GROW } from '../src/modes/mycelium/undergrowth';
+import { HYPHAE, MUSHROOMS, partOf } from '../src/modes/mycelium/world';
+
+const TEXTS = ['under the spruces\nneedles and moss', 'a hill of moss 🌿\nstones below', 'jfkdlsöä asdfghjkl\nWOOF!!! 🐾', 'dusk in woods'];
+
+/** the story's shots frame by frame over a slice's first minute */
+function shots(src: string): { g: ReturnType<typeof readGround>; at: Shot[] } {
+  const g = readGround(src);
+  const s = new Story(sightsOf(g));
+  const at: Shot[] = [];
+  for (let t = 0; t < 60; t += 1 / 30) at.push(s.at(t));
+  return { g, at };
+}
+
+test.each(TEXTS)('%s: the shots come in order, follow → net → bloom → tour, each once', (src) => {
+  const { at } = shots(src);
+  const order: ShotName[] = [];
+  for (const s of at) if (order.at(-1) !== s.name) order.push(s.name);
+  const names: ShotName[] = ['follow', 'net', 'bloom', 'tour'];
+  // the story's own order, some shots left out where the forest has nothing for them
+  expect(order.every((n, i) => i === 0 || names.indexOf(n) > names.indexOf(order[i - 1]!))).toBe(true);
+  expect(order[0]).toBe('follow');
+  expect(order.at(-1)).toBe('tour');
+});
+
+test.each(TEXTS)('%s: the follow shot starts at a spore under the floor and stays with the net as it grows', (src) => {
+  const { g, at } = shots(src);
+  const h = partOf(g, HYPHAE);
+  const first = at[0]!;
+  // the first point to grow: a spore, just under the moss
+  let earliest = Infinity;
+  for (let i = 0; i < h.pts.length; i += HYPHA_STRIDE) earliest = Math.min(earliest, h.pts[i + 3]!);
+  expect(first.y).toBeLessThan(heightAt(g, first.x));
+  const follow = at.filter((s) => s.name === 'follow');
+  expect(follow.length).toBeGreaterThan(FOLLOW * 30 * 0.4);
+  // it moves on with the threads, not standing still on the spore
+  const last = follow.at(-1)!;
+  expect(Math.hypot(last.x - first.x, last.y - first.y)).toBeGreaterThan(20);
+  expect(earliest).toBeLessThan(FOLLOW);
+});
+
+test.each(TEXTS)('%s: the bloom shot is on a mushroom from before it comes up until it has grown, above ground', (src) => {
+  const { g, at } = shots(src);
+  const shrooms = partOf(g, MUSHROOMS);
+  const bloom = at.map((s, i) => ({ s, t: i / 30 })).filter((b) => b.s.name === 'bloom');
+  if (!bloom.length) {
+    // none: no mushroom comes up after the follow shot and before the journey
+    expect(shrooms.every((m) => m.delay < FOLLOW + BLOOM_LEAD || m.delay > BLOOM_TILL)).toBe(true);
+    return;
+  }
+  const m = shrooms.find((m) => m.x === bloom[0]!.s.x)!;
+  expect(m).toBeDefined();
+  expect(m.delay).toBeGreaterThanOrEqual(Math.min(BLOOM_FROM, FOLLOW + BLOOM_LEAD));
+  expect(bloom[0]!.t).toBeLessThanOrEqual(m.delay - BLOOM_LEAD + 0.05);
+  expect(bloom.at(-1)!.t).toBeGreaterThanOrEqual(m.delay + GROW - 0.05);
+  expect(bloom[0]!.s.lift).toBeGreaterThan(0);
+});
+
+test.each(TEXTS)('%s: every shot looks into the world, the tour above ground at several stops', (src) => {
+  const { g, at } = shots(src);
+  for (const s of at) {
+    expect(s.x).toBeGreaterThanOrEqual(WORLD.x0);
+    expect(s.x).toBeLessThanOrEqual(WORLD.x1);
+    expect(s.y).toBeGreaterThan(WORLD.bottom);
+    expect(s.y).toBeLessThan(WORLD.top);
+    expect(s.zoom).toBeGreaterThanOrEqual(0.5);
+    expect(s.zoom).toBeLessThanOrEqual(4);
+  }
+  const tour = at.filter((s) => s.name === 'tour');
+  expect(tour.every((s) => s.lift > 0 && Math.abs(s.y - heightAt(g, s.x)) < 1e-3)).toBe(true);
+  expect(new Set(tour.map((s) => s.x)).size).toBeGreaterThan(1);
+});
+
+test('the same slice tells the same story', () => {
+  const a = shots(TEXTS[0]!).at;
+  const b = shots(TEXTS[0]!).at;
+  expect(b).toEqual(a);
+});

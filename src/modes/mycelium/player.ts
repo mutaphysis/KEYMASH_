@@ -72,6 +72,8 @@ export class ForestPlayer implements ModePlayer {
         e.preventDefault();
         // on a journey the camera is the director's
         if (this.director?.travelling) return;
+        // from now on the camera is the hand's, not the story's (until the next slice)
+        this.director?.hand();
         const k = e.deltaMode === 1 ? 16 : 1; // lines → pixels
         // a trackpad pinch arrives as a wheel with ctrl held
         if (e.ctrlKey) this.r.zoomAt(Math.exp(-e.deltaY * k * 0.01), e.offsetX, e.offsetY);
@@ -241,6 +243,8 @@ export class ForestPlayer implements ModePlayer {
     }
     const dx = c.x - g.x;
     const dy = c.y - g.y;
+    // a drag that moves, not a tap: the camera is the hand's now, not the story's (until the next slice)
+    if (dx || dy || c.spread !== g.spread) this.director?.hand();
     this.r.pan(dx, dy);
     if (this.touches.size > 1 && g.spread > 0 && c.spread > 0) this.r.zoomAt(c.spread / g.spread, c.x, c.y);
     else {

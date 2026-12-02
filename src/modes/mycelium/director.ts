@@ -10,7 +10,9 @@
 // most one forest is drawn whole at a time. Pure and DOM-free: what it moves is the renderer's (Forest), what it
 // reads next comes from its loader (the player: the ground, its trunks downloaded), so the tests drive it with fakes.
 //
-//   growing    the slice shown grows. At PREFETCH of its net the next slice is read, standing on the front row. Once
+//   growing    the slice shown grows, the camera following its story (story.ts: from a spore along the hyphae, out
+//              over the net, up to a mushroom coming up, a tour above ground) on a spring (CAM_SPRING) until a hand
+//              moves it (hand(): the hand's then until the next slice; none with reduced motion). At PREFETCH of its net the next slice is read, standing on the front row. Once
 //              the net is whole and its mushrooms have come up ('growth.fruit'), FULL_DWELL more, and shown STAY at
 //              least, it moves on; moveOn (dev builds: the Space key) at once. An
 //              edit, once the typing has paused for EDIT_SETTLE: its forest is read, the front row sinks into the mist
@@ -33,12 +35,13 @@ import { ramp, smooth, smoothstep } from './ease';
 import { FAR_BACK, FAR_FRONT, FAR_STEP } from './far';
 import type { Ground } from './ground';
 import type { SliceView } from './slice';
+import type { Shot } from './story';
 import type { Stand } from './world';
 
 export type Phase = 'growing' | 'rising' | 'flying' | 'landing';
 
 /** seconds: a slice is shown at least this long, and once its net is whole this long more before it moves on */
-export const STAY = 20;
+export const STAY = 30;
 export const FULL_DWELL = 8;
 /** how much of the net has grown when the next slice is read and its trunks fetched */
 export const PREFETCH = 0.6;
@@ -75,13 +78,27 @@ export const RISE_ZOOM: readonly [number, number] = [0, 1];
 export const HANDOVER = 0.85;
 export const PASS: readonly [number, number] = [0.5, 0.8];
 
-/** what the director needs of a slice: its forest's view, its clock and whether it runs, what its layers report */
+/** a slice's camera story (story.ts): the shot at an age of the slice */
+export interface CameraStory {
+  at(age: number): Shot;
+}
+
+/** what the director needs of a slice: its forest's view, its clock and whether it runs, what its layers report, its
+ * camera story */
 export interface Shown {
   readonly view: SliceView;
   readonly clock: { readonly age: number };
   readonly metrics: ReadonlyMap<string, number>;
+  readonly story: CameraStory | null;
   grows: boolean;
 }
+
+/** how quickly the camera follows the story's shots: two critically damped springs one after the other (the shot's
+ * place eased, the camera following that), in place, height and the zoom's logarithm, each at this rate (per second).
+ * A new shot is never a cut, and a turn never a kink: one spring alone takes a target that jumps to the other side
+ * with its acceleration at once (user, 2 Dec: from moving left to moving right was not smooth at all); two keep it
+ * smooth too. There, give or take, in about 7 / CAM_SPRING seconds */
+export const CAM_SPRING = 2;
 
 /** what the director moves: the renderer. addSlice puts a new slice over the others and makes it current, taking
  * over the far woods of `from` a row on (null without WebGL2); dropSlice disposes of one; stand is what the next
@@ -148,6 +165,14 @@ export class Director<S extends Shown> {
   /** how far this journey moves the year (seasons), and the share of it passed so far */
   private seasons = 0;
   private passed = 0;
+  /** the slice in which a hand moved the camera: while it is shown the camera is the hand's; the story's springs (the
+   * eased shot and its velocity, the camera's velocity: x, y and the zoom's logarithm; null until it starts following);
+   * the shot it last followed */
+  private heldIn: S | null = null;
+  private aim: number[] | null = null;
+  private aimVel = [0, 0, 0];
+  private vel = [0, 0, 0];
+  private told: Shot['name'] | null = null;
 
   constructor(
     private forest: Forest<S>,
@@ -175,12 +200,60 @@ export class Director<S extends Shown> {
     return this.phase !== 'growing';
   }
 
+  /** a hand moved the camera (the player: a drag, a scroll, a pinch while the forest grows): the camera is the hand's
+   * until the next slice, the story stops following */
+  hand(): void {
+    if (this.phase === 'growing') this.heldIn = this.forest.current;
+  }
+
+  /** what the camera does now, for the debug menu: the story's shot, the hand's, or the journey's phase */
+  get shot(): string {
+    if (this.phase !== 'growing') return this.phase;
+    return this.heldIn && this.heldIn === this.forest.current ? 'hand' : (this.told ?? 'still');
+  }
+
+  /** the camera follows the slice's story (story.ts) on a spring, until a hand moves it; with reduced motion it stays */
+  private tell(dt: number): void {
+    const f = this.forest;
+    const cur = f.current;
+    this.told = null;
+    if (this.gentle || !cur?.story || cur === this.heldIn || dt <= 0) {
+      this.aim = null;
+      this.vel.fill(0);
+      return;
+    }
+    const s = cur.story.at(cur.clock.age);
+    this.told = s.name;
+    // where the view's middle stands at the shot's zoom: `lift` of the view's height then over its point
+    const y = s.y + s.lift * ((f.viewH * f.zoom) / s.zoom);
+    const now = [f.cam.x, f.cam.y, Math.log(f.zoom)];
+    const to = [s.x, y, Math.log(s.zoom)];
+    // the eased shot starts where the camera is, at rest
+    if (!this.aim) {
+      this.aim = [...now];
+      this.aimVel.fill(0);
+      this.vel.fill(0);
+    }
+    const w = CAM_SPRING;
+    const aim = this.aim;
+    for (let i = 0; i < 3; i++) {
+      this.aimVel[i]! += (w * w * (to[i]! - aim[i]!) - 2 * w * this.aimVel[i]!) * dt;
+      aim[i]! += this.aimVel[i]! * dt;
+      this.vel[i]! += (w * w * (aim[i]! - now[i]!) - 2 * w * this.vel[i]!) * dt;
+      now[i]! += this.vel[i]! * dt;
+    }
+    f.cam.x = now[0]!;
+    f.cam.y = now[1]!;
+    f.zoom = Math.exp(now[2]!);
+  }
+
   frame(dt: number): void {
     this.time += dt;
     this.t += dt;
     const f = this.forest;
     switch (this.phase) {
       case 'growing':
+        this.tell(dt);
         this.grow(dt);
         break;
       case 'rising': {
@@ -360,6 +433,8 @@ export class Director<S extends Shown> {
 
   /** the journey is over (or couldn't be): the slice shown grows */
   private land(): void {
+    // the story's springs start again from where the journey left the camera
+    this.aim = null;
     this.forest.forward = 0;
     this.leaving = this.coming = null;
     this.front = null;

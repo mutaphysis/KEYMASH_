@@ -12,7 +12,7 @@ import {
   PREFETCH,
   STAY,
 } from '../src/modes/mycelium/director';
-import type { Forest, Load, Shown } from '../src/modes/mycelium/director';
+import type { CameraStory, Forest, Load, Shown } from '../src/modes/mycelium/director';
 import { JOURNEY_SEASON } from '../src/modes/mycelium/climate';
 import { FAR_BACK, FAR_FRONT, FAR_STEP } from '../src/modes/mycelium/far';
 import type { Ground } from '../src/modes/mycelium/ground';
@@ -27,6 +27,7 @@ class FakeSlice implements Shown {
   clock = { age: 0 };
   metrics = new Map<string, number>([['hyphae.coverage', 0]]);
   grows = true;
+  story: CameraStory | null = null;
   /** what its front far row is (what the next slice stands on: an edit's forest once previewed); its rows' mist by
    * depth; whether the row at depth 1 went */
   stand: Stand = { trees: [], terrain: {} as Stand['terrain'] };
@@ -390,4 +391,86 @@ test('reduced motion: nothing moves, the next forest fades in over the old, then
   expect(next.view).toEqual(still());
   expect(next.grows).toBe(true);
   expect(d.phase).toBe('growing');
+});
+
+/** a story with one shot: a place under the floor, close up, the view a quarter of its height over it */
+const SHOT = { name: 'follow', x: 300, y: -400, zoom: 3, lift: 0.25 } as const;
+const story: CameraStory = { at: () => SHOT };
+/** where the view's middle stands for SHOT: lift of the view's height (720 / zoom in FakeForest) over its point */
+const SHOT_Y = SHOT.y + SHOT.lift * (720 / SHOT.zoom);
+
+test('while the slice grows the camera follows its story on a spring: no cut, there in a few seconds', () => {
+  const f = new FakeForest(ground('a0'));
+  f.current!.story = story;
+  const d = new Director(f, loader().load, 'a', false);
+  const steps: number[] = [];
+  for (let t = 0; t < 6; t += 0.05) {
+    const { x, y } = f.cam;
+    run(d, f, 0.05);
+    steps.push(Math.hypot(f.cam.x - x, f.cam.y - y));
+  }
+  // it eases out of rest: the first frame hardly moves, no frame jumps
+  expect(steps[0]!).toBeLessThan(2);
+  expect(Math.max(...steps)).toBeLessThan(15);
+  expect(Math.abs(f.cam.x - SHOT.x)).toBeLessThan(2);
+  expect(Math.abs(f.cam.y - SHOT_Y)).toBeLessThan(2);
+  expect(Math.abs(f.zoom - SHOT.zoom)).toBeLessThan(0.02);
+  expect(d.shot).toBe('follow');
+});
+
+test('a hand that moves the camera takes it over until the next slice, whose story it follows again', async () => {
+  const f = new FakeForest(ground('a0'));
+  f.current!.story = story;
+  const { asked, load } = loader();
+  const d = new Director(f, load, 'a', false);
+  run(d, f, 1);
+  d.hand();
+  f.cam.x = -500;
+  const held = { ...f.cam };
+  const zoom = f.zoom;
+  run(d, f, 5);
+  expect(f.cam).toEqual(held);
+  expect(f.zoom).toBe(zoom);
+  expect(d.shot).toBe('hand');
+  // on to the next slice: the journey's camera, then the next slice's story
+  d.moveOn();
+  run(d, f, 0.05);
+  asked[0]!.resolve(ground('a1'));
+  await settle();
+  until(d, f, () => d.phase === 'rising');
+  until(d, f, () => d.phase === 'flying');
+  f.slices[1]!.story = story;
+  until(d, f, () => d.phase === 'growing');
+  expect(f.current).toBe(f.slices[0]!);
+  run(d, f, 6);
+  expect(d.shot).toBe('follow');
+  expect(Math.abs(f.cam.x - SHOT.x)).toBeLessThan(2);
+  expect(Math.abs(f.cam.y - SHOT_Y)).toBeLessThan(2);
+});
+
+test('reduced motion: the camera stays where it is, story or not', () => {
+  const f = new FakeForest(ground('a0'));
+  f.current!.story = story;
+  const d = new Director(f, loader().load, 'a', true);
+  run(d, f, 5);
+  expect(f.cam).toEqual({ x: 0, y: -86.4 });
+  expect(f.zoom).toBe(2);
+});
+
+test('a shot to the other side turns the camera round smoothly: its acceleration never jumps', () => {
+  const f = new FakeForest(ground('a0'));
+  let side = 1;
+  f.current!.story = { at: () => ({ ...SHOT, x: 300 * side, y: -100, lift: 0, zoom: 2 }) };
+  const d = new Director(f, loader().load, 'a', false);
+  const xs: number[] = [];
+  for (let t = 0; t < 8; t += 1 / 60) {
+    // moving right, then the shot jumps to the left while the camera is still on its way
+    if (t > 1.2) side = -1;
+    run(d, f, 1 / 60, 1 / 60);
+    xs.push(f.cam.x);
+  }
+  // the change of acceleration from frame to frame (the third difference): small everywhere, at the turn too
+  const jerk = xs.slice(3).map((x, i) => Math.abs(x - 3 * xs[i + 2]! + 3 * xs[i + 1]! - xs[i]!));
+  expect(Math.max(...jerk)).toBeLessThan(0.02);
+  expect(f.cam.x).toBeCloseTo(-300, 0);
 });

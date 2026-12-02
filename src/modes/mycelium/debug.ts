@@ -23,8 +23,8 @@ import { debugCorner, wireLegend } from './theme.css';
 export interface DebugHost {
   r: ForestRenderer;
   wrap: HTMLElement;
-  /** the director, while one moves the forest on: a journey now */
-  director(): { moveOn(): void } | null;
+  /** the director, while one moves the forest on: a journey now, what the camera does (its story's shot) */
+  director(): { moveOn(): void; readonly shot: string } | null;
 }
 
 type Key = 'day' | 'year' | Exclude<keyof Weather, 'snows'>;
@@ -141,7 +141,7 @@ export class DebugMenu {
       `rain ${f(c.rain)}  snow ${f(c.snow)}  fog ${f(c.fog)}  cloud ${f(c.cloud)}`,
       `wet ${f(c.wet)}  soak ${c.soak.toFixed(0)}  pack ${f(c.pack)}`,
       `season ${f(c.season)}  breeze ${f(c.wind.breeze)}  gust ${f(c.wind.gust)}`,
-      `${this.fps.toFixed(0)} fps`,
+      `camera ${this.host.director()?.shot ?? '-'}  ${this.fps.toFixed(0)} fps`,
     ].join('\n');
   }
 
