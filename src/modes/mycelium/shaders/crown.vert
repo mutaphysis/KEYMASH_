@@ -28,6 +28,9 @@ const float SWAY_GUST = 7.0;
 /** the calm wind the two are tuned at (wind.ts CALM_WIND) */
 const float CALM_BREEZE = 0.3;
 const float CALM_GUST = 0.5;
+/** how fast a spray rocks in a lull and in a calm gust's peak (radians per second of the wind's clock) */
+const float ROCK_LULL = 1.6;
+const float ROCK_GUST = 3.4;
 
 void main() {
   vWorld = aPos;
@@ -38,8 +41,12 @@ void main() {
   vec2 p = aPos;
   if (tip > 0.0) {
     float g = gustAt(aPos.x) / CALM_GUST;
-    // each spray its own rhythm (along the outline), quicker and wider in a gust
-    float rock = sin(windClock(aPos.x) * (1.6 + 1.8 * g) + aUV.x * 11.0 + aPiece * 1.7);
+    // each spray its own rhythm (along the outline), quicker and wider in a gust. The gust shifts the weight from the
+    // slow rock to the quick one; it never scales the clock itself: a speed times the clock sweeps the phase by the
+    // clock's whole age each time the gust changes, and a minute in the tips shook at 5 Hz
+    float t = windClock(aPos.x);
+    float phase = aUV.x * 11.0 + aPiece * 1.7;
+    float rock = mix(sin(t * ROCK_LULL + phase), sin(t * ROCK_GUST + 1.7 * phase), min(g, 1.0));
     float breeze = SWAY_BREEZE * uWindBreeze / CALM_BREEZE;
     p += vec2(breeze * rock + uWindDir * SWAY_GUST * g * (0.75 + 0.25 * rock), -0.25 * SWAY_GUST * g) * tip;
   }
