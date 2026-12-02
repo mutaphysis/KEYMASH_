@@ -86,8 +86,9 @@ export interface Leaf {
   lies: [rot: number, turn: number, squash: number];
 }
 
-/** what of the climate the leaves fall in: the wind (and its clock), the rain, the forest's season */
-export type FallAir = WindNow & Pick<ClimateNow, 'rain' | 'season'>;
+/** what of the climate the leaves fall in: the wind (and its clock), the rain, the snow falling and lying, the forest's
+ * season */
+export type FallAir = WindNow & Pick<ClimateNow, 'rain' | 'snow' | 'pack' | 'season'>;
 
 /** leaves per second over the whole world in each season (0 summer, 1 turning, 2 autumn's peak, 3 winter), and how
  * many more at a calm gust's peak */
@@ -95,6 +96,10 @@ const RATE = [1.5, 7, 12, 3.5];
 const GUST_RATE = 3.5;
 /** a storm's flurry: this many times more again at a full storm's gusts (wind.gust 1; 0 in calm air's 0.5) */
 const FLURRY = 2;
+/** no leaves let go while there is snow (user, 2 Dec: the crowns don't go bare in winter yet, F16, but at least none
+ * fall in snow): fewer as it starts snowing or lies, none from this much of either (the climate's snow, pack: 0 … 1).
+ * Those lying lie on and sink away */
+const SNOW_STOP = 0.15;
 /** how fast a leaf drops, how wide it swings (view units a second) */
 const FALL_SPEED: [number, number] = [30, 52];
 const SWING: [number, number] = [18, 46];
@@ -119,13 +124,15 @@ const STEP = 1 / 15;
 /** how strong the gust at x is, against a calm gust's peak: 1 there, 2 at a full storm's */
 const gust = (air: WindNow, x: number) => gustAt(air, x) / CALM_WIND.gust;
 
-/** leaves per second now: by the season, more in a gust (g against a calm gust's peak), a flurry in a storm */
+/** leaves per second now: by the season, more in a gust (g against a calm gust's peak), a flurry in a storm, none in
+ * snow */
 function rateOf(air: FallAir, g: number): number {
   const s = Math.max(0, Math.min(3, air.season));
   const a = Math.min(2, Math.floor(s));
   const base = RATE[a]! + (RATE[a + 1]! - RATE[a]!) * (s - a);
   const storm = Math.max(0, (air.wind.gust - CALM_WIND.gust) / (1 - CALM_WIND.gust));
-  return base * (1 + GUST_RATE * g) * (1 + FLURRY * storm);
+  const bare = 1 - smoothstep(0, SNOW_STOP, Math.max(air.snow, air.pack));
+  return base * (1 + GUST_RATE * g) * (1 + FLURRY * storm) * bare;
 }
 
 /** the leaves falling with no forest under them (shaders/fallfar.frag: the far woods', the journey's): as many as

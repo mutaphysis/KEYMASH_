@@ -80,7 +80,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
 - `fall.ts` — `Fall`: the falling leaves' simulation (02's, on the one wind: `windAt`, `gustAt` of a `FallAir`,
   the climate's wind, rain and season). `reset(spawns, seed, air, floor, still)` runs `PREWARM` s first (`still`: only
   lying leaves), `step(dt, air, floor)`; `Spawn` a crown piece's underside (slice.ts `placePieces`), `Leaf`; spawn rate
-  by season (`RATE`), gust (`GUST_RATE`) and storm (`FLURRY`), rain drops them faster (`RAIN_DROP`, `RAIN_SWING`),
+  by season (`RATE`), gust (`GUST_RATE`) and storm (`FLURRY`), none in snow (`SNOW_STOP` of `snow` or `pack`), rain drops them faster (`RAIN_DROP`, `RAIN_SWING`),
   `NEAR` close to the eye (fading over `NEAR_FADE`); landed leaves settle (`SETTLE`: `Leaf.settle`, `landed` → `lies`),
   lie `REST` then sink away; at most `FALL_MAX`, the oldest lying hastened within `ROOM` of it; `shed` counts.
   `showsOf(l)` how wide a leaf shows; `fallShare(air)` the share falling with no forest under them. `FALL_FRAMES` its
