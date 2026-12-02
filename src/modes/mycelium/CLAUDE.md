@@ -178,7 +178,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
 - `slice.ts` — `Slice`: everything built from one Ground, disposable: a layer of every kind.
   - The canopy (opaque, drawn first, front to back, writing depth: bodies, then the `crownFringe` cut-outs;
     `buildCrown`, `forestOrder()` → `order`) and its shade map (`bakeShade()`, `SHADE_*`: RG8 tiles over the world,
-    layer 0 the floor's, `SHADE_TRUNK + tree`, `SHADE_PIECE + piece`).
+    layer 0 the floor's, `SHADE_TRUNK + tree`, `SHADE_PIECE + piece`; leaning `shadeSlant(sun)`: half the sun's lean about
+    the calm afternoon's, `uShadeSlant` in crown.glsl; `frame()` bakes again once the sun is `RESHADE` off it).
   - The depth slots (`assignSlots()` from the anchors: one per anchor a layer draws at, one per piece and trunk;
     `depth(slot)` through `depthRange`, every vertex shader puts z at 0).
   - Its `clock` (`age` while `grows`: all growth); `metrics` (named 0 … 1 values its layers report, e.g.

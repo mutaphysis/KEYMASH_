@@ -18,7 +18,7 @@ import { CROWN_OPAQUE, CROWN_PIECES, treeSeason } from './crown';
 import { TREES_MAX, TREE_SCALE } from './trees';
 import { WORLD } from './ground';
 import type { Ground } from './ground';
-import { weathered } from './climate';
+import { CALM, weathered } from './climate';
 import type { ClimateNow, RGB } from './climate';
 import { texture, vao, vertexBuffer } from './gl';
 import type { Target } from './gl';
@@ -68,6 +68,13 @@ const SHADE_ROWS = Math.ceil((SHADE_PIECE + CROWN_PIECES) / SHADE_COLS);
  * of a tile across and down (shaders/shademap.glsl) */
 export const SHADE_RECT = [WORLD.x0, WORLD.bottom, 1 / (SHADE_W * SHADE_TEXEL), 1 / (SHADE_H * SHADE_TEXEL)];
 export const SHADE_GRID = [SHADE_COLS, SHADE_ROWS, 0.5 / SHADE_W, 0.5 / SHADE_H];
+/** the canopy's shade leans with the sun (one sun: integration.md F6), half as far: SHADE_SLANT (right per unit down,
+ * light from the upper left) under the calm afternoon's sun, SHADE_LEAN of how far the sun stands off that, so dawn
+ * and dusk don't smear it into long bands (user, 2 Dec). A slice bakes again once its lean is RESHADE off the sun's */
+const SHADE_SLANT = 0.18;
+const SHADE_LEAN = 0.5;
+const RESHADE = 0.01;
+export const shadeSlant = (sun: number): number => SHADE_SLANT + SHADE_LEAN * (sun - CALM.sun.slant);
 
 /**
  * How a slice's forest sees the renderer's camera: scaled by `scale` about the world point `focus` (2: twice as
@@ -250,6 +257,8 @@ export class Slice {
   /** the canopy's shade, baked per slice (bakeShade): its layers, the framebuffer they are drawn into */
   private shadeTex: WebGLTexture | null = null;
   private shadeFbo: WebGLFramebuffer | null = null;
+  /** the lean the shade map is baked at (shadeSlant): the calm afternoon's until a frame's sun says otherwise */
+  private shadeLean = SHADE_SLANT;
   /** what its layers draw with and work with (made at its first draw, refreshed each frame) */
   private ctx: DrawCtx | null = null;
   private fctx: FrameCtx | null = null;
@@ -463,7 +472,7 @@ export class Slice {
    * The canopy's shade, baked into the shade map once per forest instead of every pixel of every frame looping over
    * the pieces: the floor's layer (every piece's column shade, at the floor's strength), each trunk's (every piece's,
    * and the occlusion by the pieces drawn after it), each piece's (its own crown's other pieces, as in a crown standing
-   * alone, and the occlusion by the pieces drawn after it).
+   * alone, and the occlusion by the pieces drawn after it). Again whenever the sun has moved (frame()).
    */
   bakeShade(): void {
     const gl = this.live();
@@ -475,7 +484,13 @@ export class Slice {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadeFbo);
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
-    sh.use(null, { uCam: [WORLD.x0 + hw, WORLD.bottom + hh, hw, hh], uPieces: this.pieces, uPieceShape: this.pieceShape, uPieceCount: n });
+    sh.use(null, {
+      uCam: [WORLD.x0 + hw, WORLD.bottom + hh, hw, hh],
+      uPieces: this.pieces,
+      uPieceShape: this.pieceShape,
+      uPieceCount: n,
+      uShadeSlant: this.shadeLean,
+    });
     gl.bindVertexArray(this.stage.empty);
     gl.enable(gl.SCISSOR_TEST);
     // layer i: its tile as the viewport (the full-screen triangle spans the world in it), the scissor within it
@@ -521,6 +536,12 @@ export class Slice {
     if (this.grows) clock.age += dt;
     const g = this.shown;
     g.trees.forEach((t, i) => (this.seasons[i] = treeSeason(climate.season, t)));
+    // the shade leans with the sun: baked again once it has moved far enough to show
+    const lean = shadeSlant(climate.sun.slant);
+    if (Math.abs(lean - this.shadeLean) > RESHADE) {
+      this.shadeLean = lean;
+      this.bakeShade();
+    }
     const f = (this.fctx ??= { clock, climate, ground: g, metrics: this.metrics });
     f.climate = climate;
     f.ground = g;

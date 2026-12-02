@@ -1,7 +1,7 @@
 // The canopy's shade on everything under and behind it, faked from its pieces' shapes (no shadow maps): each piece is
 // a U, the underside of a superellipse wider on one side, its straight sides running up out of the world. Two kinds:
 // - crownShade: the light from the sky above is blocked under a piece, a column below it that leans a little with
-//   the light from the upper left, its edge blurring and its darkness fading with the distance below the piece;
+//   the sun (uShadeSlant), its edge blurring and its darkness fading with the distance below the piece;
 // - crownOcclusion: what lies behind a piece is seen only through the gaps of its hanging leaves, deep in its shade,
 //   and just past its edge still darkened by the mass in front of it.
 // The pieces spread over the whole world, a few over any one point: each loop first skips, cheaply, the pieces that
@@ -12,7 +12,8 @@ uniform vec2 uPieceShape[CROWN_PIECES]; // and its underside's height and roundn
 uniform int uPieceCount;                // how many of them there are
 uniform float uCrownShadow;             // how dark the shade under a piece gets right below it (0: none)
 
-const float SHADE_SLANT = 0.18; // the light comes from the upper left: the shade leans right this much per unit down
+uniform float uShadeSlant;      // how far the shade leans right per unit down: with the sun (slice.ts shadeSlant), from
+                                // the upper left in the afternoon, the upper right in the morning
 const float SHADE_FALL = 420.0; // the shade halves about every 0.7 of this below a piece: the sky lights it from the sides
 const float OCCLUDE = 0.55;     // how dark what lies behind a piece gets
 const float OCCLUDE_REACH = 150.0; // and how far past the piece's outline the darkening reaches (its leaves hang about 200)
@@ -51,12 +52,13 @@ float crownShade(vec2 p, int from, int to, int skip) {
     // shift and blur grow with the distance, at most what the centre's height gives
     float top = P.y - p.y;
     float h0 = max(top, 0.0);
-    float near = max(max(P.x - p.x, p.x - SHADE_SLANT * h0 - P.x), 0.0);
+    float lean = uShadeSlant * h0;
+    float near = max(max(P.x + min(lean, 0.0) - p.x, p.x - P.x - max(lean, 0.0)), 0.0);
     if (i < from || i == skip || top < -30.0 || near - 0.9 * max(P.z, P.w) > 50.0 + 0.4 * h0) continue;
     float below = pieceUnderside(i, p.x) - p.y;
     float h = max(below, 0.0);
     float blur = 50.0 + 0.4 * h;
-    float x = p.x - SHADE_SLANT * h;
+    float x = p.x - uShadeSlant * h;
     float side = abs(x - P.x) - 0.9 * pieceWidth(i, x);
     float cover = (1.0 - smoothstep(-blur, blur, side)) * smoothstep(-30.0, 30.0, below) * exp(-h / SHADE_FALL);
     open *= 1.0 - cover;
