@@ -87,13 +87,14 @@ export interface Clock {
  *   camera                 uCam (camera.glsl): the slice drawn, its view of the camera (slice.ts, SliceView); uForward,
  *                          uReach: the renderer, how far a journey has flown and whether it moves a forest
  *   climate                uSkyHigh, uSkyLow, uLight, uTint, uDeep (env.glsl): the renderer, from airOf each frame;
- *                          uNight, uWet, uSoak, uPack, uSunStrength (env.glsl, what lit() takes), uSunDir, uFog (the
- *                          sky's glow and mist): the renderer, from the climate as it is now (litOf); uMoon, the
- *                          moon's light (MOON)
+ *                          uNight, uWet, uSoak, uPack, uSunStrength (env.glsl, what lit() takes), uSunDir, uSunWarmth
+ *                          (the sky's glow, the flecks), uFog (the sky's mist): the renderer, from the climate as it
+ *                          is now (litOf); uMoon, the moon's light (MOON)
  *   the wind               uWindTime, uWindDir, uWindBreeze, uWindGust, uWindDrift (wind.glsl): the renderer, from
  *                          the climate as it is now (wind.ts windOf)
  *   the ground drawn       uDrift, uBands (noise, soil.glsl): the slice drawn
- *   the shade map          uShadeMap (the slice drawn), uShadeRect, uShadeGrid (shademap.glsl)
+ *   the shade map          uShadeMap (the slice drawn), uShadeRect, uShadeGrid (shademap.glsl); uFlecks (fleck.glsl):
+ *                          the slice drawn, its forest's flecks (FLECKS) in the climate's season
  *   the sky                uSky: the sky as the slice drawn sees it this frame (layers/sky.ts, prepare), what stands
  *                          in it fades into
  *   the floor              uStrip, uCellSeed (strip.glsl: the floor's strip unless a program sets its own, as the hill
@@ -117,6 +118,7 @@ export type Shared = {
   uPack: number;
   uSunStrength: number;
   uSunDir: [number, number];
+  uSunWarmth: number;
   uFog: number;
   uWindTime: number;
   uWindDir: number;
@@ -126,6 +128,7 @@ export type Shared = {
   uDrift: Value;
   uBands: Value;
   uShadeMap: WebGLTexture | null;
+  uFlecks: [number, number];
   uSky: WebGLTexture | null;
   uShadeRect: number[];
   uShadeGrid: number[];

@@ -198,7 +198,8 @@ export const AIR: Air = {
 export const MOON: RGB = [0.34, 0.42, 0.6];
 
 /** what env.glsl takes from the climate besides the air and the wind, by the shared uniforms' names: lit()'s, and
- * where the key light comes from and the fog, which the sky's glow and mist read (shaders/sky.glsl) */
+ * where the key light comes from and how warm it is (the sun's flecks: shaders/fleck.glsl) and the fog, which the
+ * sky's glow and mist read (shaders/sky.glsl) */
 export interface LitUniforms {
   uNight: number;
   uWet: number;
@@ -206,6 +207,7 @@ export interface LitUniforms {
   uPack: number;
   uSunStrength: number;
   uSunDir: [number, number];
+  uSunWarmth: number;
   uFog: number;
 }
 
@@ -219,6 +221,7 @@ export function litOf(now: ClimateNow, out: LitUniforms): void {
   out.uPack = now.pack;
   out.uSunStrength = now.sun.strength;
   sunDir(now.sun.slant, out.uSunDir);
+  out.uSunWarmth = now.sun.warmth;
   out.uFog = now.fog;
 }
 

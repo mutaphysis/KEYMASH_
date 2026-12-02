@@ -74,7 +74,11 @@ void main() {
   c = mix(c, BLUE, 0.15 * smoothstep(20.0, 120.0, down));
   c *= 0.95 + 0.07 * vnoise(vWorld * 0.7 + uDrift);
   c += glint(down) * 0.4;
-  c *= HILL_SHADE * mix(shade, 1.0, 0.75);
+  c *= HILL_SHADE;
+  float light = mix(shade, 1.0, 0.75);
+  // sunflecks on the tops, lying flat; the flanks below the pack's top less
+  float fleck = 1.0 - smoothstep(20.0, 140.0, down);
+  float squash = 2.2;
   float haze = 0.2; // it stands back: a little of the air between
 #else
   // the moss's tips poke up through the bottom of the pack, the bright ones first, rimed where they do
@@ -103,12 +107,18 @@ void main() {
   c *= 1.0 + 0.1 * (1.0 - smoothstep(0.0, 4.0, down));
   c = mix(FRESH * 0.92, c, k);
   c += glint(down) * 0.6;
-  c *= mix(shade, 1.0, 0.35);
+  float light = mix(shade, 1.0, 0.35);
+  // sunflecks on the crisp top, lying flat; none on the cut face
+  float fleck = 1.0 - smoothstep(2.0, 12.0, down);
+  float squash = 1.9;
   float haze = 0.0;
 #endif
   // a pack melting away goes thin, then fades out over its last bit (the hill's band and the rimed tips keep a
   // depth of their own: without this they stayed a white line)
   a *= smoothstep(0.0, 0.15, uPack);
   Surface s = surface(vec4(c * a, a), SOIL, vWorld, -rel, px);
+  s.light = light;
+  s.fleck = fleck;
+  s.squash = squash;
   o = vec4(mix(lit(s), airAt(vWorld.y) * a, haze), a);
 }

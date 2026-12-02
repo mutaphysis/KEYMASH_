@@ -6,6 +6,9 @@
 // little into the air. A mushroom is painted, an illustration over the photographs: it keeps its colour and most of
 // its light, and its picture crosses over to the next of its life. Both lit as leaves are (lit(): wet, night, snow).
 
+// the sun's flecks without their fine dapple (fleck.glsl): it hardly shows on fronds, and they lie many layers deep
+#define FLECK_COARSE
+
 #include "noise.glsl"
 #include "env.glsl"
 #include "air.glsl"
@@ -63,7 +66,11 @@ void main() {
   // and half the canopy's shade, so it stands out of the photographs
   float shade = shadeAt(vWorld, 0.0).r;
   float foot = drawn ? mix(0.75, 1.0, smoothstep(0.0, 10.0, above)) : mix(0.5, 1.0, smoothstep(0.0, 50.0, vFoot));
-  rgb = lit(sf) * vLook.x * foot * (drawn ? mix(1.0, shade, 0.5) : shade);
+  sf.light = drawn ? mix(1.0, shade, 0.5) : shade;
+  // a sunfleck on what stands in one: its fronds' and caps' brighter parts catch it, the dark between them less;
+  // softer than on the moss (a frond is narrow and turns, a fleck falls on few of its leaves)
+  sf.fleck = 0.6 * smoothstep(0.08, 0.4, l);
+  rgb = lit(sf) * vLook.x * foot;
   rgb = mix(rgb, airAt(vWorld.y), vLook.z);
   o = vec4(rgb * c.a, c.a);
 }

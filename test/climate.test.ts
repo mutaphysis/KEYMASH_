@@ -519,7 +519,16 @@ test("the time of day's air: the afternoon is the season's to the bit, the night
 });
 
 test('lit(): calm leaves every surface as it was; night, rain and snow reach it from the climate', () => {
-  const lit = { uNight: -1, uWet: -1, uSoak: -1, uPack: -1, uSunStrength: -1, uSunDir: [0, 0] as [number, number], uFog: -1 };
+  const lit = {
+    uNight: -1,
+    uWet: -1,
+    uSoak: -1,
+    uPack: -1,
+    uSunStrength: -1,
+    uSunDir: [0, 0] as [number, number],
+    uSunWarmth: -1,
+    uFog: -1,
+  };
   const calm = settled(read('under the spruces'));
   litOf(calm, lit);
   expect(lit).toMatchObject({ uNight: 0, uWet: 0, uSoak: 0, uPack: 0, uSunStrength: 1, uFog: 0 });
@@ -540,7 +549,7 @@ test('lit(): calm leaves every surface as it was; night, rain and snow reach it 
 
 test('one sun: the light comes from where it leans away from, a unit vector, up and left in the afternoon', () => {
   const dir: [number, number] = [0, 0];
-  const lit = { uNight: 0, uWet: 0, uSoak: 0, uPack: 0, uSunStrength: 0, uSunDir: dir, uFog: 0 };
+  const lit = { uNight: 0, uWet: 0, uSoak: 0, uPack: 0, uSunStrength: 0, uSunDir: dir, uSunWarmth: 0, uFog: 0 };
   const at = (src: string) => {
     litOf(settled(read(src)), lit);
     expect(lit.uSunDir).toBe(dir);
@@ -552,6 +561,8 @@ test('one sun: the light comes from where it leans away from, a unit vector, up 
   expect(at('')).toBeCloseTo(-0.35 / Math.hypot(0.35, 1), 12);
   expect(at('morning')).toBeGreaterThan(0);
   expect(at('dusk')).toBeLessThan(-0.7);
+  // and turns golden toward evening: the flecks' colour
+  expect(lit.uSunWarmth).toBeGreaterThan(0.8);
   sunDir(0, dir);
   expect([Math.abs(dir[0]), dir[1]]).toEqual([0, 1]);
 });

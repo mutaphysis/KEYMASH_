@@ -368,10 +368,11 @@ camera, the climate's air and light from `env.glsl`, the wind from `wind.glsl`, 
 shade map, the floor's lookups), each group with one owner.
 
 **Light.** Every surface gets its light in one place, `lit()` in `env.glsl`: a lit shader (ridge, ground, tree,
-crown, buried) builds a `Surface` (its colour; its kind, leaves, bark, soil or stone, under how much moss; where it is
-and how deep under the floor; how much it faces up and its normal, where it has one; its bright tips) and multiplies
-the shade it lies in afterwards. The climate reaches it through uniforms filled once a frame (`litOf`: `uNight`,
-`uWet`, `uSoak`, `uPack`, `uSunStrength`; `uMoon`; the wind's clock `uWindTime` from `windOf`). `litOf` also fills
+crown, buried, growth, the snow pack) builds a `Surface` (its colour; its kind, leaves, bark, soil or stone, under how
+much moss; where it is and how deep under the floor; the canopy's shade over it (`light`); how much it faces up and its
+normal, where it has one; its bright tips; how much of a sunfleck lands on it and how flat one lies) and multiplies
+what other shade it has (a hill further back, a plant's foot) afterwards. The climate reaches it through uniforms
+filled once a frame (`litOf`: `uNight`, `uWet`, `uSoak`, `uPack`, `uSunStrength`, `uSunWarmth`; `uMoon`; the wind's clock `uWindTime` from `windOf`). `litOf` also fills
 what the sky reads besides the air: `uSunDir` (where the key light comes from, a unit vector toward it from the sun's
 slant: up and to the left in the afternoon, from the right in the morning, low at dusk; `sunDir`), the one sun every
 later light takes (the shade map, rays, flecks, glints), and `uFog`. What `lit()` makes of the climate:
@@ -390,7 +391,23 @@ later light takes (the shade map, rays, flecks, glints), and `uFog`. What `lit()
   the floor or on the leaves' undersides; and over all the moss at a trunk's foot whichever way it faces (a drift
   banked against it: the floor's pack goes over into the bark through snow, user, 30 Nov). The pack lying on the
   floor and the hill is geometry of its own (`layers/snow.ts`), lit by lit() too;
-- **sun flecks**: a hook (`flecks()`), nothing yet.
+- **sun flecks** (`fleck.glsl`, after mycelium/19-sunflecks): the sun through small gaps in the canopy, landing as
+  discs of light (each gap a pinhole, so each fleck a picture of the sun: round, blurred most of the way in, the
+  larger the softer),
+  where a surface says one lands: on the moss's top and its bright tufts (lying flat, squashed about 2:1 seen from the
+  side; not the cut face), on the hill's cushions, on the bark where its relief faces the sun (standing, drawn out
+  along the slanting light; not behind the crowns in front), on the plants' and mushrooms' brighter parts (softer, and
+  without the fine dapple: they lie many layers deep), on the snow pack's top. A grid of cells, one fleck at most
+  each, three by three looked at per pixel, two layers (the flecks and a finer, dimmer dapple between them, so they
+  read as light, not spots); more gaps let the sun through where the canopy is open. Calm on purpose (user, 2 Dec:
+  sharp, contrasty, quick flecks made a busy floor): about half 19's contrast, fewer, and slow, a gap opening or
+  closing over several seconds as the pattern sways a few centimetres on the wind's clock (`uWindTime` at a quarter
+  pace, `FLECK_PACE`: a little quicker in a gust, still with reduced motion).
+  Direct light, added after the shade in a screen blend (bright in the shade, little on what is light already, never
+  past white). One sun: as bright as the climate's (`uSunStrength`: none under thick cloud, faint by night, when they
+  are the moon's, cool), white at noon turning gold toward evening (`uSunWarmth`), the grid leaning with `uSunDir`.
+  Per forest only their size and share of the gaps (`FLECKS`, crown.ts `readFlecks`: a stream of their own), the
+  season's thinner leaves letting more through (`fleckShare`). About 0.55 ms at home on an M4 (1.4 MP).
 
 Calm (no night, dry, no snow: `weathered` false) a lit program is the plain product it always was, compiled without
 the weather: each lit program has a `<name>Weather` twin with `WEATHER` defined (`LIT` in `shaders/index.ts`), and a

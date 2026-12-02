@@ -37,11 +37,16 @@ void main() {
   vec4 c = s + (1.0 - s.a) * under * vec4(g, 1.0);
   c = mix(c, vec4(g, 1.0), k);
   // under the crown the moss lies in its shade; the cut face below is lit from the front
-  float crownLit = mix(shadeAt(vWorld, 0.0).r, 1.0, smoothstep(0.0, 150.0, vDepth));
   // moss over soil: its band wets through and takes snow on its top, its bright tips hold drops
   Surface sf = surface(c, SOIL, vWorld, vDepth, pxOf(vWorld));
+  sf.light = mix(shadeAt(vWorld, 0.0).r, 1.0, smoothstep(0.0, 150.0, vDepth));
   sf.moss = 1.0 - smoothstep(uMoss, uMoss + 0.1, v);
   sf.up = stripUp(v, uMoss);
-  sf.tips = smoothstep(0.22, 0.45, luma(c.rgb / max(c.a, 1e-4))) * (1.0 - smoothstep(uMoss * 0.7, uMoss, v));
-  o = vec4(lit(sf) * crownLit, c.a);
+  float tone = luma(c.rgb / max(c.a, 1e-4));
+  sf.tips = smoothstep(0.22, 0.45, tone) * (1.0 - smoothstep(uMoss * 0.7, uMoss, v));
+  // sunflecks land on the moss's top, lying flat: its tufts catch them, the gaps between and the moss's lower layers
+  // stay in shade, and the cut face below gets none
+  sf.fleck = smoothstep(0.06, 0.32, tone) * (1.0 - smoothstep(0.4, 1.0, v / uMoss));
+  sf.squash = 1.9;
+  o = vec4(lit(sf), c.a);
 }

@@ -14,8 +14,8 @@ import { readBuried } from './buried';
 import type { Buried } from './buried';
 import { CALM, readClimate } from './climate';
 import type { Climate } from './climate';
-import { readCrown, treeSeason } from './crown';
-import type { Crown } from './crown';
+import { readCrown, readFlecks, treeSeason } from './crown';
+import type { Crown, Flecks } from './crown';
 import { readFar } from './far';
 import type { FarWoods } from './far';
 import { heightAt, readTerrain, TREE_SINK, WORLD } from './ground';
@@ -198,6 +198,13 @@ export const CROWN: Feature<Crown> = {
 
 /** the far woods behind the forest (far.ts): the forest's own trunks, so after the trees; each row the forest of a
  * slice still to come, on its terrain */
+/** the sun through the canopy's gaps (crown.ts readFlecks): from a stream of its own, so nothing else moves */
+export const FLECKS: Feature<Flecks> = {
+  id: 'flecks',
+  stage: 'flora',
+  read: (w) => readFlecks(w.stream('flecks')),
+};
+
 export const FAR: Feature<FarWoods> = {
   id: 'far',
   stage: 'flora',
@@ -263,7 +270,7 @@ export const MUSHROOMS: Feature<Shroom[]> = {
 };
 
 /** every feature of the forest, in the order they run within their stage */
-export const FEATURES: readonly Feature[] = [TREES, CROWN, FAR, PLANTS, CLIMATE, BURIED, ROOTS, HYPHAE, MUSHROOMS];
+export const FEATURES: readonly Feature[] = [TREES, CROWN, FLECKS, FAR, PLANTS, CLIMATE, BURIED, ROOTS, HYPHAE, MUSHROOMS];
 
 /** features in the order they run, checked: ids unique, every `after` known and run earlier */
 function plan(features: readonly Feature[]): Feature[] {

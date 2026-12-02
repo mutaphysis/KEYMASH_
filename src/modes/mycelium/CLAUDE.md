@@ -31,7 +31,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   running up out of the world, back pieces wide enough to close the canopy (the end trees' reaching out of the
   world), the lower ones hiding the trunk's cut top; only undersides show since the view never goes above the trees.
   The forest's `season` 0 summer … 3 winter and per tree `seasons` (`treeSeason`: its kind's lag and its pace);
-  `CROWN_OPAQUE`, where slice.ts cuts a piece's mesh.
+  `CROWN_OPAQUE`, where slice.ts cuts a piece's mesh. `readFlecks(r)` → `Flecks` (size, share of the canopy's
+  gaps letting the sun through), `fleckShare(f, season)` the season's thinning leaves added (slice.ts: `uFlecks`).
 - `buried.ts` — `readBuried()` → treasures (the treasure and crystals sheets, gems as likely as any piece) and bare
   stones as manifest frames at x + depth below the floor, sized by the manifest's `s`, never overlapping (`reach`),
   at most `BURIED_MAX` / `TREASURE_MAX`.
@@ -126,11 +127,11 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   - `stream(name)` = mulberry32(hash(src) ^ `saltOf(name, slice)`): slice 0 keeps main's salts (terrain 0, buried,
     trees, crown), other names a hash of the name, slice n > 0 a hash of slice and name.
   - `FEATURES` = `TREES` (claims trunk feet, `FEET` measured per `TRUNKS` picture; `w.stand.trees` when given),
-    `CROWN` (after trees; lays the front trunks' bark walks up to under its leaves), `FAR` (after trees: `readFar` on
-    the 'far' stream, `w.terrainOf`), `CLIMATE` (`readClimate` for slice 0, the session's `ongoing` climate after; the
-    one place the crown's season may move), `BURIED` (soil; claims discs), `ROOTS` (soil, after buried), `HYPHAE`
-    (soil, after roots), `PLANTS` (flora, after trees), `MUSHROOMS` (surface: `readShrooms` on the net's rises, the
-    climate's season).
+    `CROWN` (after trees; lays the front trunks' bark walks up to under its leaves), `FLECKS` (`readFlecks` on its own
+    stream), `FAR` (after trees: `readFar` on the 'far' stream, `w.terrainOf`), `CLIMATE` (`readClimate` for slice 0,
+    the session's `ongoing` climate after; the one place the crown's season may move), `BURIED` (soil; claims discs),
+    `ROOTS` (soil, after buried), `HYPHAE` (soil, after roots), `PLANTS` (flora, after trees), `MUSHROOMS` (surface:
+    `readShrooms` on the net's rises, the climate's season).
   - `Stand` (`WorldOptions.stand`): what a slice the forest flies on to stands on, the front far row's trees and
     terrain; the text gives the rest.
   - A feature reads where things stand; looks that depend on the climate are worked out at draw time from the live
@@ -253,10 +254,13 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     stage may include it).
   - `env` — the climate's uniforms every lit shader shares, filled once a frame from `airOf` and `litOf` (`uSunDir`
     and `uFog` too, for the sky), and `wind` included; and `lit(Surface)`, the one place a surface gets its light: a
-    lit stage builds a `Surface` (its colour, kind LEAVES/BARK/SOIL/STONE, moss share, depth under the floor, light,
-    facing up, normal, tips) and multiplies its shade after, in its old order; the key light, and in a lit program's
-    `WEATHER` variant night, wet (soak band, drops, bark sheen) and snow; `flecks()` the sun flecks' hook, nothing
-    yet.
+    lit stage builds a `Surface` (its colour, kind LEAVES/BARK/SOIL/STONE, moss share, depth under the floor, `light`
+    (the canopy's shade over it: set there, not multiplied after, so the flecks aren't dimmed by it), facing up,
+    normal, tips, `fleck` (how much of a fleck lands on it, 0: none worked out), `squash`); the key light, and in a
+    lit program's `WEATHER` variant night, wet (soak band, drops, bark sheen) and snow; then `flecks()`.
+  - `fleck` (included by env: `fleckAt(p, squash, open)` two layers of `fleckLayer`, a 3 × 3 cell search on
+    `uWindTime`, `FLECK_COARSE` (#defined by growth.frag) drops the fine one; `fleckLit` the screen-blended add,
+    coloured by `uSunWarmth` and `uNight`; `uFlecks` per slice: size and share).
   - `air` (the air's colour at a height: sky and haze); `sky` (`skyAt(screen, world)`: the air toward a glow where
     `uSunDir` points, as strong as `uSunStrength`, the moon's by night; a mist band along the furthest far floor
     (`FAR_BACK`), its crest rounded (`MIST_CREST`) so its falloffs above and below meet without a crease, drifting

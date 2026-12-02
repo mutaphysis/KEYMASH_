@@ -34,6 +34,11 @@ void main() {
   Surface sf = surface(c, SOIL, vWorld, -100.0, pxOf(vWorld));
   sf.moss = 1.0;
   sf.up = stripUp(vUV.y, 1.0);
-  sf.tips = smoothstep(0.22, 0.45, luma(c.rgb / max(c.a, 1e-4)));
-  o = vec4(lit(sf) * uShade * foot * shadeAt(vWorld, 0.0).r, c.a);
+  float tone = luma(c.rgb / max(c.a, 1e-4));
+  sf.tips = smoothstep(0.22, 0.45, tone);
+  sf.light = shadeAt(vWorld, 0.0).r;
+  // sunflecks on its cushions' tops and rounded flanks, lying flat, caught by the bright tufts; none toward its foot
+  sf.fleck = smoothstep(0.06, 0.32, tone) * (1.0 - smoothstep(0.4, 1.6, vUV.y));
+  sf.squash = 2.2;
+  o = vec4(lit(sf) * uShade * foot, c.a);
 }

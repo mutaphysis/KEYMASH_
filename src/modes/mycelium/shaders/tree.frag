@@ -33,6 +33,8 @@ const float CLIMB = 70.0;            // moss climbs the foot up to about this fa
 const float SHARP = 0.06;            // how wide the mixed edge of a height blend is (in height): small, so nothing ghosts
 const vec2 CAVITY = vec2(0.4, 0.75); // how dark the moss and the bark get at the bottom of a hollow
 const float PATCHES = 0.14;          // how much darker or paler the bark's damp and dry patches get
+const float SUN_SIDE = 0.85;         // toward the sun from the bark: its way across the picture (uSunDir) against out
+                                     // of it toward the eye (1): at the afternoon's sun (-0.21, 0.61, 0.76)
 
 /** noise in the world, ± amp: for lines that would otherwise run level */
 float ragged(float scale, float amp, float seed) {
@@ -118,6 +120,13 @@ void main() {
   sf.up = mix(mix(-1.0, n.y, smoothstep(-5.0, 6.0, above)), stripUp(gv, uMossV), ground);
   sf.n = n;
   sf.tips = k * smoothstep(0.22, 0.45, luma(c.rgb / max(c.a, 1e-4)));
-  vec3 shown = lit(sf) * shadow.r * shadow.g;
+  sf.light = shadow.r * shadow.g;
+  // sunflecks on what of the bark faces the sun (by its relief: the ridges' sides toward it, not the furrows' floors),
+  // standing and drawn out along the slanting light; none on the ground below the floor, none behind the crowns in
+  // front (their leaves keep the sun off)
+  vec3 sun = normalize(vec3(uSunDir * SUN_SIDE, 1.0));
+  sf.fleck = smoothstep(0.5, 0.92, dot(n, sun)) * smoothstep(0.15, 0.55, h) * smoothstep(0.0, 25.0, above) * shadow.g;
+  sf.squash = 0.62;
+  vec3 shown = lit(sf);
   o = vec4(mix(shown, airAt(vWorld.y) * c.a, uHaze * smoothstep(20.0, 220.0, above)), c.a);
 }

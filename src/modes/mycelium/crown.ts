@@ -141,3 +141,20 @@ export function readCrown(r: () => number, trees: Tree[], x0: number, x1: number
   const season = pick < 0.45 ? span(0, 0.25) : pick < 0.85 ? span(0.8, 2.3) : span(2.75, 3);
   return { pieces, season, seasons: trees.map((t) => treeSeason(season, t)) };
 }
+
+/** the sun let through the canopy's gaps as flecks (shaders/fleck.glsl): how big a forest's flecks are (1: FLECK_CELL
+ * apart) and what share of its gaps lets the sun through, before the season thins its leaves (`fleckShare`) */
+export type Flecks = [size: number, share: number];
+
+/** a forest's flecks, from a stream of their own (mycelium/19-sunflecks' spans): how bright they are is the climate's
+ * (its sun), not the text's */
+export function readFlecks(r: () => number): Flecks {
+  return [0.8 + 0.4 * r(), 0.3 + 0.08 * r()];
+}
+
+/** how much more of the canopy's gaps let the sun through per season past summer */
+const FLECK_THIN = 0.05;
+
+/** the share of the gaps letting the sun through in the forest's `season` (0 summer … 3 winter): turning leaves a
+ * little more, winter's dry ones more still */
+export const fleckShare = (f: Flecks, season: number): number => f[1] + FLECK_THIN * season;

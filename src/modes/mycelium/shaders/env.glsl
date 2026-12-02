@@ -19,9 +19,11 @@ uniform float uSoak;            // how far under the floor the rain has soaked (
 uniform float uPack;            // how deep snow lies, 0 none … 1 a full pack
 uniform float uSunStrength;     // 0 overcast … 1 a clear day: how bright sun flecks get (flecks()), the sky's glow
 uniform vec2 uSunDir;           // where the key light comes from, a unit vector toward it (up and left in the
-                                // afternoon): the sky's glow sits there (sky.glsl). The shade map, rays, flecks and
-                                // glints take it too once they come (integration.md, 5.3: one sun)
+                                // afternoon): the sky's glow sits there (sky.glsl), the flecks lean with it; the
+                                // shade map half as far (slice.ts shadeSlant). One sun: integration.md, 5.3
 uniform float uFog;             // ground fog, 0 none … 1 thick (the morning's mist too): the far floors' mist
+
+#include "fleck.glsl"
 
 // What a surface is under whatever moss grows on it: each takes the weather its own way
 const int LEAVES = 0; // waxy: wet, they darken less; their bright ones hold drops
@@ -36,16 +38,20 @@ struct Surface {
   float moss;  // how much of it is moss (0 … 1): wet through in rain, drops on its tips, snow on it
   vec2 world;  // where it is (view units)
   float depth; // how far under the forest floor (view units; above it, negative)
-  float light; // how much of the key light reaches it (1 unless set). A shader may as well multiply lit()'s colour
-               // by its shade afterwards, as it always did: what the weather adds lies in that shade too
+  float light; // how much of the key light reaches it: the canopy's shade over it (1 unless set). Set here, not
+               // multiplied afterwards, so the sun's flecks (direct light) aren't dimmed by it; the share of gaps
+               // letting the sun through follows it too (fleckAt's `open`)
   float up;    // how much it faces up, its normal's y (-1 down … 1 up): where snow settles. -1 unless set
   vec3 n;      // its normal, z toward the eye, where it has one (the bark's relief): where a wet sheen shows
   float tips;  // 0 … 1: where it stands out bright (moss tips, the brighter leaves): drops hang there
   float px;    // view units per pixel: a drop is never drawn thinner than one
+  float fleck; // 0 … 1: how much of a sunfleck lands on it (what faces the light and stands out: the moss's tips, the
+               // bark's ridges; behind a piece of canopy none). 0 unless set: no fleck is worked out
+  float squash; // how flat a fleck lies on it (fleckAt): about 2 on the floor, 1 unless set, below 1 on bark
 };
 
 Surface surface(vec4 c, int kind, vec2 world, float depth, float px) {
-  return Surface(c, kind, 0.0, world, depth, 1.0, -1.0, vec3(0.0), 0.0, px);
+  return Surface(c, kind, 0.0, world, depth, 1.0, -1.0, vec3(0.0), 0.0, px, 0.0, 1.0);
 }
 
 /** view units per pixel at a point of a mesh drawn through the camera (no rotation, so x tells). Before any discard */
@@ -53,11 +59,12 @@ float pxOf(vec2 world) {
   return abs(dFdx(world.x));
 }
 
-/** sun flecks on s: its lit colour o with the sun through the canopy's gaps added. None yet: the flecks come with the
- * one sun (integration.md F6, mycelium/19-sunflecks' fleck.glsl), as bright as uSunStrength lets them. Until then o
- * itself, not o plus nothing: even a sum of nothing changes how the compiler fuses the product before it (lit()) */
-vec3 flecks(Surface s, vec3 o) {
-  return o;
+/** sun flecks on s (fleck.glsl): o, its colour c lit in its shade, with the sun through the canopy's gaps added where
+ * one lands (s.fleck), as bright as the sun is (the moon's by night) */
+vec3 flecks(Surface s, vec3 c, vec3 o) {
+  if (s.fleck <= 0.0) return o;
+  float f = fleckAt(s.world, s.squash, s.light) * s.fleck;
+  return f > 0.0 ? fleckLit(o, c, s.c.a, f) : o;
 }
 
 #ifdef WEATHER
@@ -157,8 +164,7 @@ void weather(Surface s, inout vec3 c, inout vec3 key) {
 
 /**
  * The light on a surface (premultiplied out, before its shade and any haze): its colour as the weather leaves it
- * (weather()) under the key light (uTint, times s.light), and sun flecks (flecks()). The caller multiplies the shade it
- * lies in afterwards, as it always did.
+ * (weather()) under the key light (uTint, times s.light: the shade it lies in), and sun flecks (flecks()) over that.
  * The weather is compiled in only in a program's WEATHER variant (shaders/index.ts), which the renderer draws with
  * while the climate brings any (climate.ts, weathered). Without it this is the plain product each shader always
  * worked out, to the bit: the compiler reorders and fuses a product with what is around it, and the weather's code
@@ -170,5 +176,5 @@ vec3 lit(Surface s) {
 #ifdef WEATHER
   weather(s, c, key);
 #endif
-  return flecks(s, c * key);
+  return flecks(s, c, c * key);
 }
