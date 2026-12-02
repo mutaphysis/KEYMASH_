@@ -158,7 +158,9 @@ The whole text seeds the ground. The same text always gives the same ground; any
   straw and bronze in autumn, still dry in winter, when the summer plants (fiddlehead, horsetail, anemone,
   dandelion) are gone. Lit like leaves: wet in rain, grey by night, snow on top.
 - **Mushrooms**: where the net comes up under the moss, a troop of one kind (fly agaric, porcini, parasol, shaggy ink
-  caps, bonnets, ghostly white mycena), as the season the forest starts in has them: most places fruit in autumn,
+  caps, bonnets, ghostly white mycena, amethyst deceivers, chanterelles; and now and then, in about one forest in six,
+  a made-up one: a corkscrew that uncoils, one whose eye opens, a jellyfish trailing threads, a pagoda of caps, a
+  skull, a unicorn's horn), as the season the forest starts in has them: most places fruit in autumn,
   half in summer, a few in winter, each kind in its own seasons. A troop's first mushroom pushes up a second or two
   after its strand has reached the moss, the others beside it a little later: each plays its life from the
   library's sequences, pushing up through the moss over 9 s (button to open cap), standing 25–45 s, then rotting
