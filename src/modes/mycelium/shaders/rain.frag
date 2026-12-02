@@ -184,7 +184,7 @@ void main() {
   float into = (column.x + uLift - p.y) / max(column.w * column.z, 1.0);
   float open = (1.0 - groundAt(p, v).a * smoothstep(INTO.x, INTO.y, into)) * step(-4.0, below);
   // the crowns shelter what lies under them: fewer streaks there
-  float sky = shadeAt(p, 0.0).r;
+  float sky = floorShadeAt(p).r;
   float shelter = mix(0.55, 1.0, sky);
   if (uPart == 1) {
     float a = nearStreaks(p, px, rain * shelter) * uRain;

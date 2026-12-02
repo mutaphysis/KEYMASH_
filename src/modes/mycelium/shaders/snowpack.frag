@@ -61,7 +61,7 @@ void main() {
   float aa = max(fwidth(rel), 0.5);
   float inside = 1.0 - smoothstep(top - aa, top + aa, rel);
   float down = top - rel;
-  float shade = shadeAt(vWorld, 0.0).r;
+  float shade = floorShadeAt(vWorld).r;
 #ifdef HILL
   // the lower edge wanders and creeps down the flanks as the pack settles, past the floor (which hides it) by half a
   // pack; a light pack leaves holes on the flanks where the moss shows through, a deeper one none

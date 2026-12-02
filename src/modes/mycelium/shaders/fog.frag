@@ -53,7 +53,7 @@ void main() {
   // light: what the canopy lets through, as much as the sun gives, more on the side toward it (a second look at the
   // body a step toward the light, through the same warp: where the mist is thinner there, this side faces it), tops
   // brighter than the depths of a bank
-  float sun = shadeAt(vWorld, 0.0).r * uSunStrength;
+  float sun = floorShadeAt(vWorld).r * uSunStrength;
   float face = clamp(0.5 + 2.2 * (b.n - fbm(b.q + uSunDir * FACE + 1.6 * b.warp)), 0.0, 1.0);
   float lit = sun * mix(0.5, 1.0, face) * mix(0.7, 1.0, smoothstep(-H * 0.3, b.top, h));
   // fog is lighter than the air behind it, glowing: its shade only a little dimmer and cooler, its lit side warm

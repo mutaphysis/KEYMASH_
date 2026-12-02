@@ -1,7 +1,7 @@
 // Sun shafts (mycelium/03-godrays): the air lit where the sun slants through the canopy, and a little dimmer where the
 // crowns keep it off, so the beams stand out against what lies behind. Where the sun gets through and how much canopy
-// hangs above come from the shade map's SHADE_RAYS tile (crown.glsl crownBeams, at the sun's own lean, baked as the
-// sun moves; 03 looped over every piece at every pixel, 0.9–1.8 ms). Sharper than the column shade, which lights
+// hangs above come from the shade map's two SHADE_RAYS tiles (crown.glsl crownBeams, at two leans either side of the
+// sun's, blended by where it lies between them; 03 looped over every piece at every pixel, 0.9–1.8 ms). Sharper than the column shade, which lights
 // surfaces and leans half as far: these are the beams themselves, streaked by the leaves' flicker, dust drifting in
 // them. Premultiplied: light added, the shaded air darkening what shows through it. One sun (env.glsl): as bright as
 // the climate's (none under thick cloud; by night a few faint, cool moon shafts), its colour from a white noon to a
@@ -16,7 +16,9 @@
 
 in vec2 vWorld;
 
-uniform float uRayLayer; // the shade map's sun shafts tile (slice.ts SHADE_RAYS)
+// the shade map's two sun shafts tiles, baked at two leans either side of the sun's, and how far between the two the
+// sun's lean lies (slice.ts: blended, so the shafts move on with the sun instead of jumping at each bake)
+uniform vec3 uRays;
 uniform float uRayLight; // their share of the light: fainter from dusk on, in rain and snow (layers/rays.ts rayLight)
 
 out vec4 o;
@@ -72,7 +74,7 @@ void main() {
   // the beams lean with the sun: right per unit down
   float slant = -uSunDir.x / max(uSunDir.y, 0.2);
   // open: no piece between p and the sun; under: some piece above p, so a beam has edges to be seen by
-  vec2 beams = shadeAt(p, uRayLayer);
+  vec2 beams = mix(shadeAt(p, uRays.x), shadeAt(p, uRays.y), uRays.z);
   float open = beams.r;
   float under = beams.g;
   if (under <= 0.0) {

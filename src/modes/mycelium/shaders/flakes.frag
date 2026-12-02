@@ -79,7 +79,7 @@ void main() {
     c += layer(3.8, 150.0, 320.0, 10.0, 0.9, 0.5, 0.3, 7.0);
     c += layer(6.0, 260.0, 420.0, 18.0, 1.0, 0.3, 0.25, 8.0);
   }
-  c.rgb *= key * mix(shadeAt(vWorld, 0.0).r, 1.0, 0.55);
+  c.rgb *= key * mix(floorShadeAt(vWorld).r, 1.0, 0.55);
   // none over the soil's cut face: they land on the floor (the journey's pass has no floor)
   if (uPart != 2) c *= smoothstep(-8.0, 4.0, vWorld.y - floorAt(vWorld.x));
 #endif

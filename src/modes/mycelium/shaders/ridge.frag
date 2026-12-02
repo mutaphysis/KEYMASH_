@@ -36,7 +36,7 @@ void main() {
   sf.up = stripUp(vUV.y, 1.0);
   float tone = luma(c.rgb / max(c.a, 1e-4));
   sf.tips = smoothstep(0.22, 0.45, tone);
-  sf.light = shadeAt(vWorld, 0.0).r;
+  sf.light = floorShadeAt(vWorld).r;
   // sunflecks on its cushions' tops and rounded flanks, lying flat, caught by the bright tufts; none toward its foot
   sf.fleck = smoothstep(0.06, 0.32, tone) * (1.0 - smoothstep(0.4, 1.6, vUV.y));
   sf.squash = 2.2;

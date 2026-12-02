@@ -49,7 +49,7 @@ void main() {
   float above = vWorld.y - floorAt(vWorld.x);
   float hl = clamp(0.8 + above / 40.0, 0.0, 1.0);
   float moss = lie * g.a * heightMix(hl, stripHeight(g) * (0.3 + 0.6 * vLook.y), 0.5, 0.08);
-  float shade = shadeAt(vWorld, 0.0).r;
+  float shade = floorShadeAt(vWorld).r;
   Surface s = surface(vec4(col * mix(LIGHT, 1.0, lie), 1.0), LEAVES, vWorld, -max(above, 0.0), px);
   s.light = mix(mix(shade, 1.0, GLOW), shade, lie);
   // one lying faces up: snow settles on it, drops hang on it in rain

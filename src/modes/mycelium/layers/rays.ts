@@ -4,13 +4,12 @@
 // beams laid broad, even bands across the whole canopy), and at far, over the far rows, a few wide far beams in the far
 // woods' air (`raysFar`): deeper, so a pan moves them less, and part of the slice's background, so they shine on
 // through a journey while the near ones fade with their forest (user, 2 Dec). Nothing is built: the beams are made of
-// the climate's sun (its lean, strength and warmth: env.glsl) and the canopy, baked into the shade map's SHADE_RAYS
-// tile (slice.ts) as the sun moves. None without a sun: thick cloud puts them out; by night they are the moon's,
+// the climate's sun (its lean, strength and warmth: env.glsl) and the canopy, baked into the shade map's two SHADE_RAYS
+// tiles (slice.ts) either side of the sun's lean (uRays, the slice's), blended as the sun moves. None without a sun: thick cloud puts them out; by night they are the moon's,
 // faint and cool.
 import type { Anchor, DrawCtx, Layer, LayerKind, RGBA, WireMaterial } from '../layer';
 import type { Climate } from '../climate';
 import { smoothstep } from '../ease';
-import { SHADE_RAYS } from '../slice';
 
 const WIRE: RGBA = [1, 0.85, 0.5, 0.9];
 
@@ -53,7 +52,7 @@ class RaysLayer implements Layer {
     const light = rayLight(ctx.climate);
     if (ctx.climate.sun.strength <= 0 || light <= 0) return;
     if (at === 'far') ctx.p.raysFar.use(ctx.common, { uRayLight: light });
-    else ctx.p.rays.use(ctx.common, { uRayLayer: SHADE_RAYS, uRayLight: light });
+    else ctx.p.rays.use(ctx.common, { uRayLight: light });
     ctx.gl.bindVertexArray(ctx.empty);
     ctx.gl.drawArrays(ctx.gl.TRIANGLES, 0, 3);
     this.draws++;

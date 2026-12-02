@@ -39,7 +39,7 @@ void main() {
   // under the crown the moss lies in its shade; the cut face below is lit from the front
   // moss over soil: its band wets through and takes snow on its top, its bright tips hold drops
   Surface sf = surface(c, SOIL, vWorld, vDepth, pxOf(vWorld));
-  sf.light = mix(shadeAt(vWorld, 0.0).r, 1.0, smoothstep(0.0, 150.0, vDepth));
+  sf.light = mix(floorShadeAt(vWorld).r, 1.0, smoothstep(0.0, 150.0, vDepth));
   sf.moss = 1.0 - smoothstep(uMoss, uMoss + 0.1, v);
   sf.up = stripUp(v, uMoss);
   float tone = luma(c.rgb / max(c.a, 1e-4));

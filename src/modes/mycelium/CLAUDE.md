@@ -194,9 +194,11 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     `buildCrown`, `forestOrder()` → `order`); `placePieces(g)` where each piece hangs (the canopy's mesh and the
     falling leaves) and its shade map (`bakeShade()`, `SHADE_*`: RG8 tiles over the world,
     layer 0 the floor's, `SHADE_TRUNK + tree`, `SHADE_PIECE + piece`; leaning `shadeSlant(sun)`: half the sun's lean about
-    the calm afternoon's, `uShadeSlant` in crown.glsl; `frame()` bakes again once the sun is `RESHADE` off it;
-    the last tile, `SHADE_RAYS`, the sun shafts' at the sun's own lean (`rayLean`), baked again alone at `RERAY`:
-    `bakeShade(all)`).
+    the calm afternoon's, `uShadeSlant` in crown.glsl; `frame()` bakes the trunks' and pieces' again once the sun is
+    `RESHADE` off it; the floor's and the sun shafts' (`SHADE_RAYS` and the one after, at the sun's own lean) are each
+    a `LeanPair`: two tiles at leans either side of the live one, blended by where it lies (`uFloorShade` →
+    shademap.glsl `floorShadeAt`, `uRays` → rays.frag), the tile the lean left baked `FLOOR_STEP` / `RAY_STEP` past it,
+    so they move on instead of jumping: `bakeShade(all, floors, rays)`).
   - The depth slots (`assignSlots()` from the anchors: one per anchor a layer draws at, one per piece and trunk;
     `depth(slot)` through `depthRange`, every vertex shader puts z at 0).
   - Its `clock` (`age` while `grows`: all growth); `metrics` (named 0 … 1 values its layers report, e.g.
@@ -254,8 +256,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     (flakes.frag, `uPart` the pass): flakes while `snow`, the packs while `pack` (`DEPTH`); a two-ribbon mesh (`UNDER`,
     `OVER` round each curve) built per forest; `journey()` the near flakes on no floor. Listed before the fog and the
     plants, so the veils and the mushrooms come over the floor's pack.
-  - `rays.ts` — `RaysKind` at `air.back`: the sun shafts (rays.frag), full screen, `uRayLayer` the shade map's
-    `SHADE_RAYS` tile slice.ts bakes (`crownBeams`, the sun's own lean, again alone at `RERAY`); and at `far`, over
+  - `rays.ts` — `RaysKind` at `air.back`: the sun shafts (rays.frag), full screen, `uRays` the shade map's two
+    `SHADE_RAYS` tiles slice.ts bakes (`crownBeams` at the sun's own lean, a `LeanPair`) and their blend; and at `far`, over
     the far rows, the far beams (`raysFar`, rays.frag `FAR`: `RAY_FAR` deep, background, so on through a journey);
     not drawn without a sun. `rayLight(climate)` their share of the light (`uRayLight`): fainter from dusk on, none
     in rain, faint in snow.

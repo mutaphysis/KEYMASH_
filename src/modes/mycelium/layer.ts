@@ -93,7 +93,9 @@ export interface Clock {
  *   the wind               uWindTime, uWindDir, uWindBreeze, uWindGust, uWindDrift (wind.glsl): the renderer, from
  *                          the climate as it is now (wind.ts windOf)
  *   the ground drawn       uDrift, uBands (noise, soil.glsl): the slice drawn
- *   the shade map          uShadeMap (the slice drawn), uShadeRect, uShadeGrid (shademap.glsl); uFlecks (fleck.glsl):
+ *   the shade map          uShadeMap (the slice drawn), uShadeRect, uShadeGrid, uFloorShade (shademap.glsl); uRays
+ *                          (rays.frag): the slice drawn, its floor's and its sun shafts' two tiles each and the blend
+ *                          between them (slice.ts LeanPair); uFlecks (fleck.glsl):
  *                          the slice drawn, its forest's flecks (FLECKS) in the climate's season, and their light
  *                          (none in rain: crown.ts fleckLight)
  *   the sky                uSky: the sky as the slice drawn sees it this frame (layers/sky.ts, prepare), what stands
@@ -129,6 +131,8 @@ export type Shared = {
   uDrift: Value;
   uBands: Value;
   uShadeMap: WebGLTexture | null;
+  uRays: [number, number, number];
+  uFloorShade: [number, number, number];
   uFlecks: [number, number, number];
   uSky: WebGLTexture | null;
   uShadeRect: number[];

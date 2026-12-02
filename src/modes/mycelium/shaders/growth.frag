@@ -64,7 +64,7 @@ void main() {
   sf.tips = smoothstep(0.35, 0.6, l);
   // a plant: the moss crowds round its foot, darker there, in the moss's own shade. A mushroom: only just over the moss,
   // and half the canopy's shade, so it stands out of the photographs
-  float shade = shadeAt(vWorld, 0.0).r;
+  float shade = floorShadeAt(vWorld).r;
   float foot = drawn ? mix(0.75, 1.0, smoothstep(0.0, 10.0, above)) : mix(0.5, 1.0, smoothstep(0.0, 50.0, vFoot));
   sf.light = drawn ? mix(1.0, shade, 0.5) : shade;
   // a sunfleck on what stands in one: its fronds' and caps' brighter parts catch it, the dark between them less;
