@@ -180,7 +180,9 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   - The canopy (opaque, drawn first, front to back, writing depth: bodies, then the `crownFringe` cut-outs;
     `buildCrown`, `forestOrder()` → `order`) and its shade map (`bakeShade()`, `SHADE_*`: RG8 tiles over the world,
     layer 0 the floor's, `SHADE_TRUNK + tree`, `SHADE_PIECE + piece`; leaning `shadeSlant(sun)`: half the sun's lean about
-    the calm afternoon's, `uShadeSlant` in crown.glsl; `frame()` bakes again once the sun is `RESHADE` off it).
+    the calm afternoon's, `uShadeSlant` in crown.glsl; `frame()` bakes again once the sun is `RESHADE` off it;
+    the last tile, `SHADE_RAYS`, the sun shafts' at the sun's own lean (`rayLean`), baked again alone at `RERAY`:
+    `bakeShade(all)`).
   - The depth slots (`assignSlots()` from the anchors: one per anchor a layer draws at, one per piece and trunk;
     `depth(slot)` through `depthRange`, every vertex shader puts z at 0).
   - Its `clock` (`age` while `grows`: all growth); `metrics` (named 0 … 1 values its layers report, e.g.
@@ -232,6 +234,9 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     (flakes.frag, `uPart` the pass): flakes while `snow`, the packs while `pack` (`DEPTH`); a two-ribbon mesh (`UNDER`,
     `OVER` round each curve) built per forest; `journey()` the near flakes on no floor. Listed before the fog and the
     plants, so the veils and the mushrooms come over the floor's pack.
+  - `rays.ts` — `RaysKind` at `air.back`: the sun shafts (rays.frag), full screen, `uRayLayer` the shade map's
+    `SHADE_RAYS` tile slice.ts bakes (`crownBeams`, the sun's own lean, again alone at `RERAY`); not drawn without a
+    sun.
   - `rain.ts` — `RainKind` at `sky` (far streaks, `rainFar`), `air.back` (streaks into the moss, drips, veil) and
     `air.front` (the nearest streaks, splashes): rain.frag, `uPart` the pass; the slant `slantAt` at `FALL`, eased
     once a frame; `journey()` draws the streaks and veil on no floor while a journey shows no forest whole.
@@ -280,7 +285,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     round ends, `ribbonCover` the line antialiased (fwidth passed in), `ribbonMargin` its margin fading; the attribute
     block to declare in its comment; `roots` and `hyphae` use it.
   - `crown` (the pieces' shapes from `uPieces` / `uPieceShape` / `uPieceCount`, their column shade and occlusion,
-    skipping pieces that can't reach a pixel: used by `shade.frag` to bake and by `crown.frag` for `pieceSd`),
+    skipping pieces that can't reach a pixel; `crownBeams` the sun shafts' open sky and canopy above at `uRaySlant`: used by `shade.frag` to bake and by `crown.frag` for `pieceSd`),
     `shademap` (`shadeAt(p, layer)`), `leaves` (leaf fill, per-kind season palettes), then each stage's `main()`;
     `growth` the plants and mushrooms (two atlases by `aAtlas`, `textureGrad` outside the branch, lit as `LEAVES`);
     `fade` a part of a slice laid over the picture with its opacity; `wire.*` for the debug wireframe,

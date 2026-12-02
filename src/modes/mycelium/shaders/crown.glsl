@@ -14,6 +14,7 @@ uniform float uCrownShadow;             // how dark the shade under a piece gets
 
 uniform float uShadeSlant;      // how far the shade leans right per unit down: with the sun (slice.ts shadeSlant), from
                                 // the upper left in the afternoon, the upper right in the morning
+uniform float uRaySlant;       // how far the sun shafts lean right per unit down: the sun's own lean (crownBeams)
 const float SHADE_FALL = 420.0; // the shade halves about every 0.7 of this below a piece: the sky lights it from the sides
 const float OCCLUDE = 0.55;     // how dark what lies behind a piece gets
 const float OCCLUDE_REACH = 150.0; // and how far past the piece's outline the darkening reaches (its leaves hang about 200)
@@ -81,4 +82,28 @@ float crownOcclusion(vec2 p, int first) {
     k *= 1.0 - OCCLUDE * (1.0 - smoothstep(-40.0, OCCLUDE_REACH, pieceSd(i, p)));
   }
   return k;
+}
+
+const float BEAM_REACH = 360.0; // how far past a piece's side the air still counts as under the canopy
+
+/** the sun shafts at p (mycelium/03-godrays, baked into the shade map's SHADE_RAYS tile: rays.frag reads it): how much
+ * of the sun reaches p past every piece at its own lean (uRaySlant), soft at the gaps' edges, softer further down;
+ * and how much canopy hangs above p, so a beam has edges to be seen by */
+vec2 crownBeams(vec2 p) {
+  float open = 1.0;
+  float under = 0.0;
+  for (int i = 0; i < CROWN_PIECES; i++) {
+    if (i >= uPieceCount) break;
+    vec4 P = uPieces[i];
+    float h = max(P.y - p.y, 0.0);
+    // where the beam reaching p crossed this piece's height: toward the sun
+    float x = p.x - uRaySlant * h;
+    float side = abs(x - P.x) - 0.92 * pieceWidth(i, x);
+    if (side > BEAM_REACH + 100.0) continue;
+    float below = pieceUnderside(i, x) - p.y;
+    float blur = 6.0 + 0.05 * max(below, 0.0);
+    open *= 1.0 - (1.0 - smoothstep(-blur, blur, side)) * smoothstep(-20.0, 20.0, below);
+    under = max(under, (1.0 - smoothstep(0.0, BEAM_REACH, side)) * smoothstep(-40.0, 160.0, below));
+  }
+  return vec2(open, under);
 }

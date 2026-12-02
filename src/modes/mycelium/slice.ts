@@ -58,13 +58,16 @@ const CROWN_SHADOW = 0.6;
 const FLOOR_SHADOW = 0.4;
 /** the canopy's shade map (shaders/shademap.glsl, baked by bakeShade): view units per texel over the whole world (the
  * shade is soft: its narrowest edges are 60 units), and its layers: the floor's, one per tree's trunk (from
- * SHADE_TRUNK), one per piece; tiles of one texture, SHADE_COLS across, so a bake is one render pass */
+ * SHADE_TRUNK), one per piece, and last the sun shafts' (SHADE_RAYS: red where the sun reaches past every piece at its
+ * own lean, green how much canopy hangs above: shaders/rays.frag); tiles of one texture, SHADE_COLS across, so a bake
+ * is one render pass */
 const SHADE_TEXEL = 16;
 const SHADE_W = Math.ceil((WORLD.x1 - WORLD.x0) / SHADE_TEXEL);
 const SHADE_H = Math.ceil((WORLD.top - WORLD.bottom) / SHADE_TEXEL);
 const SHADE_PIECE = SHADE_TRUNK + TREES_MAX;
 const SHADE_COLS = 9;
-const SHADE_ROWS = Math.ceil((SHADE_PIECE + CROWN_PIECES) / SHADE_COLS);
+export const SHADE_RAYS = SHADE_PIECE + CROWN_PIECES;
+const SHADE_ROWS = Math.ceil((SHADE_RAYS + 1) / SHADE_COLS);
 /** the shade map's tiles: the world a tile covers (x0, y0, 1 / width, 1 / height); tiles across and down, half a texel
  * of a tile across and down (shaders/shademap.glsl) */
 export const SHADE_RECT = [WORLD.x0, WORLD.bottom, 1 / (SHADE_W * SHADE_TEXEL), 1 / (SHADE_H * SHADE_TEXEL)];
@@ -75,6 +78,9 @@ export const SHADE_GRID = [SHADE_COLS, SHADE_ROWS, 0.5 / SHADE_W, 0.5 / SHADE_H]
 const SHADE_SLANT = 0.18;
 const SHADE_LEAN = 0.5;
 const RESHADE = 0.01;
+/** the sun shafts' tile leans with the sun itself: baked again alone (one tile) once the sun is RERAY off it, so a
+ * beam that reaches 1000 units down moves on by 5 at most, a third of a texel */
+const RERAY = 0.005;
 export const shadeSlant = (sun: number): number => SHADE_SLANT + SHADE_LEAN * (sun - CALM.sun.slant);
 
 /**
@@ -260,6 +266,8 @@ export class Slice {
   private shadeFbo: WebGLFramebuffer | null = null;
   /** the lean the shade map is baked at (shadeSlant): the calm afternoon's until a frame's sun says otherwise */
   private shadeLean = SHADE_SLANT;
+  /** the sun's lean the sun shafts' tile was baked at */
+  private rayLean = CALM.sun.slant;
   /** what its layers draw with and work with (made at its first draw, refreshed each frame) */
   private ctx: DrawCtx | null = null;
   private fctx: FrameCtx | null = null;
@@ -473,9 +481,10 @@ export class Slice {
    * The canopy's shade, baked into the shade map once per forest instead of every pixel of every frame looping over
    * the pieces: the floor's layer (every piece's column shade, at the floor's strength), each trunk's (every piece's,
    * and the occlusion by the pieces drawn after it), each piece's (its own crown's other pieces, as in a crown standing
-   * alone, and the occlusion by the pieces drawn after it). Again whenever the sun has moved (frame()).
+   * alone, and the occlusion by the pieces drawn after it), and the sun shafts' (bakeRays). Again whenever the sun has
+   * moved (frame()).
    */
-  bakeShade(): void {
+  bakeShade(all = true): void {
     const gl = this.live();
     const sh = this.stage.p?.shade;
     if (!gl || !sh || !this.shadeFbo) return;
@@ -491,6 +500,7 @@ export class Slice {
       uPieceShape: this.pieceShape,
       uPieceCount: n,
       uShadeSlant: this.shadeLean,
+      uRaySlant: this.rayLean,
     });
     gl.bindVertexArray(this.stage.empty);
     gl.enable(gl.SCISSOR_TEST);
@@ -500,13 +510,14 @@ export class Slice {
       const y = Math.floor(i / SHADE_COLS) * SHADE_H;
       gl.viewport(x, y, SHADE_W, SHADE_H);
       gl.scissor(x + box[0], y + box[1], box[2], box[3]);
-      sh.set({ uCrownShadow: dark, uCast: cast, uFirst: first });
+      sh.set({ uCrownShadow: dark, uCast: cast, uFirst: first, uBeams: i === SHADE_RAYS ? 1 : 0 });
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
-    // a trunk's or a piece's layer is only ever read where it is drawn: baked within its mesh's bounds; the floor's
-    // everywhere
-    layer(0, FLOOR_SHADOW, [0, n, -1], n, [0, 0, SHADE_W, SHADE_H]);
-    for (const s of this.order) {
+    // the sun shafts' everywhere (alone when only the sun moved past RERAY); a trunk's or a piece's layer is only ever
+    // read where it is drawn: baked within its mesh's bounds; the floor's everywhere
+    layer(SHADE_RAYS, 0, [0, 0, -1], n, [0, 0, SHADE_W, SHADE_H]);
+    if (all) layer(0, FLOOR_SHADOW, [0, n, -1], n, [0, 0, SHADE_W, SHADE_H]);
+    for (const s of all ? this.order : []) {
       if (s.piece < 0)
         layer(
           SHADE_TRUNK + s.tree,
@@ -539,9 +550,11 @@ export class Slice {
     g.trees.forEach((t, i) => (this.seasons[i] = treeSeason(climate.season, t)));
     // the shade leans with the sun: baked again once it has moved far enough to show
     const lean = shadeSlant(climate.sun.slant);
-    if (Math.abs(lean - this.shadeLean) > RESHADE) {
-      this.shadeLean = lean;
-      this.bakeShade();
+    const all = Math.abs(lean - this.shadeLean) > RESHADE;
+    if (all || Math.abs(climate.sun.slant - this.rayLean) > RERAY) {
+      if (all) this.shadeLean = lean;
+      this.rayLean = climate.sun.slant;
+      this.bakeShade(all);
     }
     const f = (this.fctx ??= { clock, climate, ground: g, metrics: this.metrics });
     f.climate = climate;

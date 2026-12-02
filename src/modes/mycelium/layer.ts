@@ -43,7 +43,7 @@ export type RGBA = [number, number, number, number];
  *   air.front    nearer than every canopy piece (every anchor after the forest is), so nothing hides it: fireflies,
  *                leaves falling in front, what is near the eye (rain's near streaks: in front of everything, once);
  *                and, with ctx.leaves(true), only where a leaf stands: what lay at air.back but also in front of the
- *                leaves (a sun shaft), drawn again there, so it shows in front of the lowest leaves without doubling
+ *                leaves, drawn again there, so it shows in front of the lowest leaves without doubling
  *                in the open (where no leaf stands, its air.back pass shows already). air.back lies behind the trunks
  *                too: what passes in front of them goes at an anchor after the forest
  */

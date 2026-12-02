@@ -57,6 +57,7 @@ import { RootKind } from './layers/roots';
 import { HyphaeKind } from './layers/hyphae';
 import { FireflyKind } from './layers/fireflies';
 import { RainKind } from './layers/rain';
+import { RaysKind } from './layers/rays';
 import { SnowKind } from './layers/snow';
 import { Leaves, SHADE_GRID, SHADE_RECT, Slice } from './slice';
 import type { Part, Stage } from './slice';
@@ -188,6 +189,8 @@ export class ForestRenderer {
     new HyphaeKind(),
     this.trunks,
     new BuriedKind(),
+    // the sun's beams in the air, before the rain that falls through them
+    new RaysKind(),
     new RainKind(),
     new FireflyKind(),
   ];

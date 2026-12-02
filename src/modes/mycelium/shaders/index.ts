@@ -75,6 +75,8 @@ const PROGRAMS = {
   // falling snow: far flakes behind everything; the rest at air.back, air.front and through a journey
   flakesFar: ['screen.vert', 'flakes.frag', 'FAR'],
   flakes: ['screen.vert', 'flakes.frag'],
+  // sun shafts through the canopy, behind every leaf and trunk (layers/rays.ts)
+  rays: ['screen.vert', 'rays.frag'],
   // fireflies by night, six vertices a fly, no buffers (layers/fireflies.ts)
   firefly: ['firefly.vert', 'firefly.frag'],
   // slice.ts: bakes a layer of the shade map (full screen over the world)

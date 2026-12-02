@@ -87,11 +87,16 @@ float fleckAt(vec2 p, float squash, float open) {
   return bright * (1.0 - exp(-1.5 * sum)) / (1.0 - exp(-1.5));
 }
 
+/** the sun's light as it comes through the leaves: white at noon, golden toward evening, the moon's cool by night (the
+ * flecks, and the beams in the air: rays.frag) */
+vec3 sunColour() {
+  return mix(mix(FLECK_NOON, FLECK_EVENING, uSunWarmth), FLECK_MOON, uNight);
+}
+
 /** a surface of colour `albedo` (premultiplied, alpha a), `shown` as it is lit in the shade, lit by a fleck of
  * strength f: the sun's light added the way a screen blend adds it, so a fleck brightens the shade a lot, what is
  * light already a little, and never past white. Direct light: the canopy's shade doesn't dim it */
 vec3 fleckLit(vec3 shown, vec3 albedo, float a, float f) {
-  vec3 tint = mix(mix(FLECK_NOON, FLECK_EVENING, uSunWarmth), FLECK_MOON, uNight);
-  vec3 add = min((albedo * FLECK_GAIN + FLECK_SHEEN * a) * f * tint, vec3(1.0));
+  vec3 add = min((albedo * FLECK_GAIN + FLECK_SHEEN * a) * f * sunColour(), vec3(1.0));
   return shown + add * max(vec3(a) - shown, 0.0);
 }
