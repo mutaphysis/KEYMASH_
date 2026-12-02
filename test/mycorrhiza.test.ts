@@ -101,6 +101,24 @@ test('the net grows after the roots it lives on, and its coverage runs from 0 to
   }
 });
 
+test('the net starts from a few spores under the moss: it digs down first, and comes up only once it has reached the roots', () => {
+  for (const src of TEXTS) {
+    const w = readWorld(src);
+    const h = w.get(HYPHAE);
+    const at = (j: number, k: number) => h.pts[j * HYPHA_STRIDE + k]!;
+    const count = h.pts.length / HYPHA_STRIDE;
+    // what grows first lies just under the moss, and in the first seconds nothing has dug deep
+    let first = 0;
+    for (let j = 1; j < count; j++) if (at(j, 3) < at(first, 3)) first = j;
+    expect(at(first, 1) - w.soil.mossDepth(at(first, 0))).toBeLessThan(30);
+    for (let j = 0; j < count; j++) if (at(j, 3) < 2) expect(at(j, 1) - w.soil.mossDepth(at(j, 0))).toBeLessThan(120);
+    // only a few spots to start with: little of the net by 5 s (it was half before the spores)
+    expect(coverage(h, 5)).toBeLessThan(0.15);
+    // nothing comes up before the spores' strands have reached a root
+    for (const rise of h.rises) expect(rise.birth).toBeGreaterThan(2.5);
+  }
+});
+
 test('where the net comes up: a cord thickening to just under the moss, fine threads climbing off its top stretch', () => {
   let knots = 0;
   for (const src of TEXTS) {

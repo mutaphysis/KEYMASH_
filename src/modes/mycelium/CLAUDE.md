@@ -79,9 +79,15 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   of ground.ts at the top level (ground → world → roots cycle).
 - `hyphae.ts` — `readHyphae(r, trees, roots, soil, x0, x1)` → `Hyphae`: 08's net (sheath threads on each tree's
   longest fine roots, none whose tip lies within `SIDE` of the world's sides, strands from their tips that wander, fork and fuse, a link of two cords between neighbouring
-  trees, spores, strands rising under the moss: `rises`, where F2's mushrooms go; 3–6 loose `deep` strands from the
-  net's lower part down to `HYPHAE_DEEPEST`, steered down, never fusing, rarely forking; a free strand within `SIDE` of a side bends back in), every point timed by
-  `birth` (along the roots at `ALONG` after `LAG`); `pts` `HYPHA_STRIDE` floats (x, depth, radius, birth, arc, seed,
+  trees, `SPORES` just under the moss (one per stretch of the world, from `SPORE_FIRST` every `SPORE_GAP`, each
+  `SPORE_DIG` from its nearest sheath: a strand guided down to it (`onto`) and `SPORE_LOOSE` loose ones, all at
+  `SPORE_SPEED`), strands rising under the moss: `rises`, where F2's mushrooms go; 3–6 loose `deep` strands from the
+  net's lower part down to `HYPHAE_DEEPEST`, steered down, never fusing, rarely forking; a free strand within `SIDE` of a side bends back in).
+  The shape is grown first with no time; every point's `birth` comes after, from `spreading()` (Dijkstra, a bucket queue in `SLOT`s) from the
+  spores: along each strand at its pace, across its joins (forks, fusions, a link's meeting, a strand set out from a
+  root tip and its sheath, a knot's wait), through a tree's roots (a node per tree, each sheath's start `ALONG` from
+  it), from tree to tree at `CREEP` where nothing else gets there; a rise's birth from the spread again, seeded at the
+  sheaths (fruiting only once joined to the roots); `pts` `HYPHA_STRIDE` floats (x, depth, radius, birth, arc, seed,
   link, moss, lead: how far its strand fades in, `LEAD_*`: 0 where it is joined, so the net has no holes),
   `strands`, `grown`, `births` sorted for `coverage(h, age)` (0 … 1, the slice trigger's metric). Band from
   `mossDepth` + `UNDER_MOSS` to `DEEP`; `steer` around what lies buried; corners sharper than `SHARP` cut by

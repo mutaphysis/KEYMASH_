@@ -117,22 +117,30 @@ The whole text seeds the ground. The same text always gives the same ground; any
   there whole when it appears; the main roots flare where they leave the trunk, as a buttress does, every root fades
   in from its start (a fork out of its parent), so thinner roots join thicker ones softly, and ends round. Each is
   drawn in its own tree's bark (mycelium/04-roots).
-- **The mycelium**: a mycorrhizal net living on the roots (mycelium/01-hyphae and 08-mycorrhiza). From the trunks
-  out, the fungus sheathes the last stretch of each tree's longest fine roots in two pale threads
+- **The mycelium**: a mycorrhizal net living on the roots (mycelium/01-hyphae and 08-mycorrhiza). It starts from
+  two to four spores landing one after another in the first seconds, spread across the forest, each just under the
+  moss about 60 cm from the nearest root it can live on. Each digs a slow strand down to that root and sends a loose
+  one or two out down and aside, which fuse into whatever they meet. Once the fungus has reached a root, it runs
+  along the tree's roots, through the trunk and out along the others, and on over the links to the neighbouring
+  trees; a tree nothing reaches that way is reached late, through the soil out of sight. The fungus
+  sheathes the last stretch of each tree's longest fine roots in two pale threads
   wound round it; from those tips strands spread into the soil, wandering, forking and fusing where they meet another
   (a net, not a tree), keeping to the upper horizons under the moss and going around what lies buried. Between every
   two neighbouring trees a thicker cord sets out from each one's root tip nearest the gap, and the two steer toward
   each other until they meet: a link carrying a warm train of sap-gold beads from the bigger tree to the smaller,
   against the cold glow and the beads running along the rest (each bead a soft swell, rising as gently as it fades).
-  A few spores start nets of their own between the trees, later, and three to six loose strands leave the net's
+  Three to six loose strands leave the net's
   lower part and wander down below it, forking now and then, as deep as about 4 m. The net is one piece from the
   roots to where it comes up: a strand on from a root, a fork, a link's cord starts whole where it is joined; only
-  the threads wound along a root and a spore's fade in. Where a strand turned at once (round a stone, into another),
+  the threads wound along a root and a spore's fade in. Every point of the net grows at the second the fungus spreads
+  to it from the spores, whichever way gets there first, so a strand may grow in from either end. Where a strand
+  turned at once (round a stone, into another),
   its corner is rounded off. From shallow sheathed tips away from the trunks, strands rise to just under
-  the moss: where the net comes up, and where its mushrooms come up. Each swells into a pale cord near its top and
+  the moss: where the net comes up, and where its mushrooms come up, never before the net there is joined to the
+  roots (the first after about 8–12 s). Each swells into a pale cord near its top and
   fine threads climb off its top stretch toward the moss, in sight right up to it; in the seconds before its
   mushroom comes up, light builds up along the cord, beads running up it ever faster and brighter, a flash as the
-  mushroom breaks the moss, then a quiet flow into it. The net grows for about 15–20 s; how much of it
+  mushroom breaks the moss, then a quiet flow into it. The net grows for about 25–35 s; how much of it
   has grown, and whether it has fruited, is what tells the forest when to move on (integration.md §9).
 - **The undergrowth** (mycelium/15-undergrowth): clumps out of the moss every 75–170 cm along the floor (now and then
   a bare stretch), each of one kind and 1–6 plants, the biggest in its middle, smaller ones around it: a fern brake
