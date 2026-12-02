@@ -74,6 +74,14 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   on a slow swell); `stepWind` steps that clock (faster in a stronger breeze) and `windDrift` (how far the breeze
   carried the air), called by stepClimate, never with reduced motion; `windOf` the uniforms; `WIND_DEFINES` its
   tuning as #defines; `test/wind.test.ts` reads wind.glsl's functions and holds them to wind.ts'.
+- `fall.ts` — `Fall`: the falling leaves' simulation (02's, on the one wind: `windAt`, `gustAt` of a `FallAir`,
+  the climate's wind, rain and season). `reset(spawns, seed, air, floor, still)` runs `PREWARM` s first (`still`: only
+  lying leaves), `step(dt, air, floor)`; `Spawn` a crown piece's underside (slice.ts `placePieces`), `Leaf`; spawn rate
+  by season (`RATE`), gust (`GUST_RATE`) and storm (`FLURRY`), rain drops them faster (`RAIN_DROP`, `RAIN_SWING`),
+  `NEAR` close to the eye (fading over `NEAR_FADE`); landed leaves settle (`SETTLE`: `Leaf.settle`, `landed` → `lies`),
+  lie `REST` then sink away; at most `FALL_MAX`, the oldest lying hastened within `ROOM` of it; `shed` counts.
+  `showsOf(l)` how wide a leaf shows; `fallShare(air)` the share falling with no forest under them. `FALL_FRAMES` its
+  sprites. `test/fall.test.ts`.
 - `roots.ts` — `readRoots(r, trees, soil)` → `Root[]` (per root its tree, points x, depth, radius and the moss's
   depth there (`ROOT_STRIDE`), its `along0`): 6–9 main roots per tree from under its foot (`TREE_SINK` + `START`),
   wandering, drooping, forking, rootlets; `steer` around stones and treasure, kept under `mossDepth` + `CLEAR`; each
@@ -179,7 +187,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     `wireLegend()`.
 - `slice.ts` — `Slice`: everything built from one Ground, disposable: a layer of every kind.
   - The canopy (opaque, drawn first, front to back, writing depth: bodies, then the `crownFringe` cut-outs;
-    `buildCrown`, `forestOrder()` → `order`) and its shade map (`bakeShade()`, `SHADE_*`: RG8 tiles over the world,
+    `buildCrown`, `forestOrder()` → `order`); `placePieces(g)` where each piece hangs (the canopy's mesh and the
+    falling leaves) and its shade map (`bakeShade()`, `SHADE_*`: RG8 tiles over the world,
     layer 0 the floor's, `SHADE_TRUNK + tree`, `SHADE_PIECE + piece`; leaning `shadeSlant(sun)`: half the sun's lean about
     the calm afternoon's, `uShadeSlant` in crown.glsl; `frame()` bakes again once the sun is `RESHADE` off it;
     the last tile, `SHADE_RAYS`, the sun shafts' at the sun's own lean (`rayLean`), baked again alone at `RERAY`:
@@ -226,6 +235,12 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   - `hyphae.ts` — `HyphaeKind`: one `Ribbons` of every strand, thread + `GLOW`; `frame()` reports
     `'hyphae.coverage'`. By night (hyphae.frag's `WEATHER` twin) the glow grows (`NIGHT_GLOW`) and spills onto the
     soil (`NIGHT_SPILL`).
+  - `fall.ts` — `FallKind` (given the buried kind: the ground atlas is its texture; `luma` each sprite's mean
+    brightness) at `air.back` (leaves behind the trunks) and `air.front` (the rest): per slice a `Fall` from the
+    pieces of layer `SHEDDING` on, stepped in `frame()` with each tree's season now (`treeSeason`), its quads refilled
+    and uploaded at the first draw; `fall.frag` lit as `LEAVES`, eased into lying by `aLie`. At `far` too (`fallFar`) and
+    in `journey()` (`fallJourney`): `fallfar.frag`'s cell grids of leaves with no forest under them (`FallKind.air()`:
+    the sprites, each kind's season, `fallShare`), so leaves fall on through a journey.
   - `fireflies.ts` — `FireflyKind` at `air.front`: `fliesOut(climate)` (the night from `DUSK`, the season by the
     year, a few in a drizzle, none from `RAIN_DOWN` of rain or in snow); `FLIES` quads from `gl_VertexID` (firefly.vert: homes across the world from the
     forest's seed, wandering over `floorAt`, flashing on their own beats), nothing drawn while none are out;
@@ -291,7 +306,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     half as far as 02 (`SWAY_*`); the body and the fringe's opaque edge never move.
   - `crown` (the pieces' shapes from `uPieces` / `uPieceShape` / `uPieceCount`, their column shade and occlusion,
     skipping pieces that can't reach a pixel; `crownBeams` the sun shafts' open sky and canopy above at `uRaySlant`: used by `shade.frag` to bake and by `crown.frag` for `pieceSd`),
-    `shademap` (`shadeAt(p, layer)`), `leaves` (leaf fill, per-kind season palettes), then each stage's `main()`;
+    `shademap` (`shadeAt(p, layer)`), `leaves` (leaf fill), `season` (per-kind season palettes, `seasonColorOf`: the crowns' and the falling leaves'), then each stage's `main()`;
     `growth` the plants and mushrooms (two atlases by `aAtlas`, `textureGrad` outside the branch, lit as `LEAVES`);
     `fade` a part of a slice laid over the picture with its opacity; `wire.*` for the debug wireframe,
     `wireFar` / `wireFarFloor` the far trees' and floors' edges.

@@ -76,7 +76,7 @@ const PACE = 0.5;
 
 /** tree t's season in the forest's `season`: its kind of leaves and its own pace turn it earlier or later. In autumn
  * a lot (a green tree beside a red one), in summer and winter only a little */
-export function treeSeason(season: number, t: Tree): number {
+export function treeSeason(season: number, t: Pick<Tree, 'leaves' | 'pace'>): number {
   const autumn = smoothstep(0.3, 1, season) * (1 - smoothstep(2.4, 2.9, season));
   return Math.max(0, Math.min(3, season + (0.3 + 0.7 * autumn) * (LEAF_LAG[t.leaves]! + PACE * t.pace)));
 }

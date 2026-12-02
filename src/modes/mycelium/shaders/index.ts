@@ -41,6 +41,8 @@ const LIT = {
   // slice.ts: a canopy piece's body, and its fringe of hanging leaves cut out at their edges
   crown: ['crown.vert', 'crown.frag'],
   crownFringe: ['crown.vert', 'crown.frag', 'CUTOUT'],
+  // falling leaves, a quad each refilled every frame (layers/fall.ts)
+  fall: ['fall.vert', 'fall.frag'],
   // the snow lying on the floor, and on the hill (layers/snow.ts)
   snowpack: ['snowpack.vert', 'snowpack.frag'],
   snowHill: ['snowpack.vert', 'snowpack.frag', 'HILL'],
@@ -79,6 +81,9 @@ const PROGRAMS = {
   rays: ['screen.vert', 'rays.frag'],
   // and far beams in the far woods' air, over the far rows: parallax, and on through a journey
   raysFar: ['screen.vert', 'rays.frag', 'FAR'],
+  // falling leaves with no forest under them: over the far rows (FAR), and through a journey (layers/fall.ts)
+  fallFar: ['screen.vert', 'fallfar.frag', 'FAR'],
+  fallJourney: ['screen.vert', 'fallfar.frag'],
   // fireflies by night, six vertices a fly, no buffers (layers/fireflies.ts)
   firefly: ['firefly.vert', 'firefly.frag'],
   // slice.ts: bakes a layer of the shade map (full screen over the world)

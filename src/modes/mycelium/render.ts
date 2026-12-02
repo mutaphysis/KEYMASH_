@@ -59,6 +59,7 @@ import { FireflyKind } from './layers/fireflies';
 import { RainKind } from './layers/rain';
 import { RaysKind } from './layers/rays';
 import { SnowKind } from './layers/snow';
+import { FallKind } from './layers/fall';
 import { Leaves, SHADE_GRID, SHADE_RECT, Slice } from './slice';
 import type { Part, Stage } from './slice';
 
@@ -176,6 +177,8 @@ export class ForestRenderer {
    * stand in them); the trunks' also keep their textures, which the far woods and the roots' bark use too */
   private trunks = new TrunkKind();
   private ridge = new RidgeKind();
+  /** the buried things' atlases, which the falling leaves' sprites lie on too */
+  private buried = new BuriedKind();
   private kinds: LayerKind[] = [
     new SkyKind(),
     new FarKind(this.trunks),
@@ -188,7 +191,9 @@ export class ForestRenderer {
     new RootKind(this.trunks),
     new HyphaeKind(),
     this.trunks,
-    new BuriedKind(),
+    this.buried,
+    // falling leaves behind the sun's beams in the air (their light lies over them), before the rain
+    new FallKind(this.buried),
     // the sun's beams in the air, before the rain that falls through them
     new RaysKind(),
     new RainKind(),

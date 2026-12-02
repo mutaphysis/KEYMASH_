@@ -160,6 +160,32 @@ function solidRows(b: ImageBitmap): number {
   return 1;
 }
 
+/** a canopy piece where it hangs: its underside's centre, half widths left and right, its depth and roundness (a
+ * superellipse) */
+export interface PiecePlace {
+  cx: number;
+  cy: number;
+  left: number;
+  right: number;
+  ry: number;
+  round: number;
+}
+
+/** where every canopy piece of g hangs, in its order: over the top of its tree's trunk (crown.ts gives them relative to
+ * it), scaled by TREE_SCALE only: a smaller tree further back keeps a crown as wide as any, or the crowns shrank to
+ * lollipops. The canopy's mesh (buildCrown) and the falling leaves (layers/fall.ts) both stand on it */
+export function placePieces(g: Ground): PiecePlace[] {
+  const tops = g.trees.map((t) => treeAt(g, t).top);
+  return g.crown.pieces.map(({ tree, dx, bottom, left, right, ry, round }) => ({
+    cx: tops[tree]![0] + dx * TREE_SCALE,
+    cy: tops[tree]![1] + (bottom + ry) * TREE_SCALE,
+    left: left * TREE_SCALE,
+    right: right * TREE_SCALE,
+    ry: ry * TREE_SCALE,
+    round,
+  }));
+}
+
 /** one of the forest's draws: a tree's trunk (piece -1; under its crown's pieces from `first` on) or a canopy piece;
  * its tree's pieces are start … end - 1; its depth slot (assignSlots) */
 interface Step {
@@ -376,24 +402,20 @@ export class Slice {
    */
   private buildCrown(g: Ground, gl: GL | null): void {
     const solid = this.stage.leaves.solid;
-    const tops = g.trees.map((t) => treeAt(g, t));
+    const places = placePieces(g);
     const v = this.crownVerts;
     // per column of the outline: x, y, the outward normal, arc length from the first
     const e: number[][] = [];
     this.pieceCount = g.crown.pieces.length;
-    g.crown.pieces.forEach(({ tree, layer, dx, bottom: b, left: l, right: r, ry: h, round, wobble }, p) => {
-      // crown.ts gives the pieces relative to their trunk's top, scaled by TREE_SCALE only: a smaller tree further
-      // back keeps a crown as wide as any, or the crowns shrank to lollipops; the strip is its tree's kind of leaves
-      const { top } = tops[tree]!;
+    g.crown.pieces.forEach(({ tree, layer, wobble }, p) => {
+      // placed over its trunk's top (placePieces); the strip is its tree's kind of leaves
+      const { cx, cy, left, right, ry, round } = places[p]!;
       const kind = g.trees[tree]!.leaves;
       const sw = CANOPY[kind]!.w * CANOPY[kind]!.s * LEAF_SCALE;
       const sh = CANOPY[kind]!.h * CANOPY[kind]!.s * LEAF_SCALE;
       const din = solid[kind]! * sh;
       // how far out the ribbon is opaque: CROWN_OPAQUE of its dense band
       const opaque = CROWN_OPAQUE * solid[kind]!;
-      const [bottom, left, right, ry] = [b, l, r, h].map((n) => n * TREE_SCALE) as [number, number, number, number];
-      const cx = top[0] + dx * TREE_SCALE;
-      const cy = top[1] + bottom + ry;
       const high = Math.max(WORLD.top, cy) + CROWN_ABOVE;
       this.pieces.set([cx, cy, left, right], p * 4);
       this.pieceShape.set([ry, round], p * 2);
