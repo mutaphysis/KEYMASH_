@@ -167,7 +167,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   started when `mode.ts` loads; `fetchTrunks(ids)`: only the trunks a forest stands, each fetched once
   (`TREE_PAGES`, their reliefs); `CANOPY` / `LEAF_FILL` per kind of leaves, `s` per texel; `ATLASES` (buried),
   `GROWTH` (plants, mushrooms).
-- `assets/` — the forest library copied from `scripts/forest/samples/pack`, as pack.py wrote it; ignored by oxfmt.
+- `assets/` — the forest library copied from `scripts/forest/samples/pack`, as pack.py wrote it and the plants' atlas cleaned by
+  `matte/clean.py` (a repack loses that: run clean.py on the pack again, set the atlas's bytes in the manifest); ignored by oxfmt.
   New textures come from `scripts/forest/12-library.ts` + `matte/pack.py`; trees one per page, each with a
   `relief-trees-<n>` page beside it: normal + depth from Depth Anything V2 run locally by `matte/relief.py`.
 

@@ -551,7 +551,9 @@ on, up to about 23,000 line segments (eight trees, 56 canopy pieces, 180 plants 
 ## Assets
 
 `assets/` is the forest library as `scripts/forest/matte/pack.py` packs it (`scripts/forest/samples/pack`): atlases,
-textures, `manifest.json`, `report.json`. It is copied as it is (`oxfmt` leaves it alone). Only what the scene uses is
+textures, `manifest.json`, `report.json`, with the plants' atlas cleaned by `matte/clean.py` after packing (the grey backdrop
+out of their fine gaps; a fresh pack.py run loses it, so run clean.py again before copying). It is copied as it is
+(`oxfmt` leaves it alone). Only what the scene uses is
 bundled and fetched (`assets.ts`: two ground strips, four moss carpets and four soils, the two atlases of what lies
 buried, the plants' and the mushrooms' atlases, and the four kinds of leaves' canopy strips and leaf fills, about
 4.1 MB); the download starts when the mode's
