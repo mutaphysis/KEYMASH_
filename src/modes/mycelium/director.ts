@@ -20,12 +20,15 @@
 //   flying     one row forward (far.ts FAR_STEP): the forest's view grows 1 / (1 - z) about the camera, fading out
 //              over PASS; the far woods come z closer (forward). At HANDOVER the next slice is the one shown: its far
 //              woods (the old ones a row on) take over, its forest fades in over the row that has come to stand there
-//              (Tempo.handFade, on into the landing, so its trunks come in with the ground)
+//              (Tempo.handFade, on into the landing, so its trunks come in with the ground). Meanwhile the year moves
+//              on by JOURNEY_SEASON (climate.ts; an edit's journey none), eased with the rows flown, so the air and the
+//              leaves turn on the way and the next forest arrives in the season it was read in
 //   landing    the camera comes down to the next forest's floor; once its forest is wholly in, the row it came as
 //              sinks into the mist and goes (Tempo.rowGo), the new back row comes out of it; then its mycelium grows
 //
 // With reduced motion nothing moves: the next forest fades in over the old one, then the far woods are a row on. A
 // next slice that can't be loaded leaves the forest shown where it is.
+import { JOURNEY_SEASON } from './climate';
 import { ramp, smooth, smoothstep } from './ease';
 import { FAR_BACK, FAR_FRONT, FAR_STEP } from './far';
 import type { Ground } from './ground';
@@ -85,9 +88,10 @@ export interface Shown {
  * slice stands on (a slice's front far row: the same object while that row stands), preview puts an edit's forest in
  * the front row, mist sinks a far row into the mist, settle drops the row that came to stand where the forest stands;
  * forward is how far the far woods have come closer; the camera, its zoom, the view's height, where it rests over x,
- * the gap to fly through near x */
+ * the gap to fly through near x; passYear moves the climate's year on by a share of a season */
 export interface Forest<S extends Shown> {
   current: S | null;
+  passYear(seasons: number): void;
   addSlice(g: Ground, from: S): S | null;
   dropSlice(s: S): void;
   stand(s: S): Stand | null;
@@ -141,6 +145,9 @@ export class Director<S extends Shown> {
   private gap = 0;
   /** seconds since the next forest took over */
   private handed = 0;
+  /** how far this journey moves the year (seasons), and the share of it passed so far */
+  private seasons = 0;
+  private passed = 0;
 
   constructor(
     private forest: Forest<S>,
@@ -197,6 +204,10 @@ export class Director<S extends Shown> {
       }
       case 'flying': {
         const k = Math.min(1, this.t / this.tempo.fly);
+        // the year on with the rows flown (in step with the fade, with reduced motion)
+        const share = smooth(k);
+        f.passYear(this.seasons * (share - this.passed));
+        this.passed = share;
         if (this.gentle) {
           this.coming!.view.opacity = smooth(k);
           if (k < 1) break;
@@ -327,6 +338,8 @@ export class Director<S extends Shown> {
     this.next = null;
     this.full = 0;
     this.tempo = quick ? EDIT_JOURNEY : JOURNEY;
+    this.seasons = quick ? 0 : JOURNEY_SEASON;
+    this.passed = 0;
     this.leaving = cur;
     if (this.gentle) {
       // nothing flies: the next forest fades in over the old, the old one's far woods staying until it has

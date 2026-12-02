@@ -6,7 +6,12 @@ import {
   airOf,
   OVERCAST_GREY,
   CALM,
+  CLIMATE_RATES,
   climateOf,
+  climateWith,
+  JOURNEY_SEASON,
+  passYear,
+  SPELLS,
   DAY,
   enterSlice,
   litOf,
@@ -625,4 +630,30 @@ test('setClock: the clock goes straight there, backwards too, and runs on from i
   setClock(now, 0.1);
   expect(now.easing).toBe(false);
   expect(now.day).toBe(0.1);
+});
+
+test('the year moves on with the journeys only: eight make a year, rain falling into winter turns to snow (the rain stopping first)', () => {
+  expect(CLIMATE_RATES.year).toBe(0);
+  expect(8 * JOURNEY_SEASON).toBe(4);
+  const goal = climateWith(CALM, { year: 2.2, weather: { ...SPELLS.fall } });
+  const now = settled(goal);
+  expect(now.snow).toBe(0);
+  const start = now.year;
+  for (let i = 0; i < 8; i++) {
+    // what the next slice reads is the season the journey arrives in
+    expect(climateOf(now, JOURNEY_SEASON).year).toBeCloseTo((now.year + JOURNEY_SEASON) % 4, 9);
+    for (let k = 0; k < 10; k++) passYear(now, JOURNEY_SEASON / 10);
+    if (i === 0) {
+      // 2.2 → 2.7: past winter's edge, what falls is snow now
+      expect(now.spell.snows).toBe(true);
+      // the rain stops before any snow starts, the text's goal (its season) never pulling the year back
+      for (let s = 0; s < 60 * 5; s++) {
+        stepClimate(now, goal, 1 / 60, false, CLIMATE_RATES);
+        expect(now.rain === 0 || now.snow === 0).toBe(true);
+      }
+      expect(now.rain).toBeLessThan(0.4);
+      expect(now.year).toBeCloseTo(2.7, 9);
+    }
+  }
+  expect(now.year).toBeCloseTo(start, 6);
 });

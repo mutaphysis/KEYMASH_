@@ -8,6 +8,7 @@ import { $ } from '../../ui/dom';
 import { VERSION_LABEL } from '../../version';
 import { fetchAssets, fetchTrunks } from './assets';
 import type { Assets, Trunk } from './assets';
+import { JOURNEY_SEASON } from './climate';
 import { Director } from './director';
 import { readGround, WORLD } from './ground';
 import type { Ground } from './ground';
@@ -195,7 +196,8 @@ export class ForestPlayer implements ModePlayer {
   /** slice `slice` of text `src`, for the director: its ground (a later slice of the same text in the climate going
    * on, standing on the far woods' front row; an edited text's first in its own), shown once its trunks are here */
   private async load(src: string, slice: number, stand: Stand | null): Promise<Ground> {
-    const g = readGround(src, { slice, ongoing: slice > 0 ? this.r.ongoing() : null, stand });
+    // a later slice in the season it arrives in, half a season on (the director moves the year there on the journey)
+    const g = readGround(src, { slice, ongoing: slice > 0 ? this.r.ongoing(JOURNEY_SEASON) : null, stand });
     this.r.addTrunks(await fetchTrunks(trunksOf(g)));
     return g;
   }

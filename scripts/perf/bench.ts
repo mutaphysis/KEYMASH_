@@ -8,7 +8,9 @@
 //             deep, and the whole frame as a heat map; the counting frame's time is the raster-and-blend floor
 //   variants  uniforms overridden (e.g. uPieceCount 0: no canopy shade loops) to price a shader feature
 //   cpu       the JS time of one frame() call
-// Draws are grouped by fragment shader (buried.frag by pass). The pixel budget is pinned, so nothing steps down.
+// Draws are grouped by fragment shader (buried.frag by pass). The pixel budget is pinned, so nothing steps down; the
+// climate's clocks stand (RATES), so the text's climate is what is measured and the pictures compare across runs.
+import { RATES } from '../../src/modes/mycelium/climate';
 import { DEMOS } from '../../src/modes/mycelium/demos';
 import { fetchAssets, fetchTrunks } from '../../src/modes/mycelium/assets';
 import { readGround } from '../../src/modes/mycelium/ground';
@@ -169,6 +171,7 @@ function rig(o: BenchOptions): Rig {
   const pinned = r as unknown as { budget: PixelBudget };
   if (!(pinned.budget instanceof PixelBudget)) throw new Error('ForestRenderer has no budget field any more: update scripts/perf/bench.ts');
   pinned.budget = new PixelBudget([o.pixels]);
+  r.debug.rates = RATES;
   r.resize(o.w, o.h);
   return { r, trace, cv };
 }

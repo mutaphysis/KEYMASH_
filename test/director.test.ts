@@ -13,6 +13,7 @@ import {
   STAY,
 } from '../src/modes/mycelium/director';
 import type { Forest, Load, Shown } from '../src/modes/mycelium/director';
+import { JOURNEY_SEASON } from '../src/modes/mycelium/climate';
 import { FAR_BACK, FAR_FRONT, FAR_STEP } from '../src/modes/mycelium/far';
 import type { Ground } from '../src/modes/mycelium/ground';
 import type { SliceView } from '../src/modes/mycelium/slice';
@@ -44,6 +45,9 @@ class FakeForest implements Forest<FakeSlice> {
   slices: FakeSlice[] = [];
   dropped: FakeSlice[] = [];
   forward = 0;
+  /** seasons the year has moved on, and in how many steps */
+  year = 0;
+  yearSteps = 0;
   cam = { x: 0, y: -86.4 };
   zoom = 2;
   get viewH() {
@@ -76,6 +80,10 @@ class FakeForest implements Forest<FakeSlice> {
   }
   settle(s: FakeSlice): void {
     s.settled = true;
+  }
+  passYear(seasons: number): void {
+    this.year += seasons;
+    if (seasons !== 0) this.yearSteps++;
   }
   homeY(): number {
     return -0.12 * this.viewH;
@@ -264,6 +272,28 @@ test.each([
   const landed = until(d, f, () => d.phase !== 'landing');
   expect(d.phase).toBe('growing');
   expect(landed).toBeLessThanOrEqual(tempo.land + 0.02);
+});
+
+test.each([
+  ['a journey', false],
+  ['a journey with reduced motion', true],
+] as const)('%s moves the year on by JOURNEY_SEASON, a little each frame of the flight, none while growing', async (_, gentle) => {
+  const { f, d } = await ready(gentle);
+  until(d, f, () => d.phase === 'flying');
+  expect(f.year).toBe(0);
+  until(d, f, () => d.phase !== 'flying');
+  expect(f.year).toBeCloseTo(JOURNEY_SEASON, 9);
+  expect(f.yearSteps).toBeGreaterThan(50);
+  until(d, f, () => d.phase === 'growing');
+  run(d, f, 5);
+  expect(f.year).toBeCloseTo(JOURNEY_SEASON, 9);
+});
+
+test("an edit's journey leaves the year: its words say the season", async () => {
+  const { f, d } = await edited();
+  until(d, f, () => d.phase === 'landing');
+  until(d, f, () => d.phase === 'growing');
+  expect(f.year).toBe(0);
 });
 
 test("an edit: nothing is read while the typing goes on; the newest text's own forest takes the front row in the mist, then on", async () => {

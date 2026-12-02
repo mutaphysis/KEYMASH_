@@ -36,7 +36,20 @@ import type { Stand } from './world';
 import { FAR_FRONT, ahead, frontOf, onward, settled as settledWoods } from './far';
 import type { FarRow } from './far';
 import { forestRow } from './layers/far';
-import { AIR, MOON, airOf, climateOf, climateWith, enterSlice, litOf, setClock, settled, stepClimate } from './climate';
+import {
+  AIR,
+  CLIMATE_RATES,
+  MOON,
+  airOf,
+  climateOf,
+  climateWith,
+  enterSlice,
+  litOf,
+  passYear,
+  setClock,
+  settled,
+  stepClimate,
+} from './climate';
 import type { Air, Climate, ClimateChange, ClimateNow, ClimateRates } from './climate';
 import { windOf } from './wind';
 import { freeTarget, target } from './gl';
@@ -73,8 +86,8 @@ const TOUCH = 3;
 /** how far out and in the camera zooms (1: VIEW_H tall) */
 const ZOOM = [0.5, 4] as const;
 
-/** what the debug menu (debug.ts) changes: the climate's state over the text's, the simulation's rates (null: RATES,
- * standing still), the wind's breeze and gusts scaled, the kinds of layers not drawn (by id; 'canopy' the canopy) */
+/** what the debug menu (debug.ts) changes: the climate's state over the text's, the simulation's rates (null: the
+ * forest's own, CLIMATE_RATES), the wind's breeze and gusts scaled, the kinds of layers not drawn (by id; 'canopy' the canopy) */
 export interface Debug {
   climate: ClimateChange | null;
   rates: ClimateRates | null;
@@ -335,12 +348,17 @@ export class ForestRenderer {
     return this.kinds.map((k) => k.id);
   }
 
-  /** the climate going on, as the next slice of the forest reads it (world.ts ongoing): a re-target under way
-   * arrives first (enterSlice). Null before anything is shown */
-  ongoing(): Climate | null {
+  /** the climate going on, as the next slice of the forest reads it (world.ts ongoing), `seasons` on: the season it
+   * will arrive in (JOURNEY_SEASON). A re-target under way arrives first (enterSlice). Null before anything is shown */
+  ongoing(seasons = 0): Climate | null {
     if (!this.climate) return null;
     enterSlice(this.climate);
-    return climateOf(this.climate);
+    return climateOf(this.climate, seasons);
+  }
+
+  /** the director, on a journey: the year moves on by `seasons` (its share of JOURNEY_SEASON this frame) */
+  passYear(seasons: number): void {
+    if (this.climate) passYear(this.climate, seasons);
   }
 
   /** a new slice for ground `g` (its trunks added already), drawn over the others; it becomes the current one. One
@@ -491,7 +509,7 @@ export class ForestRenderer {
     const d = this.debug;
     const g = current.ground;
     if (!g.carried || !this.text) this.text = g.climate;
-    stepClimate(climate, this.goal(this.text), dt, this.gentle, d.rates ?? undefined);
+    stepClimate(climate, this.goal(this.text), dt, this.gentle, d.rates ?? CLIMATE_RATES);
     if (d.wind !== 1) {
       // after stepClimate, which derives the wind anew each frame: the scale never builds up
       climate.wind.breeze *= d.wind;

@@ -55,9 +55,12 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   - `readClimate(w, season)` → the state a text starts in from its words (its doc lists the conflict rules; no
     climate word = `CALM` in the crown's season).
   - `settled` / `stepClimate(now, goal, dt, gentle, rates?, push?)`: an edit's different goal re-targets (eased
-    forward in time, at once with reduced motion), otherwise it runs at `ClimateRates` (`RATES` all 0: a static
-    forest; a feature turns its part on by a rate). `ClimatePush` bends the weather a while over the sky's own (the
-    travel's fog); `enterSlice` / `climateOf` carry it to a new slice.
+    forward in time, at once with reduced motion), otherwise it runs at `ClimateRates`: the renderer's
+    `CLIMATE_RATES` (from `CLOCK`: a day in 5 min, a spell about every 40 s, wet/soak/pack building; the year 0),
+    `RATES` all 0 a static forest (the perf harness, tests). The year moves with the journeys: `passYear` (the
+    director, `JOURNEY_SEASON` half a season each, eight a year; with reduced motion too), `toYear` turning what
+    falls at winter's edge. `ClimatePush` bends the weather a while over the sky's own (nothing pushes);
+    `enterSlice` / `climateOf(now, seasons)` carry it to a new slice, read the season it arrives in.
   - `airOf` composes the air every frame from the live climate through `AIR_STAGES` (season → time of day → weather
     → fog): `SEASON_AIR` keyed around the year (09's summer green-gold, turning amber, autumn rust, winter cool grey;
     spring summer's a third back toward winter's, `SPRING_CHILL`); `FOG_AIR` (paler, softer, the soil's darkness
@@ -180,7 +183,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     slice's trunks and far woods) and frees its textures with the last, so `addTrunks()` before `setGround()`).
   - The one `ClimateNow` (`settled`, `stepClimate` toward the text's climate (`text`: the first forest's or an edit's; a journey's forest is `carried`, its climate a snapshot of the one going on, never a goal),
     `airOf`, `litOf` and `windOf` into `common`, the uniforms every program shares: `Shared` in layer.ts, one owner
-    per group); `ongoing()` the climate as a next slice reads it (`enterSlice`, `climateOf`).
+    per group); at `debug.rates ?? CLIMATE_RATES`; `ongoing(seasons)` the climate as a next slice reads it
+    (`enterSlice`, `climateOf`: the player passes `JOURNEY_SEASON`), `passYear` the director's.
   - `slices` in drawing order, `current`, `setGround(g)` (shown alone: the start), `addSlice(g, from)` (far woods
     `onward`) / `dropSlice(s)`, `stand(s)` (the front row's forest, the same object while that row stands),
     `preview`, `mist`, `settle`, `forward` (→ `uForward`), `gapNear(x)` (the director's); post, `wire` /
@@ -316,7 +320,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   read on its own and takes the front row in the mist (`EDIT_MIST`, `preview`) first. Phases `growing` → `rising`
   (`LIFT`, to `gapNear`, zoom to `JOURNEY_ZOOM`, each over its own share of the rise: `RISE_LIFT`, `RISE_TURN`,
   `RISE_ZOOM`) → `flying` (the forest's view 1 / (1 − z), fading over `PASS`; the far
-  woods `forward` z; at `HANDOVER` the next slice is current, `forward` z − 1, its forest fading in over `handFade`,
+  woods `forward` z; the year `passYear` on by `JOURNEY_SEASON` with the rows flown, none on an edit's journey; at `HANDOVER` the next slice is current, `forward` z − 1, its forest fading in over `handFade`,
   on into the landing) → `landing` (down to `homeY`; the arrived row misted (`rowGo`) once the forest is wholly in
   and `settle`d, the new back row out of the mist; `grows` from then). Every duration of a journey is in its `Tempo`
   (`JOURNEY`, an edit's quicker `EDIT_JOURNEY`), picked once when it departs. `travelling`
@@ -336,7 +340,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   rain or snow, pinning every weather slider but `dir`; the text's takes those pins away; `own` once a slider is moved
   by hand), the climate's sliders (live until moved, then pinned into
   `ForestRenderer.debug.climate`, a `ClimateChange` the frame applies over the text's with `climateWith`; `snapClimate()`
-  for at once), the clock (`debug.rates`), the wind's scale (`debug.wind`), each layer kind and the canopy on or off
+  for at once), the clock (`debug.rates`: null the forest's own `CLIMATE_RATES`; each part stopped, or the seasons on
+  `CLOCK.season` too), the wind's scale (`debug.wind`), each layer kind and the canopy on or off
   (`debug.hidden`, which the slices skip by kind id), the wireframe and its legend, a journey, the live values read
   out. A new knob: one entry in its section; the renderer applies it in `frame()`.
 - Headless Chromium on the real GPU (ANGLE Metal), a Vite server with COOP/COEP (5 µs timers), opens

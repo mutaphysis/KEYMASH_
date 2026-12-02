@@ -13,8 +13,10 @@
 //   whose words read a different climate re-targets: the state eases to the new goal's (forward in time: from noon to
 //   the morning goes on through the night), then the simulation runs on from there. An edit that changes no climate
 //   word changes nothing, so typing never resets the sky.
-// - Every rate is 0 in RATES: the forest stands still, as it did before the climate existed. A feature switches its
-//   part on by giving it a rate (RATES.day = 1 / 600: a day in ten minutes), or passes its own ClimateRates.
+// - The forest runs at CLIMATE_RATES (CLOCK: a day in five minutes, a spell of weather about every 40 s, what the
+//   weather leaves building up and wearing off), but the year stands: it moves on with the forest instead, half a
+//   season a journey (JOURNEY_SEASON, passYear), so eight journeys make a year. RATES, every rate 0, is a forest
+//   standing still (the perf harness, tests).
 // - A push (ClimatePush) bends the weather for a while over the sky's own, eased in and out (the transition director's
 //   fog while travelling to a new slice of forest). The goal and the simulation underneath go on unchanged.
 // - Moving to a new slice of forest keeps the climate running (enterSlice); the new slice's world reads the live
@@ -123,8 +125,27 @@ export interface ClimateRates {
   pack: number;
 }
 
-/** a forest that stands still: the rates every forest has until a feature turns its part on */
+/** a forest that stands still (the perf harness, tests) */
 export const RATES: ClimateRates = { day: 0, year: 0, weather: 0, wet: 0, soak: 0, pack: 0 };
+
+/** how long the climate's clocks take: a day and a season in minutes (a season only in the debug menu: the year moves
+ * with the journeys), a spell of weather in seconds on average (user, 2 Dec: the debug clock's speeds, to be tuned) */
+export const CLOCK = { day: 5, season: 3, spell: 40 } as const;
+
+/** how fast the forest's climate moves on its own: the day, the weather's spells and what they leave; the year stands,
+ * the journeys move it (JOURNEY_SEASON) */
+export const CLIMATE_RATES: ClimateRates = {
+  day: 1 / (CLOCK.day * 60),
+  year: 0,
+  weather: 1 / CLOCK.spell,
+  wet: 0.2,
+  soak: 0.05,
+  pack: 0.1,
+};
+
+/** how far the year moves on with each journey to the next slice, in seasons: half a season, so eight journeys make a
+ * year (user, 2 Dec). An edit's journey moves none: its words say the season */
+export const JOURNEY_SEASON = 0.5;
 
 /** a push on the weather over the sky's own, for a while (fog rising thick while travelling, then clearing). Pass it
  * to stepClimate every frame it should hold; its weight eases in and out, and with no push it eases out. Its weather
@@ -684,10 +705,19 @@ export function setClock(now: ClimateNow, day?: number, year?: number): void {
   felt(now);
 }
 
+/** the year `seasons` on (a journey's share of JOURNEY_SEASON, director.ts): a re-target under way arrives first, as
+ * setClock's; the goal stays, so nothing re-targets. Moves with reduced motion too: it is the forest moving on, not a
+ * clock */
+export function passYear(now: ClimateNow, seasons: number): void {
+  if (now.easing) arrive(now);
+  toYear(now, now.year + seasons);
+  felt(now);
+}
+
 /** the live climate as a new slice's world reads it: a copy of its state and values, the sky's own (without a push,
- * which only bends the travel) */
-export function climateOf(now: ClimateNow): Climate {
-  return climate(now.year, now.day, { ...now.weather }, now.cold, now.seed);
+ * which only bends the travel); `seasons` on, the season it will arrive in */
+export function climateOf(now: ClimateNow, seasons = 0): Climate {
+  return climate(wrap(now.year + seasons, 4), now.day, { ...now.weather }, now.cold, now.seed);
 }
 
 /** whether `aim` is the state `goal` starts in. The wind's direction is the text's own, like its seed: taken on a
@@ -743,12 +773,7 @@ function ease(now: ClimateNow, dt: number): void {
 /** the simulation: the day and the year turn, the weather moves from spell to spell */
 function run(now: ClimateNow, dt: number, rates: ClimateRates): void {
   now.day = wrap(now.day + rates.day * dt, 1);
-  const wintry = snowy(now.year);
-  now.year = wrap(now.year + rates.year * dt, 4);
-  // the year crossing into or out of winter turns what is falling (turn() lets the one stop before the other starts):
-  // a snowfall begun late in winter went on deep into spring, the pack lying full on fresh green crowns. Only on the
-  // crossing, so a text asking for snow out of winter keeps it
-  if (now.spell.fall > 0 && snowy(now.year) !== wintry) now.spell.snows = !wintry;
+  toYear(now, now.year + rates.year * dt);
   if (rates.weather <= 0) return;
   if (now.spellLeft === Infinity) now.spellLeft = spellLength(now, rates);
   now.spellLeft -= dt;
@@ -759,6 +784,15 @@ function run(now: ClimateNow, dt: number, rates: ClimateRates): void {
     now.spellLeft = spellLength(now, rates);
   }
   turn(now.weather, now.spell, 1 - Math.exp((-dt * rates.weather) / TURN));
+}
+
+/** the year set to `year` (wrapped). Crossing into or out of winter turns what is falling (turn() lets the one stop
+ * before the other starts): a snowfall begun late in winter went on deep into spring, the pack lying full on fresh
+ * green crowns. Only on the crossing, so a text asking for snow out of winter keeps it */
+function toYear(now: ClimateNow, year: number): void {
+  const wintry = snowy(now.year);
+  now.year = wrap(year, 4);
+  if (now.spell.fall > 0 && snowy(now.year) !== wintry) now.spell.snows = !wintry;
 }
 
 /** how long the spell now starting lasts: random, about 1 / rate on average */

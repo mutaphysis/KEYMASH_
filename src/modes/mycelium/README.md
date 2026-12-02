@@ -188,10 +188,11 @@ clears, and the nearest arrives where the next forest stands. It is that forest:
 where they now stand, on the floor they stand on, and it fades in over the row it was, its roots and soil and moss
 with it; the camera comes down into its soil and only then does its mycelium start to grow. Behind, a new row comes
 out of the mist. Nothing in the far woods is ever swapped while it shows, and only one forest is ever drawn whole.
-While the forest travels, the camera is the journey's: dragging and zooming wait until it has landed. Editing goes
+On the way the year moves on half a season, so the air and the leaves turn as the forest flies, and eight journeys
+make a year; the next forest was read in the season it arrives in. While the forest travels, the camera is the journey's: dragging and zooming wait until it has landed. Editing goes
 the same way, a little quicker, to the edited text's own forest: once the typing has paused half a second, the
 nearest far row sinks into the mist and comes out of it as that forest, and the journey starts; the climate eases
-toward the new text's. The next slice is read when the net is at 60 %; a forest that can't be loaded leaves the one
+toward the new text's (its words say the season: an edit's journey moves no year). The next slice is read when the net is at 60 %; a forest that can't be loaded leaves the one
 shown where it is. With reduced motion nothing moves: the next forest fades in over the old one. A forest shows one
 ground all its life: there is no easing between two grounds. In dev builds Space moves the forest on at once (not
 while typing in the editor).
@@ -201,8 +202,8 @@ a popover with every knob the forest has. A weather to pick (clear, cloud, fog, 
 own spells) sets the weather's sliders to it, or hands them back to the text. The climate's sliders (time of day, season, cloud, how hard it falls and
 whether as snow, storm, fog, the morning's mist, the wind's direction) show the live climate and follow it until
 moved: a moved one pins its value over the text's (eased like an edit, or at once), the section's reset hands it back.
-The clock lets the day, the year and the weather's spells run, and what the weather leaves (wet, soak, snow pack)
-build up; the wind's breeze and gusts scale; each kind of layer and the canopy can be turned off; the wireframe and its
+The clock stops the day, the weather's spells, or what the weather leaves (wet, soak, snow pack) building up, each on
+its own, and lets the seasons run on a clock of their own too (three minutes a season); the wind's breeze and gusts scale; each kind of layer and the canopy can be turned off; the wireframe and its
 legend, a journey now, and the live climate read out (with the frame rate).
 
 Drag (or scroll) to look around, the camera moves left, right, up and down; pinch (or ctrl + scroll, a trackpad pinch)
@@ -255,17 +256,20 @@ German; `readClimate` settles conflicts):
 
 A text naming none of these is a calm, dry summer afternoon in the crown's season, as every forest was before.
 
-From there the climate is a simulation, the session's rather than one forest's: the day and the year turn, the
-weather moves from spell to spell (clear, cloudy, foggy, rain or snow, storm), rain wets the surfaces and soaks into
-the soil, snow piles up. When the year crosses into winter what is falling turns to snow, and out of it back to rain
+From there the climate is a simulation, the session's rather than one forest's: the day turns (a day in five
+minutes), the weather moves from spell to spell (clear, cloudy, foggy, rain or snow, storm; about every 40 s, a storm
+blowing over sooner), rain wets the surfaces and soaks into the soil, snow piles up (`CLIMATE_RATES`, from `CLOCK`;
+the debug clock's speeds, to be tuned). The year moves with the forest instead: each journey to the next slice takes
+it half a season on (`JOURNEY_SEASON`, `passYear`), so eight journeys make a year; an edit's journey moves none. When the year crosses into winter what is falling turns to snow, and out of it back to rain
 (the one stops before the other starts); out of winter the pack melts, the last flakes of a snowfall too light to
 hold it (`HOLD`), so it is out of sight within half a minute of winter's end at the debug menu's speeds. Snow falls in
-winter only: a text's chill (cold, frost …) brings winter, it doesn't snow in summer. Each part moves at its rate in `ClimateRates`; for now every rate is 0 (`RATES`). The
+winter only: a text's chill (cold, frost …) brings winter, it doesn't snow in summer. Each part moves at its rate in
+`ClimateRates`; `RATES`, every rate 0, is a forest standing still (the perf harness). The
 surfaces answer the climate already (**Light** below): a text naming night, rain or snow starts the forest moonlit,
 wet or snowed on. An edit whose words read a different climate eases there in a few seconds (forward in time: from
 noon to the night goes through dusk; at once with reduced motion, which also stops the clocks); an edit that names
 the same climate leaves it running. A new slice of forest carries the climate over, wetness and snow included
-(`enterSlice`, `climateOf`), and a push (`ClimatePush`) can bend the weather for a while over the sky's own (nothing
+(`enterSlice`, `climateOf`, read half a season on: the season it arrives in), and a push (`ClimatePush`) can bend the weather for a while over the sky's own (nothing
 pushes yet).
 
 **Air.** The colours every shader shares (`Air`: the sky high up and at the floor, the light's glow in the sky, the
@@ -358,7 +362,8 @@ slice's `hyphae.coverage`, `growth.fruit` and age; past `PREFETCH` it asks for t
 `gapNear` and zooms to `JOURNEY_ZOOM`, each over its own share of the rise: `RISE_LIFT`, `RISE_TURN`, `RISE_ZOOM`;
 input is ignored while `travelling`) → `flying` (`addSlice` puts the next in,
 unseen and not growing, taking the far woods over a row on: `onward`; the forest's view scales 1 / (1 − z) about
-the camera, fading over `PASS`; the far woods come z closer, `forward` → `uForward`; at `HANDOVER` the next slice is
+the camera, fading over `PASS`; the far woods come z closer, `forward` → `uForward`; the year moves on `JOURNEY_SEASON` with the rows flown,
+`passYear`, none on an edit's journey; at `HANDOVER` the next slice is
 `current`, the old dropped, `forward` z − 1, and its forest fades in at 1 / (2 − z) over `handFade`, on into the
 landing, so its trunks come in with the ground) → `landing` (the camera comes down; once the forest is wholly in, the
 row it came as sinks into the mist and goes, `settle`; the new back row comes out of the mist; its clock

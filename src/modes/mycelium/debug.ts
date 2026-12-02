@@ -6,12 +6,12 @@
 //   then each slider shows the live value and follows it; moving one pins it (the renderer's goal: the live climate
 //   as it is then with the pins in it, eased like an edit, or at once), its section's reset hands it back to the
 //   text. While the clock runs, the time and the season move the clock itself (setClock), not pinned.
-// - Clock: the day, the year and the weather's spells run at a speed of your choosing (RATES are all 0: a forest
-//   stands still), and what the weather leaves (wet, soak, snow pack) builds up.
+// - Clock: the forest's own clock (climate.ts CLIMATE_RATES: the day, the weather's spells, what the weather leaves
+//   building up), each part to stop; the seasons on a clock of their own too (else they move only with the journeys).
 // - Wind: its breeze and gusts scaled.
 // - Layers: each kind of layer, and the canopy, drawn or not.
 // - View: the wireframe and its legend; a journey now (as Space does); the live values read out.
-import { SPELLS } from './climate';
+import { CLIMATE_RATES, CLOCK, SPELLS } from './climate';
 import type { ClimateChange, ClimateNow, ClimateRates, Weather } from './climate';
 import type { ForestRenderer } from './render';
 import { t } from './messages';
@@ -70,9 +70,6 @@ const WEATHERS: Record<string, Omit<Weather, 'dir'>> = {
 const TEXT = '';
 const OWN = 'own';
 
-/** the clock's speeds: minutes a day takes, minutes a season takes, seconds an average weather spell lasts */
-const CLOCK = { day: 5, season: 3, spell: 40 };
-
 export class DebugMenu {
   readonly button: HTMLElement;
   private panel: HTMLElement;
@@ -126,12 +123,11 @@ export class DebugMenu {
     this.shown = 0;
     const c = this.host.r.climateNow();
     if (!c) return;
-    const running = !!this.host.r.debug.rates;
     for (const k of KNOBS) {
       const s = this.sliders.get(k.key)!;
       const pinned = this.pinned(k.key) !== undefined;
       // a pinned time or season sets where the clock starts from: while it runs, the slider shows it running on
-      const clock = running && (k.key === 'day' || k.key === 'year');
+      const clock = this.runs(k.key);
       const v = pinned && !clock ? Number(s.input.value) : this.live(c, k.key);
       if (clock && this.held !== s.input) s.input.value = String(v);
       if (!pinned) s.input.value = String(v);
@@ -147,6 +143,12 @@ export class DebugMenu {
       `season ${f(c.season)}  breeze ${f(c.wind.breeze)}  gust ${f(c.wind.gust)}`,
       `${this.fps.toFixed(0)} fps`,
     ].join('\n');
+  }
+
+  /** whether slider k's value runs on a clock: the time while the day runs, the season while the seasons do */
+  private runs(k: Key): boolean {
+    const rates = this.host.r.debug.rates ?? CLIMATE_RATES;
+    return (k === 'day' && rates.day > 0) || (k === 'year' && rates.year > 0);
   }
 
   private live(c: ClimateNow, k: Key): number {
@@ -185,7 +187,7 @@ export class DebugMenu {
         const v = Number(input.value);
         // while the clock runs, the time and the season move the clock itself, straight there: no goal, no easing
         // (each step of a drag eased anew, and backwards it went round the whole day), and nothing pinned
-        if (this.host.r.debug.rates && (k.key === 'day' || k.key === 'year')) {
+        if (this.runs(k.key)) {
           this.host.r.setClock(k.key === 'day' ? v : undefined, k.key === 'year' ? v : undefined);
           return;
         }
@@ -218,27 +220,29 @@ export class DebugMenu {
     });
     climate.append(flags);
 
-    // the clock: the simulation's rates, none by default
+    // the clock: the forest's own rates (CLIMATE_RATES) by default, each part to stop; the seasons on their own clock
+    // too, besides the journeys
     const clock = this.section(t('debugClock'));
     const speeds = document.createElement('div');
     speeds.className = checks;
-    const rates = { run: false, spells: false, build: false };
+    const rates = { run: true, seasons: false, spells: true, build: true };
     const set = (): void => {
-      const r: ClimateRates | null = rates.run
-        ? {
-            day: 1 / (CLOCK.day * 60),
-            year: 1 / (CLOCK.season * 60),
-            weather: rates.spells ? 1 / CLOCK.spell : 0,
-            wet: rates.build ? 0.2 : 0,
-            soak: rates.build ? 0.05 : 0,
-            pack: rates.build ? 0.1 : 0,
-          }
-        : null;
-      this.host.r.debug.rates = r;
+      const own = CLIMATE_RATES;
+      const r: ClimateRates = {
+        day: rates.run ? own.day : 0,
+        year: rates.seasons ? 1 / (CLOCK.season * 60) : 0,
+        weather: rates.spells ? own.weather : 0,
+        wet: rates.build ? own.wet : 0,
+        soak: rates.build ? own.soak : 0,
+        pack: rates.build ? own.pack : 0,
+      };
+      const same = (Object.keys(r) as (keyof ClimateRates)[]).every((k) => r[k] === own[k]);
+      this.host.r.debug.rates = same ? null : r;
     };
-    this.check(speeds, t('debugRun', { day: CLOCK.day, season: CLOCK.season }), false, (on) => ((rates.run = on), set()));
-    this.check(speeds, t('debugSpells'), false, (on) => ((rates.spells = on), set()));
-    this.check(speeds, t('debugBuild'), false, (on) => ((rates.build = on), set()));
+    this.check(speeds, t('debugRun', { day: CLOCK.day }), rates.run, (on) => ((rates.run = on), set()));
+    this.check(speeds, t('debugSeasons', { season: CLOCK.season }), rates.seasons, (on) => ((rates.seasons = on), set()));
+    this.check(speeds, t('debugSpells'), rates.spells, (on) => ((rates.spells = on), set()));
+    this.check(speeds, t('debugBuild'), rates.build, (on) => ((rates.build = on), set()));
     clock.append(speeds);
 
     // the wind: scaled
