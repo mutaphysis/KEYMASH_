@@ -158,3 +158,10 @@ const FLECK_THIN = 0.05;
 /** the share of the gaps letting the sun through in the forest's `season` (0 summer … 3 winter): turning leaves a
  * little more, winter's dry ones more still */
 export const fleckShare = (f: Flecks, season: number): number => f[1] + FLECK_THIN * season;
+
+/** how much of the flecks' light rain takes away: all of it in a downpour (user, 2 Dec), as it does the sun shafts'
+ * (layers/rays.ts rayLight) */
+const FLECK_RAIN = 1;
+
+/** the flecks' share of their light, 0 … 1, in `rain` (0 … 1) */
+export const fleckLight = (rain: number): number => Math.max(0, 1 - FLECK_RAIN * rain);

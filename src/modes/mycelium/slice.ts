@@ -14,7 +14,7 @@
 import { CANOPIES, CANOPY, LEAF_FILL, LEAF_FILLS } from './assets';
 import { FarLayer } from './layers/far';
 import type { Assets } from './assets';
-import { CROWN_OPAQUE, CROWN_PIECES, fleckShare, treeSeason } from './crown';
+import { CROWN_OPAQUE, CROWN_PIECES, fleckLight, fleckShare, treeSeason } from './crown';
 import { TREES_MAX, TREE_SCALE } from './trees';
 import { WORLD } from './ground';
 import type { Ground } from './ground';
@@ -607,6 +607,7 @@ export class Slice {
     const flecks = partOf(this.shown, FLECKS);
     c.uFlecks[0] = flecks[0];
     c.uFlecks[1] = fleckShare(flecks, climate.season);
+    c.uFlecks[2] = fleckLight(climate.rain);
     for (const l of this.layers) l.bind?.(c);
     return ctx;
   }

@@ -10,8 +10,9 @@
 // A stage that #defines FLECK_COARSE before including env.glsl draws the flecks without their fine dapple: the plants
 // and mushrooms, small and many layers deep, where it hardly shows and cost the most.
 
-uniform vec2 uFlecks;     // the forest's own (crown.ts readFlecks): how big its flecks are (1: FLECK_CELL), what share of
-                          // the leaves' gaps lets the sun through (the season's thinning leaves added: slice.ts)
+uniform vec3 uFlecks;     // the forest's own (crown.ts readFlecks): how big its flecks are (1: FLECK_CELL), what share of
+                          // the leaves' gaps lets the sun through (the season's thinning leaves added: slice.ts); and
+                          // their light, the climate's: none in rain (crown.ts fleckLight)
 uniform float uSunWarmth; // the sun's colour, 0 a white noon … 1 a golden evening (the climate's)
 
 const float FLECK_CELL = 96.0;                    // one fleck at most per this many view units (26 cm)
@@ -68,7 +69,7 @@ float fleckLayer(vec2 q, float t, float share, float rMax, float seed) {
  */
 float fleckAt(vec2 p, float squash, float open) {
   // as bright as the sun is (cloud dims it); by night the climate's strength is the moon's, faint
-  float bright = uSunStrength;
+  float bright = uSunStrength * uFlecks.z;
   if (bright <= 0.0) return 0.0;
   // the leaves' clock: the wind's, so a gust quickens everything without a jump. Sines, not noise: a fleck is looked
   // at by many pixels and its neighbours' too, and a sine is one instruction

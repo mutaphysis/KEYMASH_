@@ -405,7 +405,7 @@ later light takes (the shade map, rays, flecks, glints), and `uFog`. What `lit()
   pace, `FLECK_PACE`: a little quicker in a gust, still with reduced motion).
   Direct light, added after the shade in a screen blend (bright in the shade, little on what is light already, never
   past white). One sun: as bright as the climate's (`uSunStrength`: none under thick cloud, faint by night, when they
-  are the moon's, cool), white at noon turning gold toward evening (`uSunWarmth`), the grid leaning with `uSunDir`.
+  are the moon's, cool), none in rain (crown.ts `fleckLight`, as the shafts: user, 2 Dec), white at noon turning gold toward evening (`uSunWarmth`), the grid leaning with `uSunDir`.
   Per forest only their size and share of the gaps (`FLECKS`, crown.ts `readFlecks`: a stream of their own), the
   season's thinner leaves letting more through (`fleckShare`). About 0.55 ms at home on an M4 (1.4 MP).
 

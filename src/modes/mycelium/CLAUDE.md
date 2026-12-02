@@ -32,7 +32,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   world), the lower ones hiding the trunk's cut top; only undersides show since the view never goes above the trees.
   The forest's `season` 0 summer … 3 winter and per tree `seasons` (`treeSeason`: its kind's lag and its pace);
   `CROWN_OPAQUE`, where slice.ts cuts a piece's mesh. `readFlecks(r)` → `Flecks` (size, share of the canopy's
-  gaps letting the sun through), `fleckShare(f, season)` the season's thinning leaves added (slice.ts: `uFlecks`).
+  gaps letting the sun through), `fleckShare(f, season)` the season's thinning leaves added (slice.ts: `uFlecks`), `fleckLight(rain)`
+  their light, none in rain.
 - `buried.ts` — `readBuried()` → treasures (the treasure and crystals sheets, gems as likely as any piece) and bare
   stones as manifest frames at x + depth below the floor, sized by the manifest's `s`, never overlapping (`reach`),
   at most `BURIED_MAX` / `TREASURE_MAX`.
@@ -267,7 +268,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     lit program's `WEATHER` variant night, wet (soak band, drops, bark sheen) and snow; then `flecks()`.
   - `fleck` (included by env: `fleckAt(p, squash, open)` two layers of `fleckLayer`, a 3 × 3 cell search on
     `uWindTime`, `FLECK_COARSE` (#defined by growth.frag) drops the fine one; `fleckLit` the screen-blended add,
-    coloured by `uSunWarmth` and `uNight`; `uFlecks` per slice: size and share).
+    coloured by `uSunWarmth` and `uNight`; `uFlecks` per slice: size, share and light).
   - `air` (the air's colour at a height: sky and haze); `sky` (`skyAt(screen, world)`: the air toward a glow where
     `uSunDir` points, as strong as `uSunStrength`, the moon's by night; a mist band along the furthest far floor
     (`FAR_BACK`), its crest rounded (`MIST_CREST`) so its falloffs above and below meet without a crease, drifting

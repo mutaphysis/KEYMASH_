@@ -153,7 +153,7 @@ export class ForestRenderer {
     uDrift: [0, 0],
     uBands: [0, 0, 0],
     uShadeMap: null,
-    uFlecks: [1, 0],
+    uFlecks: [1, 0, 1],
     uSky: null,
     uShadeRect: SHADE_RECT,
     uShadeGrid: SHADE_GRID,
