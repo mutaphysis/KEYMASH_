@@ -21,6 +21,48 @@
   "detail": "bottom 82% as wide as its widest row: something drawn under it?"
  },
  {
+  "sheet": "life-amethyst",
+  "cell": 0,
+  "level": "warn",
+  "check": "base",
+  "detail": "bottom 100% as wide as its widest row: something drawn under it?"
+ },
+ {
+  "sheet": "life-amethyst",
+  "cell": 1,
+  "level": "warn",
+  "check": "base",
+  "detail": "bottom 80% as wide as its widest row: something drawn under it?"
+ },
+ {
+  "sheet": "life-amethyst",
+  "cell": 10,
+  "level": "warn",
+  "check": "base",
+  "detail": "bottom 78% as wide as its widest row: something drawn under it?"
+ },
+ {
+  "sheet": "life-corkscrew",
+  "cell": 0,
+  "level": "warn",
+  "check": "base",
+  "detail": "bottom 100% as wide as its widest row: something drawn under it?"
+ },
+ {
+  "sheet": "life-corkscrew",
+  "cell": 10,
+  "level": "warn",
+  "check": "base",
+  "detail": "bottom 94% as wide as its widest row: something drawn under it?"
+ },
+ {
+  "sheet": "life-corkscrew",
+  "cell": 11,
+  "level": "warn",
+  "check": "base",
+  "detail": "bottom 76% as wide as its widest row: something drawn under it?"
+ },
+ {
   "sheet": "critters-a",
   "cell": 1,
   "level": "drop",
@@ -96,6 +138,181 @@
   "level": "drop",
   "check": "drop",
   "detail": "Drawn with legs or antennae."
+ },
+ {
+  "sheet": "parts-ladybird",
+  "cell": 1,
+  "level": "warn",
+  "check": "base",
+  "detail": "bottom 78% as wide as its widest row: something drawn under it?"
+ },
+ {
+  "sheet": "parts-stag",
+  "cell": 0,
+  "level": "warn",
+  "check": "density",
+  "detail": "2.84 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "parts-stag",
+  "cell": 1,
+  "level": "warn",
+  "check": "density",
+  "detail": "2.84 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "parts-stag",
+  "cell": 2,
+  "level": "warn",
+  "check": "density",
+  "detail": "2.84 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "parts-stag",
+  "cell": 3,
+  "level": "warn",
+  "check": "density",
+  "detail": "2.84 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "parts-stag",
+  "cell": 4,
+  "level": "warn",
+  "check": "density",
+  "detail": "2.84 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "parts-stag",
+  "cell": 5,
+  "level": "warn",
+  "check": "density",
+  "detail": "2.84 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "parts-stag",
+  "cell": 6,
+  "level": "warn",
+  "check": "density",
+  "detail": "2.84 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "parts-stag",
+  "cell": 7,
+  "level": "warn",
+  "check": "density",
+  "detail": "2.84 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "parts-shieldbug",
+  "cell": 7,
+  "level": "drop",
+  "check": "drop",
+  "detail": "Flying pose drawn from above."
+ },
+ {
+  "sheet": "parts-longhorn",
+  "cell": 0,
+  "level": "warn",
+  "check": "base",
+  "detail": "bottom 95% as wide as its widest row: something drawn under it?"
+ },
+ {
+  "sheet": "parts-longhorn",
+  "cell": 0,
+  "level": "warn",
+  "check": "density",
+  "detail": "3.20 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "parts-longhorn",
+  "cell": 1,
+  "level": "warn",
+  "check": "density",
+  "detail": "3.20 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "parts-longhorn",
+  "cell": 2,
+  "level": "warn",
+  "check": "density",
+  "detail": "3.20 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "parts-longhorn",
+  "cell": 3,
+  "level": "warn",
+  "check": "density",
+  "detail": "3.20 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "parts-longhorn",
+  "cell": 4,
+  "level": "warn",
+  "check": "density",
+  "detail": "3.20 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "parts-longhorn",
+  "cell": 5,
+  "level": "warn",
+  "check": "density",
+  "detail": "3.20 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "parts-longhorn",
+  "cell": 6,
+  "level": "warn",
+  "check": "density",
+  "detail": "3.20 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "parts-longhorn",
+  "cell": 7,
+  "level": "warn",
+  "check": "density",
+  "detail": "3.20 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "parts-cricket",
+  "cell": 0,
+  "level": "warn",
+  "check": "base",
+  "detail": "bottom 95% as wide as its widest row: something drawn under it?"
+ },
+ {
+  "sheet": "parts-cricket",
+  "cell": 3,
+  "level": "warn",
+  "check": "base",
+  "detail": "bottom 100% as wide as its widest row: something drawn under it?"
+ },
+ {
+  "sheet": "parts-snail",
+  "cell": 0,
+  "level": "warn",
+  "check": "base",
+  "detail": "bottom 79% as wide as its widest row: something drawn under it?"
+ },
+ {
+  "sheet": "parts-snail",
+  "cell": 1,
+  "level": "warn",
+  "check": "base",
+  "detail": "bottom 72% as wide as its widest row: something drawn under it?"
+ },
+ {
+  "sheet": "parts-snail",
+  "cell": 2,
+  "level": "warn",
+  "check": "base",
+  "detail": "bottom 83% as wide as its widest row: something drawn under it?"
+ },
+ {
+  "sheet": "parts-snail",
+  "cell": 5,
+  "level": "warn",
+  "check": "base",
+  "detail": "bottom 98% as wide as its widest row: something drawn under it?"
  },
  {
   "sheet": "plants",
