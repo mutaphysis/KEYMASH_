@@ -287,6 +287,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     tip, `ribbonPos` a vertex moved in toward the line, `ribbonDist` the distance from a stretch of the line with
     round ends, `ribbonCover` the line antialiased (fwidth passed in), `ribbonMargin` its margin fading; the attribute
     block to declare in its comment; `roots` and `hyphae` use it.
+  - `crown.vert` sways the tips of a piece's hanging leaves (past `CROWN_OPAQUE` of its dense band) on the one wind,
+    half as far as 02 (`SWAY_*`); the body and the fringe's opaque edge never move.
   - `crown` (the pieces' shapes from `uPieces` / `uPieceShape` / `uPieceCount`, their column shade and occlusion,
     skipping pieces that can't reach a pixel; `crownBeams` the sun shafts' open sky and canopy above at `uRaySlant`: used by `shade.frag` to bake and by `crown.frag` for `pieceSd`),
     `shademap` (`shadeAt(p, layer)`), `leaves` (leaf fill, per-kind season palettes), then each stage's `main()`;
