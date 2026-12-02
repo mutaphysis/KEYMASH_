@@ -110,6 +110,10 @@ const CLUMPS: Kind[][] = [
   ],
 ];
 
+/** frames of the library's life sequences left out: the inkcap's 04 has its cap flared open at the rim, 05 closed
+ * again (user, 2 Dec: a weird step where its sides open, then close) */
+const SKIP: readonly string[] = ['life-inkcap/04'];
+
 /** the mushrooms: their life sequences in the mushrooms atlas (grow: button to open cap; decay: open cap to rot), how
  * much larger they are drawn, how many stand in a troop at most, and how likely each fruits in the seasons (summer,
  * turning, autumn's peak, winter) */
@@ -121,7 +125,7 @@ export const SHROOMS = [
   { name: 'bonnets', size: [1.7, 2.1], troop: 2, seasons: [0.4, 1, 1, 0.7] },
   { name: 'ghost', size: [1.8, 2.2], troop: 2, seasons: [0.3, 1, 1, 0.4] },
 ].map((s) => {
-  const grow = sequences[`life-${s.name}.grow` as keyof typeof sequences] as GrowthFrame[];
+  const grow = (sequences[`life-${s.name}.grow` as keyof typeof sequences] as GrowthFrame[]).filter((f) => !SKIP.includes(f));
   const decay = sequences[`life-${s.name}.decay` as keyof typeof sequences] as GrowthFrame[];
   return { ...s, size: s.size as [number, number], grow, decay, reach: reachOf([...grow, ...decay]) };
 });
