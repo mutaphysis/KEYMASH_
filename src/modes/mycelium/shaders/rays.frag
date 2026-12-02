@@ -17,6 +17,7 @@
 in vec2 vWorld;
 
 uniform float uRayLayer; // the shade map's sun shafts tile (slice.ts SHADE_RAYS)
+uniform float uRayLight; // their share of the light: fainter from dusk on, in rain and snow (layers/rays.ts rayLight)
 
 out vec4 o;
 
@@ -54,7 +55,7 @@ void main() {
   float beam = smoothstep(0.5, 0.8, vnoise(vec2(u / RAY_FAR_GAP, t * 0.006)));
   beam *= (0.7 + 0.4 * fbm(vec2(u / 160.0, t * 0.015)));
   beam *= smoothstep(-100.0, 900.0, q.y);
-  o = vec4(sunColour() * bright * RAY_FAR_LIGHT * beam, 0.0);
+  o = vec4(sunColour() * bright * RAY_FAR_LIGHT * beam, 0.0) * uRayLight;
 }
 #else
 void main() {
@@ -110,6 +111,6 @@ void main() {
 
   float bright = uSunStrength * mix(1.0, RAY_MOON, uNight);
   vec3 light = sunColour() * bright * (beam * RAY_BEAM + dust + RAY_POOL * sun * pool * streak);
-  o = vec4(light, RAY_DIM * bright * (1.0 - open) * under);
+  o = vec4(light, RAY_DIM * bright * (1.0 - open) * under) * uRayLight;
 }
 #endif

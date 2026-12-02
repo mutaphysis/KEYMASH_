@@ -8,9 +8,23 @@
 // tile (slice.ts) as the sun moves. None without a sun: thick cloud puts them out; by night they are the moon's,
 // faint and cool.
 import type { Anchor, DrawCtx, Layer, LayerKind, RGBA, WireMaterial } from '../layer';
+import type { Climate } from '../climate';
+import { smoothstep } from '../ease';
 import { SHADE_RAYS } from '../slice';
 
 const WIRE: RGBA = [1, 0.85, 0.5, 0.9];
+
+// how much fainter the shafts are (user, 2 Dec): from dusk on and by night (they stood out too bright against the dark
+// air), in rain all of it (the falling drops and the grey take the light), in snow a little less
+const RAY_DUSK = 0.25;
+const RAY_RAIN = 1;
+const RAY_SNOW = 0.7;
+
+/** the shafts' share of their light, 0 … 1, in this climate */
+export function rayLight(c: Climate): number {
+  const dusk = 1 - RAY_DUSK * smoothstep(0.2, 0.55, c.night);
+  return Math.max(0, dusk * (1 - RAY_RAIN * c.rain) * (1 - RAY_SNOW * c.snow));
+}
 
 /** nothing to share: the beams are made of the sun and the canopy */
 export class RaysKind implements LayerKind {
@@ -36,9 +50,10 @@ class RaysLayer implements Layer {
   }
 
   draw(at: Anchor, ctx: DrawCtx): void {
-    if (ctx.climate.sun.strength <= 0) return;
-    if (at === 'far') ctx.p.raysFar.use(ctx.common, {});
-    else ctx.p.rays.use(ctx.common, { uRayLayer: SHADE_RAYS });
+    const light = rayLight(ctx.climate);
+    if (ctx.climate.sun.strength <= 0 || light <= 0) return;
+    if (at === 'far') ctx.p.raysFar.use(ctx.common, { uRayLight: light });
+    else ctx.p.rays.use(ctx.common, { uRayLayer: SHADE_RAYS, uRayLight: light });
     ctx.gl.bindVertexArray(ctx.empty);
     ctx.gl.drawArrays(ctx.gl.TRIANGLES, 0, 3);
     this.draws++;
