@@ -172,7 +172,7 @@ The whole text seeds the ground. The same text always gives the same ground; any
   on the forest's one wind, swinging from side to side like a pendulum (gliding at the ends of each swing, dropping
   through the middle) or tumbling over and over; under a turning maple a seed spins down. In its tree's kind of
   leaves, a little further into the season than its crown, its back paler. The season decides how many: a few in
-  summer, a flurry in autumn, the last dry ones in winter; each gust shakes more loose, a storm many more, racing
+  summer, a flurry in autumn, the last dry ones in winter, none while it snows or snow lies (user, 2 Dec: the crowns don't go bare yet, F16); each gust shakes more loose, a storm many more, racing
   sideways. Rain knocks them down faster, swinging less, and they lie wet and dark. Some fall behind the trunks, some
   in front, one in 25 close to the eye, big and out of focus. Lit like the crowns' leaves (by night the moon's light).
   What lands settles into the moss over a moment (turning flat, into the floor's light), lies there 20–45 s, its

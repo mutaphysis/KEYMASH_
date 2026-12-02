@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { hash, mulberry32 } from '../src/lang/rng';
 import { readClimate, settled } from '../src/modes/mycelium/climate';
-import { FALL_MAX, Fall, type FallAir, type Spawn } from '../src/modes/mycelium/fall';
+import { FALL_MAX, Fall, fallShare, type FallAir, type Spawn } from '../src/modes/mycelium/fall';
 import { readWords } from '../src/modes/mycelium/lexicon';
 
 const world = (src: string) => ({ words: readWords(src), stream: (name: string) => mulberry32(hash(src) ^ hash(name)) });
@@ -77,4 +77,21 @@ test('no crowns, no leaves', () => {
   f.reset([], 1, a, floor, false);
   f.step(1, a, floor);
   expect(f.leaves.length).toBe(0);
+});
+
+test('no leaves let go while it snows or snow lies, neither near nor far; those lying lie on', () => {
+  const winter = air('winter in the woods', 3);
+  expect(winter.snow + winter.pack).toBe(0);
+  expect(shed(winter)).toBeGreaterThan(0);
+  expect(fallShare(winter)).toBeGreaterThan(0);
+  const snowing = air('snow in the woods', 3);
+  expect(snowing.snow).toBeGreaterThan(0);
+  expect(shed(snowing)).toBe(0);
+  expect(fallShare(snowing)).toBe(0);
+  // snow lying from a fall that has stopped: still none
+  expect(shed({ ...winter, pack: 0.6 })).toBe(0);
+  // a dusting under SNOW_STOP: some, fewer
+  const dusting = shed({ ...winter, pack: 0.05 });
+  expect(dusting).toBeGreaterThan(0);
+  expect(dusting).toBeLessThan(shed({ ...winter }));
 });
