@@ -12,6 +12,7 @@
 #include "env.glsl"
 #include "shademap.glsl"
 #include "floorat.glsl"
+#include "camera.glsl"
 
 in vec2 vWorld;
 
@@ -27,7 +28,35 @@ const float RAY_MOON = 3.0;    // by night the beams this much brighter against 
 const float RAY_DUST = 9.0;    // the dust's grid in the world (view units): about one mote in six cells
 const float RAY_MOTE = 0.9;    // a mote's radius (view units: 2–3 mm)
 const float RAY_HOLE = 220.0;  // the leaf holes' beams are about this far apart along the light (view units)
+// FAR: how deep the far beams stand (the forest 1, the far rows 2 … 6): a pan moves them a third as far as the forest.
+// Fixed, not coming closer on a journey (uForward): the next slice takes over mid-flight, the beams must not jump there
+const float RAY_FAR = 3.0;
+const float RAY_FAR_GAP = 900.0;  // FAR: the beams about this far apart along the light, at their depth (view units)
+const float RAY_FAR_LIGHT = 0.3;  // FAR: how bright, against the sun
 
+#ifdef FAR
+// The far beams: the far woods' air lit, a few wide beams along the light, slowly opening and closing, brightest high
+// up, fading toward the far floors. No canopy is known that far off. Added over the far rows (the air between them and
+// us is what shines): drawn behind them, the trunks' tops, fading into the sky as it was before the beams, showed as
+// cut blocks against the lit air (user, 2 Dec). Part of the slice's background (layers/rays.ts), so they shine on
+// through a journey.
+void main() {
+  float bright = uSunStrength * mix(1.0, RAY_MOON, uNight);
+  if (bright <= 0.0) {
+    o = vec4(0.0);
+    return;
+  }
+  // where p lies at the beams' depth: the camera's centre stays, the rest spreads out RAY_FAR times
+  vec2 q = uCam.xy + (vWorld - uCam.xy) * RAY_FAR;
+  float slant = -uSunDir.x / max(uSunDir.y, 0.2);
+  float t = uWindTime;
+  float u = q.x + slant * q.y;
+  float beam = smoothstep(0.5, 0.8, vnoise(vec2(u / RAY_FAR_GAP, t * 0.006)));
+  beam *= (0.7 + 0.4 * fbm(vec2(u / 160.0, t * 0.015)));
+  beam *= smoothstep(-100.0, 900.0, q.y);
+  o = vec4(sunColour() * bright * RAY_FAR_LIGHT * beam, 0.0);
+}
+#else
 void main() {
   vec2 p = vWorld;
   // taken before anything returns: a derivative needs every pixel of a quad
@@ -83,3 +112,4 @@ void main() {
   vec3 light = sunColour() * bright * (beam * RAY_BEAM + dust + RAY_POOL * sun * pool * streak);
   o = vec4(light, RAY_DIM * bright * (1.0 - open) * under);
 }
+#endif

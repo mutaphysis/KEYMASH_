@@ -77,6 +77,8 @@ const PROGRAMS = {
   flakes: ['screen.vert', 'flakes.frag'],
   // sun shafts through the canopy, behind every leaf and trunk (layers/rays.ts)
   rays: ['screen.vert', 'rays.frag'],
+  // and far beams in the far woods' air, over the far rows: parallax, and on through a journey
+  raysFar: ['screen.vert', 'rays.frag', 'FAR'],
   // fireflies by night, six vertices a fly, no buffers (layers/fireflies.ts)
   firefly: ['firefly.vert', 'firefly.frag'],
   // slice.ts: bakes a layer of the shade map (full screen over the world)

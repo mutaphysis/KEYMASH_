@@ -235,8 +235,9 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     `OVER` round each curve) built per forest; `journey()` the near flakes on no floor. Listed before the fog and the
     plants, so the veils and the mushrooms come over the floor's pack.
   - `rays.ts` — `RaysKind` at `air.back`: the sun shafts (rays.frag), full screen, `uRayLayer` the shade map's
-    `SHADE_RAYS` tile slice.ts bakes (`crownBeams`, the sun's own lean, again alone at `RERAY`); not drawn without a
-    sun.
+    `SHADE_RAYS` tile slice.ts bakes (`crownBeams`, the sun's own lean, again alone at `RERAY`); and at `far`, over
+    the far rows, the far beams (`raysFar`, rays.frag `FAR`: `RAY_FAR` deep, background, so on through a journey);
+    not drawn without a sun.
   - `rain.ts` — `RainKind` at `sky` (far streaks, `rainFar`), `air.back` (streaks into the moss, drips, veil) and
     `air.front` (the nearest streaks, splashes): rain.frag, `uPart` the pass; the slant `slantAt` at `FALL`, eased
     once a frame; `journey()` draws the streaks and veil on no floor while a journey shows no forest whole.
