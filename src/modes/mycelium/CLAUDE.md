@@ -116,7 +116,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   plants along the floor (clear of trunks by `TRUNK_CLEAR`, each claiming its foot: 'plant'), a few smaller on the
   hill where it clears the floor by `HILL_CLEAR`; per plant its sway, phase, `turns` (how far it browns: `browned`
   of the live season) and `summer` (gone in winter: `summerShows`). `readShrooms(r, rises, season, surface, x0, x1)`
-  → `Shroom[]`: per rise (by `FRUITS` of the season) a troop of one `SHROOMS` kind (weighed by its seasons), its
+  → `Shroom[]`: per rise (by `FRUITS` of the season) a troop of one `SHROOMS` kind (weighed by its seasons; a made-up one, `rare`, `RARE` as likely; the library's
+  frames that step back as it grows left out: `SKIP`), its
   first `FRUIT_LAG` after the rise's birth, clear of trunk feet and (its widest picture, `reach`, wandered `WANDER` aside) `SHROOM_EDGE` inside the world's sides, each claiming its foot ('mushroom'); `lifeAt(m, t,
   still)` its life on its slice's clock (`GROW`, hold, `DECAY`, gone, again `WANDER` aside); `fruited` the share
   whose first one is up. `PLANTS_MAX`, `SHROOMS_MAX` size the layer's buffer.

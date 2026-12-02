@@ -110,20 +110,38 @@ const CLUMPS: Kind[][] = [
   ],
 ];
 
-/** frames of the library's life sequences left out: the inkcap's 04 has its cap flared open at the rim, 05 closed
- * again (user, 2 Dec: a weird step where its sides open, then close) */
-const SKIP: readonly string[] = ['life-inkcap/04'];
+/** frames of the library's life sequences left out, each a step back as it grows: the inkcap's 04 has its cap flared
+ * open at the rim, 05 closed again (user, 2 Dec: a weird step where its sides open, then close); the amethyst's 06 a
+ * smaller, upturned cap between two domed ones; the corkscrew's 04 a wide loop between two tight ones; the bonnets' 01
+ * two buttons after three */
+const SKIP: readonly string[] = ['life-inkcap/04', 'life-amethyst/06', 'life-corkscrew/04', 'life-bonnets/01'];
+
+/** how much less often than the wood's own a made-up kind fruits (`rare`): a troop of one now and then, about one
+ * forest in four (user, 2 Dec: more mushrooms, and rare fantasy ones) */
+export const RARE = 0.04;
 
 /** the mushrooms: their life sequences in the mushrooms atlas (grow: button to open cap; decay: open cap to rot), how
- * much larger they are drawn, how many stand in a troop at most, and how likely each fruits in the seasons (summer,
- * turning, autumn's peak, winter) */
+ * much larger they are drawn, how many stand in a troop at most, how likely each fruits in the seasons (summer,
+ * turning, autumn's peak, winter), and whether it is made up (`rare`: RARE as likely). Every life is packed at the
+ * same 0.5 view units a texel, so the sizes are the kinds' own */
 export const SHROOMS = [
-  { name: 'amanita', size: [1.3, 1.7], troop: 3, seasons: [0.3, 1, 1, 0] },
-  { name: 'porcini', size: [1.4, 1.8], troop: 3, seasons: [0.6, 1, 0.8, 0] },
-  { name: 'parasol', size: [1.15, 1.45], troop: 2, seasons: [0.4, 1, 0.6, 0] },
-  { name: 'inkcap', size: [1.5, 1.9], troop: 4, seasons: [0.5, 1, 1, 0.5] },
-  { name: 'bonnets', size: [1.7, 2.1], troop: 2, seasons: [0.4, 1, 1, 0.7] },
-  { name: 'ghost', size: [1.8, 2.2], troop: 2, seasons: [0.3, 1, 1, 0.4] },
+  { name: 'amanita', size: [1.3, 1.7], troop: 3, seasons: [0.3, 1, 1, 0], rare: false },
+  { name: 'porcini', size: [1.4, 1.8], troop: 3, seasons: [0.6, 1, 0.8, 0], rare: false },
+  { name: 'parasol', size: [1.15, 1.45], troop: 2, seasons: [0.4, 1, 0.6, 0], rare: false },
+  { name: 'inkcap', size: [1.5, 1.9], troop: 4, seasons: [0.5, 1, 1, 0.5], rare: false },
+  { name: 'bonnets', size: [1.7, 2.1], troop: 2, seasons: [0.4, 1, 1, 0.7], rare: false },
+  { name: 'ghost', size: [1.8, 2.2], troop: 2, seasons: [0.3, 1, 1, 0.4], rare: false },
+  // the amethyst deceiver and the chanterelle (the library's imports)
+  { name: 'amethyst', size: [1.6, 2], troop: 4, seasons: [0.3, 1, 1, 0.2], rare: false },
+  { name: 'chanterelle', size: [1.6, 2], troop: 3, seasons: [0.8, 1, 0.6, 0], rare: false },
+  // made up: a corkscrew that uncoils, one with an eye that opens, a jellyfish with trailing threads, a pagoda of caps,
+  // a skull, a unicorn's horn
+  { name: 'corkscrew', size: [1.4, 1.7], troop: 2, seasons: [0.5, 1, 1, 0.3], rare: true },
+  { name: 'eye', size: [1.5, 1.8], troop: 1, seasons: [0.5, 1, 1, 0.3], rare: true },
+  { name: 'jellyfish', size: [1.5, 1.8], troop: 2, seasons: [0.5, 1, 1, 0.3], rare: true },
+  { name: 'pagoda', size: [1.25, 1.5], troop: 1, seasons: [0.5, 1, 1, 0.3], rare: true },
+  { name: 'skull', size: [1.6, 1.9], troop: 1, seasons: [0.3, 1, 1, 0.5], rare: true },
+  { name: 'unicorn', size: [1.4, 1.7], troop: 1, seasons: [0.6, 1, 0.8, 0.2], rare: true },
 ].map((s) => {
   const grow = (sequences[`life-${s.name}.grow` as keyof typeof sequences] as GrowthFrame[]).filter((f) => !SKIP.includes(f));
   const decay = sequences[`life-${s.name}.decay` as keyof typeof sequences] as GrowthFrame[];
@@ -261,8 +279,9 @@ export function readShrooms(
   for (const rise of order) {
     if (shrooms.length >= SHROOMS_MAX) break;
     if (r() >= fruits) continue;
-    // a kind of the season: weighed by how likely each fruits now (in deep winter some kinds don't)
-    const weights = SHROOMS.map((k) => bySeason(k.seasons, season));
+    // a kind of the season: weighed by how likely each fruits now (in deep winter some kinds don't), a made-up one
+    // RARE as likely
+    const weights = SHROOMS.map((k) => bySeason(k.seasons, season) * (k.rare ? RARE : 1));
     const sum = weights.reduce((s, w) => s + w, 0);
     if (sum <= 0) continue;
     let pick = r() * sum;
