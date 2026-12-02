@@ -140,7 +140,9 @@ The whole text seeds the ground. The same text always gives the same ground; any
   roots (the first after about 8–12 s). Each swells into a pale cord near its top and
   fine threads climb off its top stretch toward the moss, in sight right up to it; in the seconds before its
   mushroom comes up, light builds up along the cord, beads running up it ever faster and brighter, a flash as the
-  mushroom breaks the moss, then a quiet flow into it. The net grows for about 25–35 s; how much of it
+  mushroom breaks the moss, then a quiet flow into it. Where no mushroom comes up (the season, a trunk's foot in the
+  way), the cord fades out about 20 cm under the moss and its fine threads don't show: nothing there looks as if it
+  were about to fruit. The net grows for about 25–35 s; how much of it
   has grown, and whether it has fruited, is what tells the forest when to move on (integration.md §9).
 - **The undergrowth** (mycelium/15-undergrowth): clumps out of the moss every 75–170 cm along the floor (now and then
   a bare stretch), each of one kind and 1–6 plants, the biggest in its middle, smaller ones around it: a fern brake

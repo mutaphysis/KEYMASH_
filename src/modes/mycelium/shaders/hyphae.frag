@@ -56,6 +56,10 @@ const float CLIMB_RUN = 0.6;
 const float CLIMB_RUSH = 4.0;
 const float CLIMB_LONG = 0.3;
 const float FEED = 0.4;
+/** a rise that doesn't fruit: nothing of it within BARREN_TOP view units under the moss (its knot reaches about 75
+ * down: hyphae.ts KNOT_FROM under the cord's top), fading in over the next BARREN_FADE (most of the cord's swell) */
+const float BARREN_TOP = 80.0;
+const float BARREN_FADE = 120.0;
 /** how fast a fresh strand's glow dies down and a mushroom's flash fades (per second), and how many seconds a growing
  * tip stays bright */
 const float FRESH_DECAY = 0.9;
@@ -119,10 +123,12 @@ void main() {
   // out of the moss above, into the dark deep down (dim, never gone: the loose strands below the net stay in sight);
   // in from the strand's start where it fades in at all (softly where it leaves a root; a fork is joined, none)
   // a cord and its knot right up under the moss: they are where the net comes up. Only where a mushroom does come up:
-  // a rise that doesn't fruit (the season, a trunk's foot in the way) fades into the moss like any strand, so nothing
-  // stands there as if one were coming
+  // a rise that doesn't fruit (the season, a trunk's foot in the way) fades out well under the moss, its knot and the
+  // cord's swollen top with it, so nothing stands there as if one were coming (the knot read as a bud that never
+  // opened: user, 2 Dec)
   float fade = (fruit >= 0.0 ? smoothstep(vMoss - 25.0, vMoss + 5.0, vDepth) : smoothstep(vMoss - 20.0, vMoss + 50.0, vDepth)) *
     mix(1.0, 0.55, smoothstep(300.0, 850.0, vDepth));
+  if (ri >= 0 && fruit < 0.0) fade *= smoothstep(vMoss + BARREN_TOP, vMoss + BARREN_TOP + BARREN_FADE, vDepth);
   if (vLead > 0.0) fade *= smoothstep(0.0, vLead, vAlong);
   float a = clamp(thread + fuzz, 0.0, 1.0) * fade * 0.85;
   Surface s = surface(vec4(uThread * a, a), SOIL, vWorld, vDepth, px);
