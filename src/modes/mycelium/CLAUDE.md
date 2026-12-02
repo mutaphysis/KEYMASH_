@@ -339,7 +339,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   within `FOLLOW_R` of where it looks, `FOLLOW_ZOOM`) → `net` (the grown net's middle, `NET_ZOOM`, `NET_DEEPEN`
   deeper; `NET_LEAST` s at least, `NET_HOLD` without a bloom) → `bloom` (a mushroom coming up from `BLOOM_FROM` to
   `BLOOM_TILL`, nearest the net's middle, else the latest after the follow shot; `BLOOM_LEAD` before it, through its
-  `GROW`) → `tour` (mushrooms up by then and the floor's plants, nearest next, `TOUR_APART` apart, `TOUR_HOLD` each).
+  `GROW`) → `tour` (mushrooms up by then and the floor's plants, nearest next, `TOUR_APART` apart and `TOUR_EDGE` off the world's sides, back and forth from the bloom's, `TOUR_HOLD` each).
   `slice.ts` makes one per slice (`story`). `test/story.test.ts` (four forests).
 - `ease.ts` — the one easing the mode's animations share: `smooth(k)`, `smoothstep(a, b, x)`, `ramp(t, start, dur)`
   (eased, clamped). The director's journey, a mushroom's frames (`lifeAt`) and a tree's season use it; a new

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { heightAt, readGround, WORLD } from '../src/modes/mycelium/ground';
 import { HYPHA_STRIDE } from '../src/modes/mycelium/hyphae';
-import { BLOOM_FROM, BLOOM_LEAD, BLOOM_TILL, FOLLOW, Story, sightsOf } from '../src/modes/mycelium/story';
+import { BLOOM_FROM, BLOOM_LEAD, BLOOM_TILL, FOLLOW, Story, TOUR_EDGE, sightsOf } from '../src/modes/mycelium/story';
 import type { Shot, ShotName } from '../src/modes/mycelium/story';
 import { GROW } from '../src/modes/mycelium/undergrowth';
 import { HYPHAE, MUSHROOMS, partOf } from '../src/modes/mycelium/world';
@@ -80,4 +80,17 @@ test('the same slice tells the same story', () => {
   const a = shots(TEXTS[0]!).at;
   const b = shots(TEXTS[0]!).at;
   expect(b).toEqual(a);
+});
+
+test.each(TEXTS)('%s: the tour keeps off the world sides and goes back and forth, never across the world in one go', (src) => {
+  const { at } = shots(src);
+  const tour = at.filter((s) => s.name === 'tour').map((s) => s.x);
+  for (const x of tour) {
+    expect(x).toBeGreaterThanOrEqual(WORLD.x0 + TOUR_EDGE);
+    expect(x).toBeLessThanOrEqual(WORLD.x1 - TOUR_EDGE);
+  }
+  // each move is to a neighbouring stop along the floor
+  const stops = [...new Set(tour)].sort((a, b) => a - b);
+  const gap = Math.max(0, ...stops.slice(1).map((x, i) => x - stops[i]!));
+  for (let i = 1; i < tour.length; i++) expect(Math.abs(tour[i]! - tour[i - 1]!)).toBeLessThanOrEqual(gap + 1e-6);
 });

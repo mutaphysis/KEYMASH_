@@ -13,7 +13,7 @@
 //            while, until the journey
 //
 // A forest without mushrooms skips the bloom; one without a net (no points) starts with the tour.
-import { heightAt } from './ground';
+import { heightAt, WORLD } from './ground';
 import type { Ground } from './ground';
 import { HYPHA_STRIDE } from './hyphae';
 import type { Hyphae } from './hyphae';
@@ -61,6 +61,8 @@ const ABOVE = 0.18;
 export const TOUR_ZOOM = 1.4;
 export const TOUR_HOLD = 6;
 const TOUR_APART = 240;
+/** how far from the world's sides a stop stands at the least: half the widest view at TOUR_ZOOM (21:9) and some */
+export const TOUR_EDGE = 560;
 
 /** what the story reads of a slice */
 interface Sights {
@@ -186,22 +188,31 @@ export class Story {
   private tour(age: number, from: number): Shot {
     const s = this.sights;
     if (!this.stops) {
-      // what stands on the floor then: the mushrooms come up by then, the floor's plants (the hill's stand behind)
-      const xs = [...s.shrooms.filter((m) => lifeAt(m, age, false)).map((m) => m.x), ...s.plants.filter((p) => !p.hill).map((p) => p.x)];
-      // nearest next, from the bloom's mushroom (or the world's middle)
-      let at = this.bloom?.x ?? 0;
-      const left = [...xs];
-      this.stops = [];
-      while (left.length) {
-        let best = 0;
-        for (let i = 1; i < left.length; i++) if (Math.abs(left[i]! - at) < Math.abs(left[best]! - at)) best = i;
-        const next = left.splice(best, 1)[0]!;
-        // TOUR_APART on from the last stop (the first from the bloom's mushroom): a pan over, not a nudge
-        if (Math.abs(next - at) < TOUR_APART) continue;
-        this.stops.push(next);
-        at = next;
-      }
-      if (!this.stops.length) this.stops.push(this.bloom?.x ?? 0);
+      // what stands on the floor then: the mushrooms come up by then, the floor's plants (the hill's stand behind), not
+      // within TOUR_EDGE of the world's sides (the camera can't stand over them: it sat pressed against the side, user,
+      // 2 Dec), along the floor TOUR_APART apart at the least
+      const lo = WORLD.x0 + TOUR_EDGE;
+      const hi = WORLD.x1 - TOUR_EDGE;
+      const xs = [...s.shrooms.filter((m) => lifeAt(m, age, false)).map((m) => m.x), ...s.plants.filter((p) => !p.hill).map((p) => p.x)]
+        .filter((x) => x >= lo && x <= hi)
+        .sort((a, b) => a - b);
+      const stops: number[] = [];
+      for (const x of xs) if (!stops.length || x - stops.at(-1)! >= TOUR_APART) stops.push(x);
+      const start = this.bloom?.x ?? 0;
+      if (!stops.length) stops.push(Math.min(hi, Math.max(lo, start)));
+      // back and forth along them (going round from one end to the other was a pan across the whole world), from the
+      // one nearest the bloom's mushroom a step on, toward the side with more of them
+      let i = 0;
+      for (let k = 1; k < stops.length; k++) if (Math.abs(stops[k]! - start) < Math.abs(stops[i]! - start)) i = k;
+      const up = stops.length - 1 - i >= i;
+      if (Math.abs(stops[i]! - start) < TOUR_APART && stops.length > 1) i += up ? 1 : -1;
+      const n = stops.length;
+      const loop = Math.max(1, 2 * (n - 1));
+      const t0 = up ? i : (loop - i) % loop;
+      this.stops = Array.from({ length: loop }, (_, k) => {
+        const t = (t0 + k) % loop;
+        return stops[t < n ? t : loop - t]!;
+      });
     }
     const stop = this.stops[Math.floor(Math.max(0, age - from) / TOUR_HOLD) % this.stops.length]!;
     return { name: 'tour', x: stop, y: s.floorAt(stop), zoom: TOUR_ZOOM, lift: ABOVE };

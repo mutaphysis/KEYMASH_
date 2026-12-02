@@ -186,7 +186,7 @@ story until a hand moves it (a drag, a scroll, a pinch: then it is the hand's un
 of the spores, then along the hyphae as they grow (12 s), zoomed out over the net as it reaches and joins the trees'
 roots, panning slowly deeper, then up and in, above ground, to a mushroom just before it comes up (one from 21 s on,
 the nearest to the net's middle), staying while it grows, then a tour above ground from mushroom to mushroom and the
-plants, each held 6 s, until the journey; the next forest tells it again. It glides from shot to shot on two springs
+plants, each held 6 s, back and forth and clear of the world's sides (it got stuck against them), until the journey; the next forest tells it again. It glides from shot to shot on two springs
 one after the other (`CAM_SPRING`), so a new shot is never a cut and a turn never a kink. With reduced motion the
 camera stays where it is.
 
