@@ -94,12 +94,23 @@ const SWELL_FADE = 0.25;
 const SWELL_KEEP = 3;
 /** a note this loud swells the light to 1 */
 const SWELL_VEL = 0.5;
+/** where the light's bands part (MIDI): the bass (the left hand's roots) under LOW, the tune from HIGH up */
+const LOW = 50;
+const HIGH = 69;
+/** a mushroom's answer: its chord's tones rolled up from here (MIDI), this far apart (s), this loud, held this long */
+const ANSWER_FROM = 74;
+const ANSWER_ROLL = 0.09;
+const ANSWER_VEL = 0.26;
+const ANSWER_HOLD = 2.5;
 
 export class Music {
   /** the music's level (the mood's), into the felt and the room */
   readonly level: GainNode;
-  /** the notes scheduled, for the light (swell): when each starts on the audio clock, and how loud */
-  private onsets: { t: number; vel: number }[] = [];
+  /** the notes scheduled, for the light (swell): when each starts on the audio clock, how loud, its band (0 bass,
+   * 1 middle, 2 high) */
+  private onsets: { t: number; vel: number; band: number }[] = [];
+  /** the bars scheduled: when each starts and ends on the audio clock, its chord's tones (a mushroom's answer) */
+  private bars: { t0: number; t1: number; tones: number[] }[] = [];
   private set: SampleSet | null = null;
   private piece: Piece | null = null;
 
@@ -158,21 +169,41 @@ export class Music {
 
   private note(s: Sampler, t: number, midi: number, dur: number, vel: number, hand: 'lh' | 'rh'): void {
     s.noteOn(midi, vel, t, hand === 'lh' ? -0.2 : 0.15).release(t + dur);
-    this.onsets.push({ t, vel });
+    // kept in time order (an answer may come between notes scheduled ahead)
+    let i = this.onsets.length;
+    while (i > 0 && this.onsets[i - 1]!.t > t) i--;
+    this.onsets.splice(i, 0, { t, vel, band: midi < LOW ? 0 : midi < HIGH ? 1 : 2 });
   }
 
   /** the notes as light at audio time `heard` (what is coming out of the speakers now): each a swell that rises in a
-   * moment and dies away, louder notes more (0 … 1.5) */
-  swell(heard: number): number {
+   * moment and dies away, louder notes more; into `out` per band (bass, middle, high) and all of them (0 … 1.5 each) */
+  swell(heard: number, out: Float32Array): void {
     while (this.onsets.length && this.onsets[0]!.t < heard - SWELL_KEEP) this.onsets.shift();
-    let sum = 0;
+    out.fill(0);
     for (const n of this.onsets) {
       const dt = heard - n.t;
       if (dt < 0) break;
-      sum += (n.vel / SWELL_VEL) * (1 - Math.exp(-dt / SWELL_RISE)) * Math.exp(-dt / SWELL_FADE);
+      const s = (n.vel / SWELL_VEL) * (1 - Math.exp(-dt / SWELL_RISE)) * Math.exp(-dt / SWELL_FADE);
+      out[n.band]! += s;
+      out[3]! += s;
     }
     // a soft ceiling: chords and quick runs swell more, never without end
-    return 1.5 * (1 - Math.exp(-sum / 1.5));
+    for (let k = 0; k < 4; k++) out[k] = 1.5 * (1 - Math.exp(-out[k]! / 1.5));
+  }
+
+  /** a mushroom comes up at audio time t: the piano answers with the chord sounding then, its tones rolled up high
+   * and held, softly (no answer between pieces: no bar sounds then) */
+  answer(t: number): void {
+    const p = this.piece;
+    const bar = this.bars.find((b) => b.t0 <= t && t < b.t1);
+    if (!p || !bar) return;
+    // fifth, root, third, ninth, rising from ANSWER_FROM
+    let m = ANSWER_FROM - 1;
+    [2, 0, 1, 4].forEach((k, i) => {
+      const pc = bar.tones[k]! % 12;
+      m += 1 + ((((pc - m - 1) % 12) + 12) % 12);
+      this.note(p.sampler, t + ANSWER_ROLL * i, m, ANSWER_HOLD - ANSWER_ROLL * i, ANSWER_VEL - 0.02 * i, 'rh');
+    });
   }
 
   /** the tempo playing (bpm), or null while no piece is */
@@ -195,6 +226,8 @@ export class Music {
       for (const e of bar.pedal) p.sampler.pedal(e.down, t + e.beat * spb);
       for (const n of bar.notes) this.note(p.sampler, t + n.beat * spb, n.midi, n.dur * spb, n.vel, n.hand);
       p.next = t + bar.beats * spb;
+      this.bars.push({ t0: t, t1: p.next, tones: bar.tones });
+      while (this.bars.length && this.bars[0]!.t1 < now - 1) this.bars.shift();
     }
   }
 
@@ -209,8 +242,9 @@ export class Music {
   private end(p: Piece): void {
     const t = this.ctx.currentTime;
     p.sampler.cancel(t);
-    // the cancelled notes never sound: no light for them either
+    // the cancelled notes never sound: no light for them either, and no answer in a bar that won't come
     this.onsets = this.onsets.filter((n) => n.t <= t);
+    this.bars = this.bars.filter((b) => b.t0 <= t);
     p.sampler.hush(t, RING);
     setTimeout(() => p.out.disconnect(), (RING + 1) * 1000);
   }

@@ -133,6 +133,8 @@ export interface Bar {
   notes: Note[];
   pedal: { beat: number; down: boolean }[];
   chord: string;
+  /** its chord's root, third, fifth, seventh and ninth (MIDI, about octave 4) */
+  tones: number[];
   /** where in the phrase: 0 … 7 */
   index: number;
   /** which section of the song: A, B, or the last A varied (A2) */
@@ -480,6 +482,7 @@ export class Composer {
         { beat: 3.92, down: false },
       ],
       chord: this.chordName(deg),
+      tones: this.chordSteps(deg).map((s) => this.stepMidi(s)),
       index,
       section: L.section,
       family: L.m.family,

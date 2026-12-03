@@ -33,6 +33,7 @@ flat in float vRise;
 uniform float uGrow;  // seconds the net has been growing: points born later aren't there yet
 uniform float uPulse; // how bright the pulses are (0 with reduced motion)
 uniform float uBeat;  // the piano's notes as heard (0 … about 1.5, layer.ts PianoLight): the beads swell with them
+uniform vec3 uBands;  // the same per band: bass, middle, high (the thick cords, the middling strands, the fine threads)
 uniform float uRun;   // periods the beads have run (at the music's pace, one a bar: layer.ts PianoLight)
 uniform vec3 uThread; // the threads' colour
 uniform vec3 uGlow;   // the glow's colour
@@ -48,6 +49,11 @@ const float BEAD_LONG = 0.14;
 const float BEAT_BRIGHT = 1.4;
 const float BEAT_LONG = 0.6;
 const float BEAT_WIDE = 0.8;
+/** how much of a bead's swell is its own band's (by its strand's width), the rest everyone's; and the widths where the
+ * bands part (view units: half the strands are under 0.6, a tenth over 1, the cords and the links) */
+const float OWN_BAND = 0.7;
+const vec2 FINE = vec2(0.55, 0.75);
+const vec2 THICK_CORD = vec2(0.85, 1.2);
 /** a link's beads: their period along it (view units), speed (periods a second), length (share of a period) */
 const float SAP = 120.0;
 /** a link's sap: its periods per period of the strands' beads (uRun) */
@@ -105,13 +111,17 @@ void main() {
   // beads of light running outward, some strands at a time
   float run = vArc / BEAD - uRun + vSeed * 13.0;
   float wave = fract(run);
-  // the piano's notes: the beads swell with them, brighter and longer
-  float pulse = uPulse * swell(wave, BEAD_LONG * (1.0 + BEAT_LONG * uBeat)) * (1.0 + BEAT_BRIGHT * uBeat);
+  // the piano's notes: the beads swell with them, brighter and longer; most with notes of their own band, the bass on
+  // the thick cords, the tune on the fine threads
+  float low = smoothstep(THICK_CORD.x, THICK_CORD.y, vWidth);
+  float high = 1.0 - smoothstep(FINE.x, FINE.y, vWidth);
+  float beat = mix(uBeat, dot(vec3(low, max(0.0, 1.0 - low - high), high), uBands), OWN_BAND);
+  float pulse = uPulse * swell(wave, BEAD_LONG * (1.0 + BEAT_LONG * beat)) * (1.0 + BEAT_BRIGHT * beat);
   pulse *= step(0.6, hash12(vec2(floor(run), vSeed * 77.0))) * (1.0 - vLink);
   // the sap: gated by the link's own arc only, so a bead crosses where its two cords met
   float flow = vArc / SAP - uRun * FLOW;
   float bead = fract(flow);
-  float sap = uPulse * vLink * swell(bead, SAP_LONG * (1.0 + BEAT_LONG * uBeat)) * (1.0 + BEAT_BRIGHT * uBeat);
+  float sap = uPulse * vLink * swell(bead, SAP_LONG * (1.0 + BEAT_LONG * beat)) * (1.0 + BEAT_BRIGHT * beat);
   sap *= 0.35 + 0.65 * step(0.3, hash12(vec2(floor(flow), 5.0)));
   // up a cord to where it fruits: from BUILD seconds before its mushroom comes up, beads run up it and out into its
   // knot, faster and brighter as the moment nears (the rush is eased in, so they never jump back); a flash as it
@@ -142,7 +152,7 @@ void main() {
   vec3 rgb = lit(s);
   // a bead's halo comes with a note, wider the stronger (within the glow's pad: hyphae.ts GLOW); without one the
   // bead is its thread's width (user, 3 Dec)
-  float beadHalo = min(uBeat, 1.0) * exp(-d * d / (vHalf * vHalf * 0.12 * (1.0 + BEAT_WIDE * uBeat)));
+  float beadHalo = min(beat, 1.0) * exp(-d * d / (vHalf * vHalf * 0.12 * (1.0 + BEAT_WIDE * beat)));
   vec3 glow = uGlow * fade * (halo * (0.1 + 0.7 * fresh) + 1.1 * pulse * beadHalo + thread * (1.4 * tip + 0.9 * pulse));
   // and a pale haze of threads too fine to see one by one, around the thicker cords
   glow += uThread * fade * halo * 0.05 * min(vWidth, 2.0);

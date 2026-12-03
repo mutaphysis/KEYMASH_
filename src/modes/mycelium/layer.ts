@@ -166,11 +166,13 @@ export interface View {
 export const BEAD_RUN = 0.25;
 
 /** what the piano plays (sound/), as light: its notes' beat as heard now, each note a swell that rises in a moment
- * and dies away (0 … 1.5, zero while nothing plays); the beads' pace (periods a second: one a bar of the music,
+ * and dies away (0 … 1.5, zero while nothing plays), all of them and per band (bass, middle, high: the thick cords,
+ * the middling strands, the fine threads swell most with their own); the beads' pace (periods a second: one a bar of the music,
  * BEAD_RUN without), and how far they have run by it (periods: the renderer adds it up, so a change of
  * pace never jumps) */
 export interface PianoLight {
   beat: number;
+  bands: Float32Array;
   rate: number;
   run: number;
 }

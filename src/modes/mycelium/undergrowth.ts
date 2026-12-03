@@ -339,6 +339,18 @@ function hashed(seed: number, n: number): number {
  * Mushroom m at `t` seconds into its slice's life: before its delay nothing, then lives one after the other, each
  * grow → stand → decay → gone a while, the next a little to the side. `still` (reduced motion): it stands grown.
  */
+/** when a mushroom's lives start between `from` and `to` (seconds of its slice's life), and where: the moments it
+ * comes up (the sound answers them) */
+export function lifeStarts(m: Shroom, from: number, to: number): { n: number; t: number; x: number }[] {
+  const out: { n: number; t: number; x: number }[] = [];
+  let t = m.delay;
+  for (let n = 0; t < to && n < 1000; n++) {
+    if (t >= from) out.push({ n, t, x: n === 0 ? m.x : m.x + (hashed(m.seed, n + 1000) * 2 - 1) * WANDER });
+    t += GROW + m.hold + DECAY + GONE[0] + (GONE[1] - GONE[0]) * hashed(m.seed, n);
+  }
+  return out;
+}
+
 export function lifeAt(m: Shroom, t: number, still: boolean): Life | null {
   const k = SHROOMS[m.kind]!;
   const grown = k.grow[k.grow.length - 1]!;

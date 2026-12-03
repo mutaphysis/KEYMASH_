@@ -13,6 +13,9 @@ export interface Listening {
   /** the director's phase, and what its camera does while the forest grows (story.ts shot names, 'hand', 'still') */
   phase: Phase;
   shot: string;
+  /** the mushrooms coming up in view: seconds from now to each (a few seconds either way), and who it is (a mushroom's
+   * life: answered once) */
+  blooms: readonly { id: string; in: number }[];
   /** the camera: the view's middle, its width (view units), and the floor's height under it */
   cam: { x: number; y: number };
   viewW: number;
@@ -54,6 +57,10 @@ const CROWNS: Record<Season, { leafy: number; dry: number; whistle: number }> = 
  * comes in softly as it lands */
 const SHOT_LEVEL: Record<string, number> = { follow: 0.6, net: 0.75, bloom: 1, tour: 1, hand: 1, still: 1 };
 const PHASE_LEVEL: Record<Phase, number> = { growing: 1, rising: 1, flying: 1, landing: 0.7 };
+/** a mushroom coming up in view: the music leans in over the seconds before (LEAN louder at most) and settles after */
+const LEAN = 0.2;
+const LEAN_BEFORE = 3.5;
+const LEAN_AFTER = 1.5;
 /** on a journey the wind comes up a little: the camera flies through it (user, 3 Dec) */
 const JOURNEY_WIND = 1.1;
 /** how far under the floor the camera's middle has to be for everything above to be muffled wholly (view units) */
@@ -77,12 +84,18 @@ export function moodOf(l: Listening): SoundMood {
     creak: clamp01(0.25 + 0.75 * storm),
   };
   const story = l.phase === 'growing' ? (SHOT_LEVEL[l.shot] ?? 1) : PHASE_LEVEL[l.phase];
+  // the nearest mushroom's moment: rising to it (eased), dying away after
+  let lean = 0;
+  for (const b of l.blooms) {
+    const u = b.in > 0 ? clamp01(1 - b.in / LEAN_BEFORE) : Math.exp(b.in / LEAN_AFTER);
+    lean = Math.max(lean, b.in > 0 ? u * u * (3 - 2 * u) : u);
+  }
   // rain and storms take the piano back, it never stops
   const weather = (1 - 0.35 * c.rain) * (1 - 0.4 * storm);
   return {
     season,
     night: clamp01(c.night),
-    music: story * weather,
+    music: story * weather * (1 + LEAN * lean),
     nature: l.phase === 'growing' ? 1 : JOURNEY_WIND,
     wind,
     muffle: clamp01((l.floorY - l.cam.y) / MUFFLE_DEPTH),

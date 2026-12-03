@@ -24,6 +24,9 @@ const WIRE: RGBA = [0.6, 1, 0.95, 0.8];
 /** the floats per point after x, depth and radius: birth, arc, seed, link, moss, lead */
 const EXTRA = HYPHA_STRIDE - 3;
 
+/** the piano's bands with reduced motion: nothing swells */
+const NO_BANDS = new Float32Array(3);
+
 export class HyphaeKind implements LayerKind {
   readonly id = 'hyphae';
   readonly anchors: readonly Anchor[] = ['soil.fungi'];
@@ -75,6 +78,7 @@ class HyphaeLayer implements Layer {
       uGrow: gentle ? 1e9 : age,
       uPulse: gentle ? 0 : 1,
       uBeat: gentle ? 0 : ctx.piano.beat,
+      uBands: gentle ? NO_BANDS : ctx.piano.bands,
       uRun: ctx.piano.run,
       uThread: THREAD,
       uGlow: LIGHT,

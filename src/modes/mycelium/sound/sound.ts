@@ -3,6 +3,7 @@
 // ground) passes a lowpass that closes as the camera goes into the soil, and snow takes the highs of everything.
 import type { AudioEngine } from '../../../engine/audio';
 import { hash } from '../../../lang/rng';
+import type { PianoLight } from '../layer';
 import { moodOf } from './mood';
 import type { Listening } from './mood';
 import { Music, loadPiano } from './music';
@@ -21,6 +22,10 @@ const SNOWED = 4000;
 const FOLLOW = 0.8;
 /** how often the music is scheduled while frames don't come (a hidden tab), ms */
 const TICK = 500;
+/** a mushroom's answer is scheduled this far ahead (seconds: within what the music has scheduled), and comes at most
+ * once in this many */
+const ANSWER_AHEAD = 1.2;
+const ANSWER_GAP = 4;
 
 interface Chain {
   ctx: AudioContext;
@@ -36,6 +41,11 @@ export class ForestSound {
   private c: Chain | null = null;
   private running = false;
   private timer: ReturnType<typeof setInterval> | undefined;
+  /** the mushrooms' lives answered (Listening.blooms ids), the piece they were answered in, and when the last was */
+  private answered = new Set<string>();
+  private answeredIn = 0;
+  private lastAnswer = -Infinity;
+  private bands = new Float32Array(4);
 
   constructor(private audio: AudioEngine) {}
 
@@ -65,7 +75,9 @@ export class ForestSound {
     const m = moodOf(l);
     const t = c.ctx.currentTime;
     // a piece per slice of a text: on a journey a bridge plays into the next forest's, which starts as it lands
-    c.music.play(hash(`${slice}\u0000${src}`), m.season, m.night, landsIn);
+    const seed = hash(`${slice}\u0000${src}`);
+    c.music.play(seed, m.season, m.night, landsIn);
+    this.answer(c, l, seed);
     c.music.tick();
     c.music.level.gain.setTargetAtTime(MUSIC * m.music, t, FOLLOW);
     c.wind?.set(m.wind);
@@ -74,18 +86,46 @@ export class ForestSound {
     c.hush.frequency.setTargetAtTime(OPEN * Math.pow(SNOWED / OPEN, m.hush), t, FOLLOW * 2);
   }
 
-  /** the piano as light, as it is heard now (0 while stopped): its notes' swell, as loud as the music plays */
-  light(): number {
-    const c = this.c;
-    if (!c || !this.running || this.audio.muted) return 0;
-    const ctx = c.ctx;
-    // the audio clock's time at the speakers now: the output timestamp's, moved on by the time since it was taken
+  /** a mushroom coming up in view: the piano answers as it does (music.ts answer), scheduled to be heard then; each
+   * life once, at most one every ANSWER_GAP seconds */
+  private answer(c: Chain, l: Listening, seed: number): void {
+    if (this.answeredIn !== seed) {
+      this.answered.clear();
+      this.answeredIn = seed;
+    }
+    const heard = this.heard(c.ctx);
+    for (const b of l.blooms) {
+      if (b.in <= 0 || b.in > ANSWER_AHEAD || this.answered.has(b.id)) continue;
+      this.answered.add(b.id);
+      const at = heard + b.in;
+      if (at - this.lastAnswer < ANSWER_GAP) continue;
+      this.lastAnswer = at;
+      c.music.answer(at);
+    }
+  }
+
+  /** the audio clock's time at the speakers now: the output timestamp's, moved on by the time since it was taken */
+  private heard(ctx: AudioContext): number {
     const ts = ctx.getOutputTimestamp?.();
-    const heard =
-      ts?.contextTime !== undefined && ts.performanceTime !== undefined
-        ? ts.contextTime + (performance.now() - ts.performanceTime) / 1000
-        : ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);
-    return c.music.swell(heard) * Math.min(1, c.music.level.gain.value / MUSIC);
+    return ts?.contextTime !== undefined && ts.performanceTime !== undefined
+      ? ts.contextTime + (performance.now() - ts.performanceTime) / 1000
+      : ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);
+  }
+
+  /** the piano as light, as it is heard now, into `out` (zero while stopped): its notes' swell, all and per band, as
+   * loud as the music plays */
+  light(out: PianoLight): void {
+    const c = this.c;
+    if (!c || !this.running || this.audio.muted) {
+      out.beat = 0;
+      out.bands.fill(0);
+      return;
+    }
+    const b = this.bands;
+    c.music.swell(this.heard(c.ctx), b);
+    const k = Math.min(1, c.music.level.gain.value / MUSIC);
+    out.beat = b[3]! * k;
+    for (let i = 0; i < 3; i++) out.bands[i] = b[i]! * k;
   }
 
   /** the beads' pace for the music playing: one a bar (periods a second; one every two beats ran too fast); null while

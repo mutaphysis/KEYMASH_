@@ -15,8 +15,9 @@ import type { Ground } from './ground';
 import { ForestRenderer } from './render';
 import { BEAD_RUN } from './layer';
 import type { Slice } from './slice';
-import { trunksOf } from './world';
+import { MUSHROOMS, partOf, trunksOf } from './world';
 import type { Stand } from './world';
+import { lifeStarts } from './undergrowth';
 import { t } from './messages';
 import { stage3d } from './theme.css';
 import type { DebugMenu } from './debug';
@@ -26,6 +27,10 @@ import { ForestSound } from './sound/sound';
 const PER_M = 375;
 /** how fast a flung camera slows down: its speed keeps this share per second */
 const GLIDE = 0.04;
+/** the mushrooms the sound hears: coming up within this many seconds either way of now, this far (view units) past
+ * the view's sides */
+const BLOOM_SPAN = [-3, 3.5] as const;
+const BLOOM_MARGIN = 80;
 
 export class ForestPlayer implements ModePlayer {
   wrap = $('stageWrap');
@@ -283,7 +288,7 @@ export class ForestPlayer implements ModePlayer {
     if (!climate || !g || !d) return;
     const cam = this.r.cam;
     this.sound.frame(
-      { climate, phase: d.phase, shot: d.shot, cam, viewW: this.r.viewW, floorY: heightAt(g, cam.x) },
+      { climate, phase: d.phase, shot: d.shot, blooms: this.blooms(), cam, viewW: this.r.viewW, floorY: heightAt(g, cam.x) },
       d.src,
       d.slice,
       d.landsIn,
@@ -291,8 +296,22 @@ export class ForestPlayer implements ModePlayer {
     // and the forest sees what it hears: the mycelium's beads swell with the piano's notes and run at its pace (eased
     // over a couple of seconds: a new piece's tempo doesn't jerk them)
     const piano = this.r.piano;
-    piano.beat = this.sound.light();
+    this.sound.light(piano);
     piano.rate += ((this.sound.beadRate() ?? BEAD_RUN) - piano.rate) * Math.min(1, dt / 2);
+  }
+
+  /** the mushrooms coming up in view around now (none with reduced motion: they stand grown), for the sound */
+  private blooms(): { id: string; in: number }[] {
+    const cur = this.r.current;
+    if (!cur || this.r.gentle) return [];
+    const age = cur.clock.age;
+    const half = this.r.viewW / 2 + BLOOM_MARGIN;
+    const out: { id: string; in: number }[] = [];
+    partOf(cur.ground, MUSHROOMS).forEach((m, i) => {
+      for (const s of lifeStarts(m, age + BLOOM_SPAN[0], age + BLOOM_SPAN[1]))
+        if (Math.abs(s.x - this.r.cam.x) < half) out.push({ id: `${i}:${s.n}`, in: s.t - age });
+    });
+    return out;
   }
 
   private loop(now: number): void {
