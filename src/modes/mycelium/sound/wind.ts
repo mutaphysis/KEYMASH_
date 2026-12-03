@@ -33,8 +33,11 @@ function rng(seed: number): () => number {
   };
 }
 
-function noiseBuffer(ctx: BaseAudioContext, sec: number, seed: number): AudioBuffer {
-  const b = ctx.createBuffer(1, Math.floor(ctx.sampleRate * sec), ctx.sampleRate);
+/** the textures' rate: noise and leaf ticks, played at any context's rate (resampled) */
+const RATE = 44100;
+
+function noiseBuffer(sec: number, seed: number): AudioBuffer {
+  const b = new AudioBuffer({ length: Math.floor(RATE * sec), sampleRate: RATE });
   const d = b.getChannelData(0);
   const r = rng(seed);
   let last = 0;
@@ -50,10 +53,10 @@ function noiseBuffer(ctx: BaseAudioContext, sec: number, seed: number): AudioBuf
  * the air, then a lull). Green leaves tick softer, longer and lower; dry ones short, sharp and high. Loops seamlessly:
  * ticks wrap round its end.
  */
-function rustleBuffer(ctx: BaseAudioContext, sec: number, density: number, dry: boolean, seed: number): AudioBuffer {
-  const rate = ctx.sampleRate;
+function rustleBuffer(sec: number, density: number, dry: boolean, seed: number): AudioBuffer {
+  const rate = RATE;
   const n = Math.floor(rate * sec);
-  const b = ctx.createBuffer(1, n, rate);
+  const b = new AudioBuffer({ length: n, sampleRate: rate });
   const d = b.getChannelData(0);
   const r = rng(seed);
   // the density's slow wander: a few smooth swells over the loop
@@ -85,6 +88,28 @@ function rustleBuffer(ctx: BaseAudioContext, sec: number, density: number, dry: 
     }
   }
   return b;
+}
+
+/** the wind's textures: the roar's noise, per side the rustles (sparse and dense, green and dry), the whistles' wobble */
+export interface WindTextures {
+  air: AudioBuffer;
+  sides: { green: [AudioBuffer, AudioBuffer]; dry: [AudioBuffer, AudioBuffer] }[];
+  wobble: [AudioBuffer, AudioBuffer];
+}
+
+let textures: WindTextures | null = null;
+/** made once (about 200 ms of work: the mode makes them while it waits, not when the forest starts); the rustles are
+ * 7 s and 5 s loops, never in step, each side its own seeds */
+export function windTextures(): WindTextures {
+  textures ??= {
+    air: noiseBuffer(4, 3),
+    sides: [0, 1].map((i) => ({
+      green: [rustleBuffer(7, 60, false, 11 + i), rustleBuffer(5, 600, false, 21 + i)],
+      dry: [rustleBuffer(7, 45, true, 31 + i), rustleBuffer(5, 450, true, 41 + i)],
+    })),
+    wobble: [noiseBuffer(3, 51), noiseBuffer(3, 52)],
+  };
+  return textures;
 }
 
 export class WindVoice {
@@ -124,29 +149,26 @@ export class WindVoice {
     };
 
     // the roar: centred, low
+    const tex = windTextures();
     const lp = filter('lowpass', 200, 0.6);
     const ag = gain(0);
-    loop(noiseBuffer(ctx, 4, 3))
-      .connect(lp)
-      .connect(ag)
-      .connect(out);
+    loop(tex.air).connect(lp).connect(ag).connect(out);
     this.air = { lp, g: ag };
 
-    // the rustles: 7 s and 5 s loops (never in step), each side its own seeds
+    // the rustles, one pair per side
     this.sides = [-0.75, 0.75].map((p, i) => {
       const pan = ctx.createStereoPanner();
       pan.pan.value = p;
       pan.connect(out);
-      const layer = (sec: number, density: number, dry: boolean, seed: number) => {
+      const layer = (b: AudioBuffer) => {
         const g = gain(0);
-        loop(rustleBuffer(ctx, sec, density, dry, seed))
-          .connect(g)
-          .connect(pan);
+        loop(b).connect(g).connect(pan);
         return g;
       };
+      const t = tex.sides[i]!;
       return {
-        green: [layer(7, 60, false, 11 + i), layer(5, 600, false, 21 + i)],
-        dry: [layer(7, 45, true, 31 + i), layer(5, 450, true, 41 + i)],
+        green: [layer(t.green[0]), layer(t.green[1])],
+        dry: [layer(t.dry[0]), layer(t.dry[1])],
       };
     });
 
@@ -156,7 +178,7 @@ export class WindVoice {
       o.type = 'sine';
       o.frequency.value = base;
       const wob = gain(base * 0.02);
-      loop(noiseBuffer(ctx, 3, 51 + i), 0.02)
+      loop(tex.wobble[i]!, 0.02)
         .connect(filter('lowpass', 3, 0.5))
         .connect(wob)
         .connect(o.frequency);
