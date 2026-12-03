@@ -70,11 +70,12 @@ class HyphaeLayer implements Layer {
     const r = this.ribbons;
     if (!r.triCount || !this.mesh) return;
     const gl = ctx.gl;
-    const { gentle, age, time } = ctx.clock;
+    const { gentle, age } = ctx.clock;
     ctx.p.hyphae.use(ctx.common, {
       uGrow: gentle ? 1e9 : age,
-      uTime: time,
       uPulse: gentle ? 0 : 1,
+      uBeat: gentle ? 0 : ctx.piano.beat,
+      uRun: ctx.piano.run,
       uThread: THREAD,
       uGlow: LIGHT,
       uSap: SAP,

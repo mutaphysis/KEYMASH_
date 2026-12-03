@@ -13,6 +13,7 @@ import { Director } from './director';
 import { heightAt, readGround, WORLD } from './ground';
 import type { Ground } from './ground';
 import { ForestRenderer } from './render';
+import { BEAD_RUN } from './layer';
 import type { Slice } from './slice';
 import { trunksOf } from './world';
 import type { Stand } from './world';
@@ -275,7 +276,7 @@ export class ForestPlayer implements ModePlayer {
   }
 
   /** the sound hears what the forest is now: its climate, the director's story, where the camera is */
-  private listen(): void {
+  private listen(dt: number): void {
     const climate = this.r.climateNow();
     const g = this.r.current?.ground;
     const d = this.director;
@@ -287,6 +288,11 @@ export class ForestPlayer implements ModePlayer {
       d.slice,
       d.landsIn,
     );
+    // and the forest sees what it hears: the mycelium's beads swell with the piano's notes and run at its pace (eased
+    // over a couple of seconds: a new piece's tempo doesn't jerk them)
+    const piano = this.r.piano;
+    piano.beat = this.sound.light();
+    piano.rate += ((this.sound.beadRate() ?? BEAD_RUN) - piano.rate) * Math.min(1, dt / 2);
   }
 
   private loop(now: number): void {
@@ -305,7 +311,7 @@ export class ForestPlayer implements ModePlayer {
     }
     this.director?.frame(dt);
     this.r.frame(dt);
-    this.listen();
+    this.listen(dt);
     this.debug?.tick(dt);
   }
 }

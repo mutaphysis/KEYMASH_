@@ -57,7 +57,8 @@ import type { Target } from './gl';
 import type { GL } from '../../engine/gl';
 import { programs, withWeather } from './shaders';
 import { PixelBudget } from '../../ui/budget';
-import type { LayerKind, RGBA, Shared, View, WireMaterial } from './layer';
+import type { LayerKind, PianoLight, RGBA, Shared, View, WireMaterial } from './layer';
+import { BEAD_RUN } from './layer';
 import { SkyKind } from './layers/sky';
 import { FarKind } from './layers/far';
 import { RidgeKind } from './layers/ridge';
@@ -140,6 +141,9 @@ export class ForestRenderer {
     tint: [...AIR.tint],
     deep: [...AIR.deep],
   };
+  /** the piano as light, as it is heard now: the player sets it each frame (sound/), the mycelium's beads swell with
+   * it */
+  readonly piano: PianoLight = { beat: 0, rate: BEAD_RUN, run: 0 };
   /** what the frame's programs share, each taking what it declares (layer.ts, Shared: who fills which) */
   private common: Shared = {
     uCam: new Float32Array(4),
@@ -239,6 +243,7 @@ export class ForestRenderer {
       kinds: this.kinds,
       leaves: new Leaves(),
       common: this.common,
+      piano: this.piano,
       gentle: this.gentle,
       p: null,
       pw: null,
@@ -510,6 +515,7 @@ export class ForestRenderer {
     if (!s || s.lost || !s.p || !current || !this.climate || !this.uploaded) return;
     const gl = s.gl;
     this.time += dt;
+    this.piano.run += dt * this.piano.rate;
     this.budget.frame(dt);
     // the climate goes on, the air, the light and the wind every program shares follow it
     const climate = this.climate;

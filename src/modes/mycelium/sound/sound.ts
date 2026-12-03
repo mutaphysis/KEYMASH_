@@ -74,6 +74,27 @@ export class ForestSound {
     c.hush.frequency.setTargetAtTime(OPEN * Math.pow(SNOWED / OPEN, m.hush), t, FOLLOW * 2);
   }
 
+  /** the piano as light, as it is heard now (0 while stopped): its notes' swell, as loud as the music plays */
+  light(): number {
+    const c = this.c;
+    if (!c || !this.running || this.audio.muted) return 0;
+    const ctx = c.ctx;
+    // the audio clock's time at the speakers now: the output timestamp's, moved on by the time since it was taken
+    const ts = ctx.getOutputTimestamp?.();
+    const heard =
+      ts?.contextTime !== undefined && ts.performanceTime !== undefined
+        ? ts.contextTime + (performance.now() - ts.performanceTime) / 1000
+        : ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);
+    return c.music.swell(heard) * Math.min(1, c.music.level.gain.value / MUSIC);
+  }
+
+  /** the beads' pace for the music playing: one a bar (periods a second; one every two beats ran too fast); null while
+   * none plays */
+  beadRate(): number | null {
+    const bpm = this.running ? this.c?.music.tempo : null;
+    return bpm ? bpm / 240 : null;
+  }
+
   /** the forest stopped: everything fades (the engine's stop fades the bus too), the wind's sources end after it */
   stop(): void {
     this.running = false;

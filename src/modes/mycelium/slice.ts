@@ -27,7 +27,7 @@ import type { Target } from './gl';
 import type { GL, Program } from '../../engine/gl';
 import type { Programs } from './shaders';
 import { ANCHORS, TREE_ANCHORS, edges, freeMesh, isTreeAnchor } from './layer';
-import type { Anchor, Clock, DrawCtx, FrameCtx, Layer, LayerKind, RGBA, Shared, View, WireMaterial } from './layer';
+import type { Anchor, Clock, DrawCtx, FrameCtx, Layer, LayerKind, PianoLight, RGBA, Shared, View, WireMaterial } from './layer';
 import { HAZE, SHADE_TRUNK, TREE_STRIDE, TREE_VERTS, TrunkLayer, treeAt } from './layers/trunks';
 import { gain, meanColor } from './layers/picture';
 
@@ -159,6 +159,7 @@ export interface Stage {
   readonly kinds: readonly LayerKind[];
   readonly leaves: Leaves;
   readonly common: Shared;
+  readonly piano: PianoLight;
   readonly gentle: boolean;
   /** every program, once compiled; and the same with the lit ones swapped for their weather's (withWeather) */
   p: Programs | null;
@@ -664,6 +665,7 @@ export class Slice {
       gl: s.gl,
       p: s.p!,
       common: c,
+      piano: s.piano,
       clock: this.clock,
       climate,
       ground: this.shown,

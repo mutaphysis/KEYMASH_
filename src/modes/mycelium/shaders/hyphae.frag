@@ -2,7 +2,8 @@
 // of finer ones (the cottony look of a mat dug up), a faint cold glow around them (foxfire: some fungi do glow),
 // brighter where a tip has just grown, and now and then a bead of light running along a strand away from the trees,
 // what the net carries. On a link between two trees the beads come in a warm train of sap, all the way from the
-// feeding tree to the fed one (the link's arc runs so, hyphae.ts): what the wood wide web trades. Premultiplied: the
+// feeding tree to the fed one (the link's arc runs so, hyphae.ts): what the wood wide web trades. Both run at the
+// music's pace and swell with the piano's notes (sound/): a bead no note touches stays on its thread. Premultiplied: the
 // thread covers the soil, lit as something in it (lit()); the glow is light of its own, added (alpha 0). Strands
 // fade in under the moss and out deep down, where the soil goes dark. Where the net comes up and fruits (hyphae.ts:
 // a cord swelling up to just under the moss, fine threads climbing off its top), light builds up along the cord in
@@ -30,8 +31,9 @@ flat in float vLead;
 flat in float vRise;
 
 uniform float uGrow;  // seconds the net has been growing: points born later aren't there yet
-uniform float uTime;  // seconds, for the pulses
 uniform float uPulse; // how bright the pulses are (0 with reduced motion)
+uniform float uBeat;  // the piano's notes as heard (0 … about 1.5, layer.ts PianoLight): the beads swell with them
+uniform float uRun;   // periods the beads have run (at the music's pace, one a bar: layer.ts PianoLight)
 uniform vec3 uThread; // the threads' colour
 uniform vec3 uGlow;   // the glow's colour
 uniform float uFruit[HYPHA_RISES]; // per place the net comes up: the second its mushroom starts to come up (-1: none)
@@ -39,13 +41,17 @@ uniform vec3 uSap;    // the links' beads' colour
 
 out vec4 o;
 
-/** the beads' period along a strand (view units) and speed (periods a second), and how much of a period one is long */
+/** the beads' period along a strand (view units; their pace: uRun), and how much of a period one is long */
 const float BEAD = 260.0;
-const float RUN = 0.35;
 const float BEAD_LONG = 0.14;
+/** with the piano's beat at 1: how much brighter, longer and wider (its halo) a bead gets */
+const float BEAT_BRIGHT = 1.4;
+const float BEAT_LONG = 0.6;
+const float BEAT_WIDE = 0.8;
 /** a link's beads: their period along it (view units), speed (periods a second), length (share of a period) */
 const float SAP = 120.0;
-const float FLOW = 0.75;
+/** a link's sap: its periods per period of the strands' beads (uRun) */
+const float FLOW = 2.0;
 const float SAP_LONG = 0.32;
 /** the build-up up a cord to its mushroom: how many seconds ahead it starts, its beads' period along the cord (view
  * units), their speed (periods a second), how many periods they rush on as it nears, their length (share of a
@@ -97,14 +103,15 @@ void main() {
   float fresh = exp(-age * FRESH_DECAY);
   float tip = smoothstep(TIP, 0.0, age);
   // beads of light running outward, some strands at a time
-  float run = vArc / BEAD - uTime * RUN + vSeed * 13.0;
+  float run = vArc / BEAD - uRun + vSeed * 13.0;
   float wave = fract(run);
-  float pulse = uPulse * swell(wave, BEAD_LONG);
+  // the piano's notes: the beads swell with them, brighter and longer
+  float pulse = uPulse * swell(wave, BEAD_LONG * (1.0 + BEAT_LONG * uBeat)) * (1.0 + BEAT_BRIGHT * uBeat);
   pulse *= step(0.6, hash12(vec2(floor(run), vSeed * 77.0))) * (1.0 - vLink);
   // the sap: gated by the link's own arc only, so a bead crosses where its two cords met
-  float flow = vArc / SAP - uTime * FLOW;
+  float flow = vArc / SAP - uRun * FLOW;
   float bead = fract(flow);
-  float sap = uPulse * vLink * swell(bead, SAP_LONG);
+  float sap = uPulse * vLink * swell(bead, SAP_LONG * (1.0 + BEAT_LONG * uBeat)) * (1.0 + BEAT_BRIGHT * uBeat);
   sap *= 0.35 + 0.65 * step(0.3, hash12(vec2(floor(flow), 5.0)));
   // up a cord to where it fruits: from BUILD seconds before its mushroom comes up, beads run up it and out into its
   // knot, faster and brighter as the moment nears (the rush is eased in, so they never jump back); a flash as it
@@ -133,11 +140,14 @@ void main() {
   float a = clamp(thread + fuzz, 0.0, 1.0) * fade * 0.85;
   Surface s = surface(vec4(uThread * a, a), SOIL, vWorld, vDepth, px);
   vec3 rgb = lit(s);
-  vec3 glow = uGlow * fade * (halo * (0.1 + 0.7 * fresh + 1.1 * pulse) + thread * (1.4 * tip + 0.9 * pulse));
+  // a bead's halo comes with a note, wider the stronger (within the glow's pad: hyphae.ts GLOW); without one the
+  // bead is its thread's width (user, 3 Dec)
+  float beadHalo = min(uBeat, 1.0) * exp(-d * d / (vHalf * vHalf * 0.12 * (1.0 + BEAT_WIDE * uBeat)));
+  vec3 glow = uGlow * fade * (halo * (0.1 + 0.7 * fresh) + 1.1 * pulse * beadHalo + thread * (1.4 * tip + 0.9 * pulse));
   // and a pale haze of threads too fine to see one by one, around the thicker cords
   glow += uThread * fade * halo * 0.05 * min(vWidth, 2.0);
   // a link glows a little warmer all along, its beads bright
-  glow += uSap * fade * (halo * (0.12 * vLink + 1.3 * sap) + thread * 1.6 * sap);
+  glow += uSap * fade * (halo * 0.12 * vLink + 1.3 * sap * beadHalo + thread * 1.6 * sap);
   // the build-up toward a mushroom, in the glow's own colour
   glow += uGlow * fade * rise * (1.2 * halo + 1.1 * thread);
 #ifdef WEATHER

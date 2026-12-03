@@ -88,9 +88,18 @@ interface Piece {
   next: number;
 }
 
+/** seconds a note's light (onsets) takes to rise and to die away (its time constant), and how long one is kept */
+const SWELL_RISE = 0.03;
+const SWELL_FADE = 0.25;
+const SWELL_KEEP = 3;
+/** a note this loud swells the light to 1 */
+const SWELL_VEL = 0.5;
+
 export class Music {
   /** the music's level (the mood's), into the felt and the room */
   readonly level: GainNode;
+  /** the notes scheduled, for the light (swell): when each starts on the audio clock, and how loud */
+  private onsets: { t: number; vel: number }[] = [];
   private set: SampleSet | null = null;
   private piece: Piece | null = null;
 
@@ -149,6 +158,26 @@ export class Music {
 
   private note(s: Sampler, t: number, midi: number, dur: number, vel: number, hand: 'lh' | 'rh'): void {
     s.noteOn(midi, vel, t, hand === 'lh' ? -0.2 : 0.15).release(t + dur);
+    this.onsets.push({ t, vel });
+  }
+
+  /** the notes as light at audio time `heard` (what is coming out of the speakers now): each a swell that rises in a
+   * moment and dies away, louder notes more (0 … 1.5) */
+  swell(heard: number): number {
+    while (this.onsets.length && this.onsets[0]!.t < heard - SWELL_KEEP) this.onsets.shift();
+    let sum = 0;
+    for (const n of this.onsets) {
+      const dt = heard - n.t;
+      if (dt < 0) break;
+      sum += (n.vel / SWELL_VEL) * (1 - Math.exp(-dt / SWELL_RISE)) * Math.exp(-dt / SWELL_FADE);
+    }
+    // a soft ceiling: chords and quick runs swell more, never without end
+    return 1.5 * (1 - Math.exp(-sum / 1.5));
+  }
+
+  /** the tempo playing (bpm), or null while no piece is */
+  get tempo(): number | null {
+    return this.piece?.composer.tempo ?? null;
   }
 
   /** schedules every bar that starts within AHEAD seconds; call often (each frame, and a timer for hidden tabs) */
@@ -180,6 +209,8 @@ export class Music {
   private end(p: Piece): void {
     const t = this.ctx.currentTime;
     p.sampler.cancel(t);
+    // the cancelled notes never sound: no light for them either
+    this.onsets = this.onsets.filter((n) => n.t <= t);
     p.sampler.hush(t, RING);
     setTimeout(() => p.out.disconnect(), (RING + 1) * 1000);
   }

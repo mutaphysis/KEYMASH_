@@ -161,10 +161,26 @@ export interface View {
 }
 
 /** what a layer draws with: its slice's, refreshed each frame; valid during draw() and wire() only */
+/** the mycelium's beads: periods a second they run at while no music plays (0.35 before the music: slower, user, 3 Dec;
+ * the links' sap runs twice as many) */
+export const BEAD_RUN = 0.25;
+
+/** what the piano plays (sound/), as light: its notes' beat as heard now, each note a swell that rises in a moment
+ * and dies away (0 … 1.5, zero while nothing plays); the beads' pace (periods a second: one a bar of the music,
+ * BEAD_RUN without), and how far they have run by it (periods: the renderer adds it up, so a change of
+ * pace never jumps) */
+export interface PianoLight {
+  beat: number;
+  rate: number;
+  run: number;
+}
+
 export interface DrawCtx {
   gl: GL;
   p: Programs;
   common: Shared;
+  /** the piano as light (the mycelium's beads swell with it) */
+  piano: PianoLight;
   /** its slice's clock */
   clock: Clock;
   /** the climate as it is now. The season, the time of day and the weather go on while a forest stands (climate.ts
