@@ -70,6 +70,15 @@ test('the composer: any seed, season and time of day play sane bars, within the 
       }
 });
 
+test('the composer: no left hand plays a half step over its chord’s root (winter’s diminished vi with a ♭9 grated)', () => {
+  for (const seed of SEEDS)
+    for (const style of [...SEASONS, 'christmas'] as const)
+      for (const bar of bars(new Composer(seed, style, seed % 2), 48)) {
+        const root = bar.tones[0]! % 12;
+        for (const n of bar.notes) if (n.hand === 'lh') expect((n.midi - root + 12) % 12).not.toBe(1);
+      }
+});
+
 test('the composer: night is slower and lower than day', () => {
   let day = { bpm: 0, rh: 0, n: 0 };
   let night = { bpm: 0, rh: 0, n: 0 };

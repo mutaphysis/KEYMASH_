@@ -921,10 +921,11 @@ export class Composer {
 
   /** the left hand's voicing of degree `deg`, open and rising: root low (MIDI 34 … 45), its fifth, an octave up its
    * ninth and its third (the tenth), the fifth an octave up on top; `colour` swaps the ninth for the seventh, as does
-   * an altered chord whose ninth lies a half step over its root (E7's F: a clash) */
+   * any chord whose ninth lies a half step over its root (a clash: E7's F, winter's diminished vi with its B♭ over A,
+   * which became half-diminished) */
   private voicing(deg: number, colour: boolean): number[] {
     const [r, third, fifth, seventh, ninth] = this.chordSteps(deg).map((s) => this.stepMidi(s));
-    if (this.alter !== NONE && (ninth! - r!) % 12 === 1) colour = true;
+    if ((ninth! - r!) % 12 === 1) colour = true;
     let root = r!;
     while (root > 45) root -= 12;
     while (root < 34) root += 12;
