@@ -98,6 +98,30 @@ const WALK_STEP = 8;
 
 type SoilClaim = { id: number; kind: SoilKind; owner: string; shape: Shape };
 
+/** cells across the grid's whole reach, either way of the middle and the middle one */
+const CELLS = 2 * CELL_LIM + 1;
+/** a cell's key in a grid: its column and row */
+const keyOf = (i: number, j: number) => (i + 0x8000) * 0x10000 + j + 0x8000;
+/** a cell's bit in a grid's occupancy */
+const bitOf = (i: number, j: number) => (i + CELL_LIM) * CELLS + j + CELL_LIM;
+/** a piece in a grid: its claim's id + the piece × 2²⁰ */
+const PIECE = 0x100000;
+
+/**
+ * The claims of some kinds in a hash grid: per cell (keyOf), the pieces reaching into it, in the order they were
+ * claimed, and a bit per cell whether any does. Made the first time a query asks for those kinds, brought up to date
+ * when the next one does (`upto`: the claims looked at so far): the roots and the mycelium claim tens of thousands of
+ * pieces, and nothing asks for them yet (what moves through the soil steers around stones and treasure), so they
+ * are never put in a grid. The occupancy because a query looks at about five cells and finds something in one of
+ * fifty: the bit is all most cells cost
+ */
+interface Index {
+  kinds: readonly SoilKind[] | null;
+  grid: Map<number, number[]>;
+  occupied: Uint32Array;
+  upto: number;
+}
+
 /** how many pieces a shape has in the grid: a capsule chain one per link, anything else one */
 function pieces(s: Shape): number {
   return s.kind === 'capsules' ? Math.max(1, s.pts.length / 3 - 1) : 1;
@@ -171,8 +195,11 @@ class Soil implements SoilSpace {
   readonly claims: SoilClaim[] = [];
   /** the way out of the piece measured last: distance() writes it, its callers copy it right away */
   readonly #n = [0, 0];
-  /** per cell (key: column, row), the pieces reaching into it: claim id + piece × 2²⁰ */
-  private readonly grid = new Map<number, number[]>();
+  /** a grid per set of kinds asked for (Index): by the query's own array (weakly: one made anew for each query
+   * mustn't pile up), or every kind's; by the set's name, so two arrays of the same kinds share one */
+  private readonly byArray = new WeakMap<readonly SoilKind[], Index>();
+  private every: Index | null = null;
+  private readonly byName = new Map<string, Index>();
 
   constructor(private readonly terrain: Terrain) {}
 
@@ -191,18 +218,40 @@ class Soil implements SoilSpace {
   claim(kind: SoilKind, owner: string, shape: Shape): number {
     const id = this.claims.length;
     this.claims.push({ id, kind, owner, shape });
-    for (let seg = 0, n = pieces(shape); seg < n; seg++) {
-      const [x0, d0, x1, d1] = box(shape, seg);
-      const ref = id + seg * 0x100000;
-      for (let i = cellOf(x0), i1 = cellOf(x1); i <= i1; i++)
-        for (let j = cellOf(d0), j1 = cellOf(d1); j <= j1; j++) {
-          const key = (i + 0x8000) * 0x10000 + j + 0x8000;
-          const cell = this.grid.get(key);
-          if (cell) cell.push(ref);
-          else this.grid.set(key, [ref]);
-        }
-    }
     return id;
+  }
+
+  /** the grid of claims of `kinds` (every kind if omitted), up to date */
+  private index(kinds: readonly SoilKind[] | undefined): Index {
+    let ix = kinds ? this.byArray.get(kinds) : this.every;
+    if (!ix) {
+      // its own copy of the kinds: the caller's array may change after
+      const set = kinds ? [...new Set(kinds)].sort() : null;
+      const name = set ? set.join() : '*';
+      ix = this.byName.get(name);
+      if (!ix)
+        this.byName.set(name, (ix = { kinds: set, grid: new Map(), occupied: new Uint32Array(Math.ceil((CELLS * CELLS) / 32)), upto: 0 }));
+      if (kinds) this.byArray.set(kinds, ix);
+      else this.every = ix;
+    }
+    for (; ix.upto < this.claims.length; ix.upto++) {
+      const c = this.claims[ix.upto]!;
+      if (ix.kinds && !ix.kinds.includes(c.kind)) continue;
+      for (let seg = 0, n = pieces(c.shape); seg < n; seg++) {
+        const [x0, d0, x1, d1] = box(c.shape, seg);
+        const ref = c.id + seg * PIECE;
+        for (let i = cellOf(x0), i1 = cellOf(x1); i <= i1; i++)
+          for (let j = cellOf(d0), j1 = cellOf(d1); j <= j1; j++) {
+            const key = keyOf(i, j);
+            const cell = ix.grid.get(key);
+            if (cell) cell.push(ref);
+            else ix.grid.set(key, [ref]);
+            const bit = bitOf(i, j);
+            ix.occupied[bit >>> 5]! |= 1 << (bit & 31);
+          }
+      }
+    }
+    return ix;
   }
 
   /** every piece of a claim of `kinds` that may reach into the box, to `visit` (a piece reaching into several of
@@ -227,14 +276,12 @@ class Soil implements SoilSpace {
       }
       return false;
     }
+    const { grid, occupied } = this.index(kinds);
     for (let i = i0; i <= i1; i++)
       for (let j = j0; j <= j1; j++) {
-        const cell = this.grid.get((i + 0x8000) * 0x10000 + j + 0x8000);
-        if (!cell) continue;
-        for (const ref of cell) {
-          const c = this.claims[ref % 0x100000]!;
-          if ((!kinds || kinds.includes(c.kind)) && visit(c, Math.floor(ref / 0x100000))) return true;
-        }
+        const bit = bitOf(i, j);
+        if (!(occupied[bit >>> 5]! & (1 << (bit & 31)))) continue;
+        for (const ref of grid.get(keyOf(i, j))!) if (visit(this.claims[ref % PIECE]!, Math.floor(ref / PIECE))) return true;
       }
     return false;
   }

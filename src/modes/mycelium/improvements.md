@@ -6,7 +6,8 @@ review; the rest are the reviewers' readings, each named by file and function so
 was measured unless it says so: run `bun scripts/perf.ts --label before`, change, `--compare before` first.
 
 Fixed since (cbf403f, c450310, 5202969): the far woods narrowing to 5–8 trunks for good; `far.frag` lighting rows
-at rest, where none of it shows; derivatives after a discard in `roots.frag` and `flakes.frag`.
+at rest, where none of it shows; derivatives after a discard in `roots.frag` and `flakes.frag`. Then the soil's
+index (see Readers and world).
 
 ## Where to start
 
@@ -175,11 +176,11 @@ climate from `ctx.climate`, and only sky's `prepare` changes GL state, which the
 ribbon.ts holds up: its NaN and duplicate handling, mitre and diagonal flip are sound and tested. Within one engine the
 readers are deterministic (no `Math.random`, Maps and Sets in insertion order).
 
-- **Claims indexed for nobody.** Roots put up to about 12k capsule pieces into the soil grid (roots.ts), hyphae about
-  28k more at the end (hyphae.ts), but every runtime `steer` / `free` asks only about `['stone', 'treasure']`: each
-  hypha step walks those pieces and drops them by `kinds.includes` (space.ts). One grid per kind, or claims indexed on
-  their kind's first query. Probably much of a slice read's ~13 ms (mycelium.test.ts says so of roots and mycelium),
-  which runs on the main thread at `PREFETCH` and per edit.
+- ~~**Claims indexed for nobody.**~~ Done: a grid per set of kinds asked for, made at its first query and caught up
+  at the next, with a bit per cell; roots and hyphae are never indexed. Measured: a slice read 16.1 → 12.3 ms
+  (28 texts, Bun on an M4), every forest read identical. The guess was half right: a query walked almost none of
+  their pieces (0.09 pieces per query); the time went to map lookups on empty cells (5 a query, 133k a read) and to
+  indexing pieces no one asks for. A grid per kind made it slower (two lookups a cell for two kinds).
 - **Allocations in hot paths:** space.ts `steer` a `walls` array per call, a `[1, -1]` per wall, a closure in
   `around`, and pieces spanning cells pushed as duplicate walls; `nearest` a `Hit` per improvement; hyphae.ts makes
   every point an 8-float array before `soften`, which maps new ones again. Scratch buffers, a visit stamp, one flat

@@ -158,7 +158,9 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     render.ts lays (`STRIP_TILE`, `STRIP_LIFT`, `STRIP_MOSS`, `STRIP_H`, `SOIL_TILE`, `TREE_SINK`).
 - `space.ts`
   - `createSoil(terrain)` → `SoilSpace`: claims (disc, capsule chain, hollow — an ellipse until pools bring theirs)
-    in a 16-unit hash grid over x and depth; `nearest`, `free`, `steer` (the one avoidance rule: keep the heading if
+    in 16-unit hash grids over x and depth, one per set of kinds a query asks for (`Index`: made at its first query,
+    caught up at the next, a bit per cell whether anything is there; claims of kinds nobody asks for, the roots' and
+    the mycelium's, are never put in one); `nearest`, `free`, `steer` (the one avoidance rule: keep the heading if
     clear, else along a wall's tangent on the heading's side; a pocket: most room; inside: out), `horizonAt`
     (`soilHorizon`: soil.glsl's bent horizons at the hex vertex weighted most, `HORIZON` its constants — the test
     reads them off the shader), `mossDepth`, `wetAt` 0 for now.

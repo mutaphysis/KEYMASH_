@@ -232,8 +232,9 @@ earlier stage or one in its `after`, else it throws; `climate` once the climate 
 it takes while it reads:
 
 - **The soil** (`space.ts` `SoilSpace`): discs, capsule chains and hollows over x and depth under the floor, in a
-  hash grid of 16 units; `nearest`, `free`, and `steer`, the one rule for going around things (turn along what is
-  in the way, to the side nearer the heading; out of what it is in). `horizonAt` is soil.glsl's bent horizons in
+  hash grid of 16 units per set of kinds a query asks for (only what is asked for goes in one, and a bit per cell
+  says where anything is: about 4 ms less per slice read); `nearest`, `free`, and `steer`, the one rule for going
+  around things (turn along what is in the way, to the side nearer the heading; out of what it is in). `horizonAt` is soil.glsl's bent horizons in
   TS (the hex vertex weighted most, the hash in 32-bit floats: 99.96 % of 410,000 samples agree with the GPU);
   `mossDepth` where the strip's moss ends. Stones and treasure are its first claims, then each root (`roots.ts`) and
   each strand of the mycelium (`hyphae.ts`) as a capsule chain: both go around what lies buried by `steer`, and keep

@@ -129,6 +129,37 @@ test('soil: the grid finds what a look at every claim finds', () => {
   }
 });
 
+test('soil: a claim made after its kinds were asked for is found, whatever array asks for them', () => {
+  const soil = createSoil(flat);
+  const shapes: { kind: 'stone' | 'root' | 'hypha'; s: Shape }[] = [];
+  const r = mulberry32(5);
+  // arrays of the same kinds in another order, with a repeat, made anew: one grid, the same answers
+  const asks = () => [['stone', 'root'], ['root', 'stone', 'root'], ['hypha'], undefined] as const;
+  for (let i = 0; i < 300; i++) {
+    const kind = (['stone', 'root', 'hypha'] as const)[i % 3]!;
+    const x = -600 + r() * 1200;
+    const d = r() * 1000;
+    const s: Shape =
+      kind === 'stone'
+        ? { kind: 'disc', x, depth: d, r: 5 + r() * 30 }
+        : { kind: 'capsules', pts: new Float32Array([x, d, 4, x + 40, d + 30, 4]) };
+    soil.claim(kind, 'test', s);
+    shapes.push({ kind, s });
+    // after every few claims, asked anew: what was claimed since must be there
+    if (i % 7) continue;
+    for (let q = 0; q < 20; q++) {
+      const qx = -700 + r() * 1400;
+      const qd = r() * 1100;
+      const rad = r() * 40;
+      for (const kinds of asks()) {
+        let truth = Infinity;
+        for (const c of shapes) if (!kinds || (kinds as readonly string[]).includes(c.kind)) truth = Math.min(truth, exact(c.s, qx, qd));
+        expect(soil.free(qx, qd, rad, kinds && [...kinds])).toBe(truth > rad);
+      }
+    }
+  }
+});
+
 test('soil: steer keeps a heading that is clear, slides along what is in the way, turns out of what it is in', () => {
   const soil = createSoil(flat);
   soil.claim('stone', 'buried', { kind: 'disc', x: 0, depth: 500, r: 50 });
