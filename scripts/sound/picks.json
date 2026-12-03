@@ -1,0 +1,26 @@
+{
+  "piano": {
+    "upright-soft": {
+      "vote": "maybe"
+    },
+    "upright-hard": {
+      "vote": "no"
+    },
+    "salamander-v2": {
+      "vote": "pick"
+    },
+    "salamander-v5": {
+      "vote": "maybe"
+    },
+    "salamander-v8": {
+      "vote": "maybe"
+    }
+  },
+  "nature": {},
+  "notes": {},
+  "tone": {
+    "set": "salamander-v2",
+    "mech": 0.05,
+    "noise": 0.0015
+  }
+}

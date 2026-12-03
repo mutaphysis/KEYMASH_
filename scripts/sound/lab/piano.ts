@@ -40,43 +40,65 @@ const KNOBS: [Knob, string, number, number, number, (v: number) => string][] = [
 export async function pianoSection(root: HTMLElement): Promise<void> {
   const info = (await (await fetch(BASE + 'sets.json')).json()) as SetsJson;
   Object.assign(TONE, picks.tone ?? {});
-  const ctx = new AudioContext({ latencyHint: 'interactive' });
-
-  // the chain: sampler → felt lowpass → dry + room → master → a gentle compressor
-  const master = ctx.createGain();
-  const comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = -18;
-  comp.ratio.value = 2.5;
-  master.connect(comp).connect(ctx.destination);
-  const felt = ctx.createBiquadFilter();
-  felt.type = 'lowpass';
-  felt.Q.value = 0.4;
-  const dry = ctx.createGain();
-  const wet = ctx.createGain();
-  const room = ctx.createConvolver();
-  room.buffer = roomImpulse(ctx);
-  felt.connect(dry).connect(master);
-  felt.connect(room).connect(wet).connect(master);
-  // a quiet hiss of the room the piano stands in: noise, band-limited, never quite silent
-  const hissBuf = ctx.createBuffer(2, ctx.sampleRate * 3, ctx.sampleRate);
-  for (let c = 0; c < 2; c++) {
-    const d = hissBuf.getChannelData(c);
-    let b = 0;
-    for (let i = 0; i < d.length; i++) d[i] = b = 0.97 * b + 0.03 * (Math.random() * 2 - 1) * 4;
-  }
-  const hiss = ctx.createBufferSource();
-  hiss.buffer = hissBuf;
-  hiss.loop = true;
-  const hissHp = ctx.createBiquadFilter();
-  hissHp.type = 'highpass';
-  hissHp.frequency.value = 120;
-  const hissGain = ctx.createGain();
-  hiss.connect(hissHp).connect(hissGain).connect(master);
-  hiss.start();
-  const mechGain = ctx.createGain();
-  mechGain.connect(felt);
+  // The pictures decode on a context of their own (buffers are shared between contexts), so the sets load before any
+  // click. The live context and its chain are made on the first click: Firefox started a context made at page load
+  // with a loud burst on the first sound, and every level here is set outright, never eased down from full.
+  const decoder = new OfflineAudioContext(2, 1, 44100);
+  let live: ReturnType<typeof build> | null = null;
+  const build = () => {
+    const ctx = new AudioContext({ latencyHint: 'interactive' });
+    const gain = (v: number) => {
+      const g = ctx.createGain();
+      g.gain.value = v;
+      return g;
+    };
+    // the chain: sampler → felt lowpass → dry + room → master (fading in) → a gentle compressor
+    const master = gain(0);
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -18;
+    comp.ratio.value = 2.5;
+    master.connect(comp).connect(ctx.destination);
+    const felt = ctx.createBiquadFilter();
+    felt.type = 'lowpass';
+    felt.Q.value = 0.4;
+    felt.frequency.value = TONE.felt;
+    const dry = gain(1 - TONE.room * 0.5);
+    const wet = gain(TONE.room * 1.4);
+    const room = ctx.createConvolver();
+    room.buffer = roomImpulse(ctx);
+    felt.connect(dry).connect(master);
+    felt.connect(room).connect(wet).connect(master);
+    // a quiet hiss of the room the piano stands in: noise, band-limited, never quite silent
+    const hissBuf = ctx.createBuffer(2, ctx.sampleRate * 3, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = hissBuf.getChannelData(c);
+      let b = 0;
+      for (let i = 0; i < d.length; i++) d[i] = b = 0.97 * b + 0.03 * (Math.random() * 2 - 1) * 4;
+    }
+    const hiss = ctx.createBufferSource();
+    hiss.buffer = hissBuf;
+    hiss.loop = true;
+    const hissHp = ctx.createBiquadFilter();
+    hissHp.type = 'highpass';
+    hissHp.frequency.value = 120;
+    const hissGain = gain(TONE.noise);
+    hiss.connect(hissHp).connect(hissGain).connect(master);
+    const mechGain = gain(TONE.mech);
+    mechGain.connect(felt);
+    // once the context runs: the hiss starts and the whole fades in
+    void ctx.resume().then(() => {
+      hiss.start();
+      master.gain.setValueAtTime(0, ctx.currentTime);
+      master.gain.linearRampToValueAtTime(TONE.volume, ctx.currentTime + 0.15);
+    });
+    return { ctx, master, felt, dry, wet, hissGain, mechGain };
+  };
+  /** the live chain, made on the first click */
+  const audio = () => (live ??= build());
 
   const apply = () => {
+    if (!live) return;
+    const { ctx, master, felt, dry, wet, hissGain, mechGain } = live;
     const t = ctx.currentTime;
     master.gain.setTargetAtTime(TONE.volume, t, 0.03);
     felt.frequency.setTargetAtTime(TONE.felt, t, 0.03);
@@ -85,17 +107,17 @@ export async function pianoSection(root: HTMLElement): Promise<void> {
     hissGain.gain.setTargetAtTime(TONE.noise, t, 0.03);
     mechGain.gain.setTargetAtTime(TONE.mech, t, 0.03);
   };
-  apply();
 
   const noises = new Map<string, AudioBuffer>();
   void Promise.all(
     Object.entries(info.noises).map(async ([k, u]) =>
-      noises.set(k, await ctx.decodeAudioData(await (await fetch(BASE + u)).arrayBuffer())),
+      noises.set(k, await decoder.decodeAudioData(await (await fetch(BASE + u)).arrayBuffer())),
     ),
   );
   const thump = (name: string, t: number, v: number) => {
     const b = noises.get(name);
     if (!b) return;
+    const { ctx, mechGain } = audio();
     const s = ctx.createBufferSource();
     s.buffer = b;
     const g = ctx.createGain();
@@ -109,7 +131,7 @@ export async function pianoSection(root: HTMLElement): Promise<void> {
     if (!sets.has(id)) {
       const s = info.sets.find((x) => x.id === id)!;
       const notes = Object.fromEntries(Object.entries(s.notes).map(([m, u]) => [m, BASE + u]));
-      sets.set(id, loadSampleSet(ctx, notes, s.gain));
+      sets.set(id, loadSampleSet(decoder, notes, s.gain));
     }
     return sets.get(id)!;
   };
@@ -119,6 +141,7 @@ export async function pianoSection(root: HTMLElement): Promise<void> {
   const tone = () => ({ ...SOFT_PIANO, dark: TONE.dark, attack: TONE.attack / 1000, release: TONE.release / 1000 });
   /** a sampler of its own per playing (its output can be cut off without waiting for scheduled notes) */
   const newPlayer = async (id: string) => {
+    const { ctx, felt } = audio();
     const out = ctx.createGain();
     out.connect(felt);
     const s = new Sampler(ctx, out, tone());
@@ -202,7 +225,7 @@ export async function pianoSection(root: HTMLElement): Promise<void> {
     const sketch = SKETCHES.find((s) => s.id === sketchId)!;
     const { notes, pedal, length } = perform(sketch);
     const players = await Promise.all(setIds.map((id) => newPlayer(id)));
-    const t0 = ctx.currentTime + 0.15;
+    const t0 = audio().ctx.currentTime + 0.15;
     const timers: ReturnType<typeof setTimeout>[] = [];
     players.forEach(({ s }, k) => {
       // A/B: the sets one after another, the sketch's first four bars each
@@ -221,14 +244,14 @@ export async function pianoSection(root: HTMLElement): Promise<void> {
       }
       if (setIds.length > 1) s.pedal(false, at + span - 1);
       const label = info.sets.find((x) => x.id === setIds[k])!.label;
-      timers.push(setTimeout(() => (now.textContent = `now: ${label}`), (at - ctx.currentTime) * 1000));
+      timers.push(setTimeout(() => (now.textContent = `now: ${label}`), (at - audio().ctx.currentTime) * 1000));
     });
     const total = setIds.length > 1 ? players.length * ((length - 6) * Math.min(1, 4 / sketch.bars.length) + 2) + 4 : length;
-    timers.push(setTimeout(stop, (t0 - ctx.currentTime + total) * 1000));
+    timers.push(setTimeout(stop, (t0 - audio().ctx.currentTime + total) * 1000));
     stopAll = () => {
       timers.forEach(clearTimeout);
       for (const { out } of players) {
-        out.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
+        out.gain.setTargetAtTime(0, audio().ctx.currentTime, 0.08);
         setTimeout(() => out.disconnect(), 500);
       }
     };
@@ -237,7 +260,7 @@ export async function pianoSection(root: HTMLElement): Promise<void> {
     const b = h('button', `▶ ${s.id}`);
     b.title = s.name;
     b.onclick = () => {
-      void ctx.resume();
+      audio();
       void play(s.id, [current]);
       now.textContent = s.name;
     };
@@ -245,7 +268,7 @@ export async function pianoSection(root: HTMLElement): Promise<void> {
   }
   const ab = h('button', 'A/B: summer on every set');
   ab.onclick = () => {
-    void ctx.resume();
+    audio();
     void play(
       'summer',
       info.sets.map((s) => s.id),
@@ -270,18 +293,18 @@ export async function pianoSection(root: HTMLElement): Promise<void> {
   let kb: Awaited<ReturnType<typeof newPlayer>> | null = null;
   let kbSet = '';
   const down = async (m: number, vel: number) => {
-    void ctx.resume();
+    audio();
     if (!kb || kbSet !== current) {
       kb = await newPlayer(current);
       kbSet = current;
     }
     kb.s.tone = tone();
-    held.get(m)?.release(ctx.currentTime);
-    held.set(m, kb.s.noteOn(m, vel, ctx.currentTime));
+    held.get(m)?.release(audio().ctx.currentTime);
+    held.set(m, kb.s.noteOn(m, vel, audio().ctx.currentTime));
     keyEls.get(m)?.classList.add('down');
   };
   const up = (m: number) => {
-    held.get(m)?.release(ctx.currentTime);
+    held.get(m)?.release(audio().ctx.currentTime);
     held.delete(m);
     keyEls.get(m)?.classList.remove('down');
   };

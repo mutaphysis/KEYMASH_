@@ -104,6 +104,7 @@ export class Sampler {
     const f = 440 * Math.pow(2, (midi - 69) / 12);
     lp.frequency.value = Math.max(tone.dark + (tone.bright - tone.dark) * vel * vel, f * 3);
     const amp = ctx.createGain();
+    amp.gain.value = 0;
     const peak = set.gain * Math.pow(vel, 1.6);
     amp.gain.setValueAtTime(0, t);
     amp.gain.linearRampToValueAtTime(peak, t + tone.attack + 0.0005);
