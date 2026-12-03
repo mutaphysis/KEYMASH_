@@ -36,12 +36,13 @@ export const DROPS: Record<'tap' | 'thud' | 'drip', Tick> = {
   drip: { len: [0.002, 0.004], f: [1400, 3600], q: [6, 12], amp: 1, skew: 0.5 },
 };
 /** the layers' levels at full rain (the patter's on full crowns: its sparse texture's few taps louder, a drizzle has to
- * be heard), and the drips' (each drip at its own peak 1): about as loud as the wind (user, 3 Dec) */
-const HISS = 0.06;
-const PATTER = 0.18;
+ * be heard), and the drips' (each drip at its own peak 1): about as loud as the wind, under the piano even in a downpour
+ * (user, 3 Dec) */
+const HISS = 0.038;
+const PATTER = 0.11;
 const SPARSE = 2.5;
-const FAR = 0.12;
-const THUD = 0.1;
+const FAR = 0.075;
+const THUD = 0.063;
 const DRIP = 0.1;
 /** the rain's strength up to which the noisy layers grow (past it, a downpour is more drops) */
 const STEADY = 0.5;

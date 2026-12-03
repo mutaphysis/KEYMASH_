@@ -4,11 +4,13 @@ import { pianoSection } from './piano';
 import { natureSection } from './nature';
 import { windSection } from './wind';
 import { rainSection } from './rain';
+import { forestSection } from './forest';
 import { composerSection } from './composer';
 
 await loadPicks();
 const root = document.getElementById('sections')!;
 const sections: [string, (el: HTMLElement) => Promise<void>][] = [
+  ['forest', forestSection],
   ['piano', pianoSection],
   ['composer', composerSection],
   ['wind', windSection],
