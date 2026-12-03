@@ -8,8 +8,8 @@ import type { Listening } from './mood';
 import { Music, loadPiano } from './music';
 import { WindVoice } from './wind';
 
-/** the music's and the wind's level at full mood (as the lab heard them, its volume at 0.8) */
-const MUSIC = 0.8;
+/** the music's and the wind's level at full mood (the lab's volume, 0.8; the piano 15% under it, user, 3 Dec) */
+const MUSIC = 0.68;
 const NATURE = 0.8;
 /** the lowpass of what is above ground, open and deep in the soil (Hz), and its level there */
 const OPEN = 18000;
