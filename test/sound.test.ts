@@ -4,7 +4,7 @@
 import { expect, test } from 'bun:test';
 import { CALM, settled } from '../src/modes/mycelium/climate';
 import type { ClimateNow } from '../src/modes/mycelium/climate';
-import { Composer, bridge } from '../src/modes/mycelium/sound/composer';
+import { CAROLS, Composer, bridge } from '../src/modes/mycelium/sound/composer';
 import type { Bar, Season } from '../src/modes/mycelium/sound/composer';
 import { moodOf, seasonOfYear } from '../src/modes/mycelium/sound/mood';
 import type { Listening } from '../src/modes/mycelium/sound/mood';
@@ -170,6 +170,55 @@ test('the mood: the year’s seasons, wrapping', () => {
   expect(seasonOfYear(3.75)).toBe('spring');
   expect(seasonOfYear(4.2)).toBe('summer');
   expect(seasonOfYear(-0.25)).toBe('spring');
+});
+
+test('the mood: a Christmas text plays carols while the year is in winter, its season’s music otherwise', () => {
+  const at = (year: number, christmas: boolean) => moodOf(listening({ year }, { christmas })).style;
+  expect(at(3, true)).toBe('christmas');
+  expect(at(3, false)).toBe('winter');
+  expect(at(0, true)).toBe('summer');
+  expect(at(2, true)).toBe('autumn');
+  expect(moodOf(listening({ year: 3 }, { christmas: true })).season).toBe('winter');
+});
+
+test('Christmas: sane bars in 3/4 and 4/4 for any seed, carols quoted as sung, the same per seed', () => {
+  const quoted = new Set<string>();
+  const meters = new Set<number>();
+  for (const seed of SEEDS)
+    for (const night of NIGHTS) {
+      const c = new Composer(seed, 'christmas', night);
+      const played = bars(c, 64);
+      expect(JSON.stringify(bars(new Composer(seed, 'christmas', night), 64))).toBe(JSON.stringify(played));
+      for (const bar of played) {
+        expect([3, 4]).toContain(bar.beats);
+        meters.add(bar.beats);
+        expect(bar.tones).toHaveLength(5);
+        for (const n of bar.notes) {
+          expect(n.midi).toBeGreaterThanOrEqual(LOWEST);
+          expect(n.midi).toBeLessThanOrEqual(HIGHEST);
+          expect(n.beat).toBeGreaterThanOrEqual(0);
+          expect(n.beat).toBeLessThan(bar.beats);
+          expect(n.vel).toBeGreaterThan(0);
+          expect(n.vel).toBeLessThanOrEqual(1);
+        }
+        expect(bar.pedal.at(-1)!.beat).toBeLessThanOrEqual(bar.beats);
+        if (!bar.carol) continue;
+        quoted.add(bar.carol);
+        // a carol keeps its meter, and its tune's onsets are the carol's (the bells and the third below share them)
+        const carol = CAROLS.find((k) => k.name === bar.carol)!;
+        expect(bar.beats).toBe(carol.meter);
+        const onsets = new Set(carol.bars.flatMap((b) => b.tune.map(([beat]) => beat)));
+        for (const n of bar.notes.filter((n) => n.hand === 'rh')) expect([...onsets].some((b) => Math.abs(n.beat - b) < 0.06)).toBe(true);
+      }
+    }
+  expect(meters).toEqual(new Set([3, 4]));
+  expect(quoted).toEqual(new Set(CAROLS.map((k) => k.name)));
+  // a carol's bars fill its meter exactly
+  for (const carol of CAROLS)
+    for (const b of carol.bars) {
+      const [beat, , dur] = b.tune.at(-1)!;
+      expect(beat + dur).toBe(carol.meter);
+    }
 });
 
 test('the mood: the soil muffles, rain and storms take the piano back, snow hushes, a journey brings up the wind', () => {

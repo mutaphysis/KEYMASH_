@@ -157,7 +157,9 @@ test('rain or snow: snow when snow is named or it is winter (which a chill bring
   expect(read('rain rain rain').rain).toBeGreaterThan(rain.rain);
 });
 
-test('seasons: a season word sets it, a tie to the later one; snow and cold bring winter unless one is named', () => {
+test('seasons: a season word sets it, a tie to the later one; snow, cold and Christmas bring winter unless one is named', () => {
+  expect(read('christmas', 1.2).season).toBe(3);
+  expect(read('Weihnachten im Sommer', 1.2).season).toBe(0);
   expect(read('autumn', 0).season).toBe(2);
   expect(read('winter', 0).season).toBe(3);
   expect(read('winter', 0).snow).toBe(0);

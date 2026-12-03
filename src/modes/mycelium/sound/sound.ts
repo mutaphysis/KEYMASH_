@@ -98,7 +98,7 @@ export class ForestSound {
     const t = c.ctx.currentTime;
     // a piece per slice of a text: on a journey a bridge plays into the next forest's, which starts as it lands
     const seed = hash(`${slice}\u0000${src}`);
-    c.music.play(seed, m.season, m.night, landsIn);
+    c.music.play(seed, m.style, m.night, landsIn);
     this.answer(c, l, seed);
     c.music.tick();
     c.music.level.gain.setTargetAtTime(MUSIC * m.music, t, FOLLOW);

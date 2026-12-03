@@ -22,6 +22,7 @@ import { t } from './messages';
 import { stage3d } from './theme.css';
 import type { DebugMenu } from './debug';
 import { ForestSound } from './sound/sound';
+import { readWords } from './lexicon';
 
 /** view units per metre (3.75 per cm, ASSETS.md) */
 const PER_M = 375;
@@ -61,6 +62,8 @@ export class ForestPlayer implements ModePlayer {
   private debug: DebugMenu | null = null;
   /** the piano and the wind (sound/) */
   private sound: ForestSound;
+  /** whether the text playing names Christmas (read once per text: the sound's carols) */
+  private christmas = { src: '', named: false };
 
   constructor(audio: AudioEngine, _host: PlayerHost) {
     this.sound = new ForestSound(audio);
@@ -287,8 +290,18 @@ export class ForestPlayer implements ModePlayer {
     const d = this.director;
     if (!climate || !g || !d) return;
     const cam = this.r.cam;
+    if (this.christmas.src !== d.src) this.christmas = { src: d.src, named: readWords(d.src).has('christmas') };
     this.sound.frame(
-      { climate, phase: d.phase, shot: d.shot, blooms: this.blooms(), cam, viewW: this.r.viewW, floorY: heightAt(g, cam.x) },
+      {
+        climate,
+        phase: d.phase,
+        shot: d.shot,
+        blooms: this.blooms(),
+        cam,
+        viewW: this.r.viewW,
+        floorY: heightAt(g, cam.x),
+        christmas: this.christmas.named,
+      },
       d.src,
       d.slice,
       d.landsIn,

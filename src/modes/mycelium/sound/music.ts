@@ -6,7 +6,7 @@ import { Sampler, SOFT_PIANO, loadSampleSet } from '../../../engine/sampler';
 import type { SampleSet } from '../../../engine/sampler';
 import { roomImpulse } from '../../../engine/room';
 import { Composer, bridge } from './composer';
-import type { Handover, Season } from './composer';
+import type { Handover, Style } from './composer';
 import piano from './piano/piano.json';
 
 const URLS = import.meta.glob<string>('./piano/*.m4a', { eager: true, query: '?url', import: 'default' });
@@ -98,7 +98,7 @@ interface Piece {
 /** a piece as the lab names it: its key, season and night */
 export interface PieceName {
   key: string;
-  season: Season;
+  season: Style;
   night: number;
 }
 /** a bridge played, for the lab (times on the audio clock): when the journey asked for it, where the old piece handed
@@ -119,7 +119,7 @@ export interface BridgeLog {
 export interface MusicInfo {
   now: number;
   piece: (PieceName & { bpm: number }) | null;
-  bars: readonly { t0: number; t1: number; chord: string; index: number; section: string }[];
+  bars: readonly { t0: number; t1: number; chord: string; index: number; section: string; beats: number; carol?: string }[];
   bridges: readonly BridgeLog[];
 }
 /** how many bridges the lab's log keeps */
@@ -148,7 +148,17 @@ export class Music {
   private onsets: { t: number; vel: number; band: number }[] = [];
   /** the bars scheduled: when each starts and ends on the audio clock, its beat (seconds), its chord's tones (a
    * mushroom's answer, a bridge's start) */
-  private bars: { t0: number; t1: number; spb: number; tones: number[]; chord: string; index: number; section: string }[] = [];
+  private bars: {
+    t0: number;
+    t1: number;
+    spb: number;
+    tones: number[];
+    chord: string;
+    index: number;
+    section: string;
+    beats: number;
+    carol?: string;
+  }[] = [];
   private bridges: BridgeLog[] = [];
   private set: SampleSet | null = null;
   private piece: Piece | null = null;
@@ -187,7 +197,7 @@ export class Music {
    * time of day at its next phrase), else a new one, the old one ending. `lead`: seconds until the new one should
    * start (the director's journey lands then): the old one plays on to its bar line or its next beat, a bridge from
    * there into the new one fills the rest */
-  play(seed: number, season: Season, night: number, lead = 0): void {
+  play(seed: number, season: Style, night: number, lead = 0): void {
     if (!this.set) return;
     const p = this.piece;
     if (p && p.seed === seed) {
@@ -303,7 +313,8 @@ export class Music {
       for (const e of bar.pedal) p.sampler.pedal(e.down, t + e.beat * spb);
       for (const n of bar.notes) this.note(p.sampler, t + n.beat * spb, n.midi, n.dur * spb, n.vel, n.hand);
       p.next = t + bar.beats * spb;
-      this.bars.push({ t0: t, t1: p.next, spb, tones: bar.tones, chord: bar.chord, index: bar.index, section: bar.section });
+      const { tones, chord, index, section, beats, carol } = bar;
+      this.bars.push({ t0: t, t1: p.next, spb, tones, chord, index, section, beats, carol });
       while (this.bars.length && this.bars[0]!.t1 < now - 1) this.bars.shift();
     }
   }

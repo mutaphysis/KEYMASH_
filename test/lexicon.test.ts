@@ -26,6 +26,8 @@ test('the table is lower case, without repeats, and hides nothing it lists', () 
 test('words that only look like an entry name nothing', () => {
   const misreads = [
     'hello',
+    'an adventure',
+    'Santana',
     'a shell',
     'on sunday',
     'sung, sunk',
@@ -115,11 +117,27 @@ test('emoji count with and without their variation selector, and inside ZWJ sequ
   expect(effects('🐻‍❄️')).toEqual(['snow']);
   expect(effects('🌙🦉')).toEqual(['night']);
   expect(readWords('🌙🌙🌙').named.get('night')).toBe(3);
-  expect(effects('trees🎄')).toEqual(['winter']);
+  expect(effects('trees🎄')).toEqual(['christmas']);
+});
+
+test('Christmas: its words and emoji, English and German', () => {
+  for (const s of [
+    'Christmas Eve',
+    'xmas',
+    'Weihnachtsbaum',
+    'der Nikolaus',
+    'Adventskranz',
+    'im Advent',
+    'Santa',
+    'O Tannenbaum',
+    '🎅',
+    '🎁',
+  ])
+    expect(effects(s)).toEqual(['christmas']);
 });
 
 test('a longer entry hides the shorter ones inside it', () => {
-  expect(effects('Weihnachten')).toEqual(['winter']);
+  expect(effects('Weihnachten')).toEqual(['christmas']);
   expect(effects('sunrise')).toEqual(['morning']);
   expect(effects('sunset')).toEqual(['dusk']);
   expect(effects('Sonnenuntergang')).toEqual(['dusk']);

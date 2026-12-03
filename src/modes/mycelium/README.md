@@ -260,7 +260,7 @@ German; `readClimate` settles conflicts):
 - **Time of day**: night, dusk, morning or noon, the one named most often (a tie goes to the darker); otherwise an
   afternoon. By night the light is the moon's, and sun words only keep the sky clear.
 - **Season**: a season word chooses it (the most named, a tie to the later one in the year; spring is fresh summer
-  green); otherwise snow or cold bring winter, else the crown's season stays.
+  green); otherwise snow, cold or Christmas bring winter, else the crown's season stays.
 - **Weather**: rain, snow or a storm fall, one kind at a time: snow when snow is named or it is winter (a chill
   brings winter unless a season is named; a cold summer rains), so a
   winter storm snows. A storm falls harder and blows strong gusts. Any weather word clouds the sky until the sun is
@@ -562,6 +562,12 @@ doing, so they never loop.
   mode, the chords, the tempo and how lively it is (summer and spring brighter, autumn wistful, winter sparse and
   high); night makes any season slower, lower and softer. A change of season or time of day waits for the next
   phrase.
+- **Christmas**: a text naming Christmas (Christmas, Xmas, Yule, Weihnachten, Advent, Nikolaus, Santa, Tannenbaum,
+  🎄 🎅 🤶 🎁) starts in winter, and while the year is in winter the piano plays carols: bright major, in 3/4 or
+  4/4, with the carols' chords from outside the key (IV – iv – I, the secondary dominants), the tune's long notes
+  now and then doubled an octave up like a bell. About every other song quotes an old carol as its A (Stille Nacht,
+  O Tannenbaum, We Wish You a Merry Christmas, Jingle Bells, Deck the Halls: all public domain, Stille Nacht and O
+  Tannenbaum checked against Wikipedia's scores), harmonised as it is sung; its B is the composer's own. Out of winter it is the season's music again, and back the next winter.
 - **The story**: close to the hyphae underground the piano plays softly, it opens up above ground. A mushroom
   coming up in view is heard: the music leans in over the seconds before, and the piano answers as it comes up,
   the chord sounding then rolled up high. On a journey the piece plays on to its bar line (or its next beat) and a

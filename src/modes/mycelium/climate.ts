@@ -534,8 +534,8 @@ const WEATHER_WORDS: readonly Effect[] = ['cloud', 'fog', 'rain', 'storm', 'snow
  * there):
  * - the time of day: the time word named most often, a tie to the darker one (night, dusk, morning, noon); none, the
  *   afternoon;
- * - the season: the season word named most often, a tie to the later one in the year; none, winter if snow or cold is
- *   named, else the crown's;
+ * - the season: the season word named most often, a tie to the later one in the year; none, winter if snow, cold or
+ *   Christmas is named, else the crown's;
  * - the weather: rain, snow or a storm fall (snow if snow is named or it is winter, which a chill brings unless a
  *   season is named: one kind at a time, so a
  *   winter storm snows); a storm falls harder and blows gusts; any weather word clouds the sky until the sun is all
@@ -566,7 +566,7 @@ export function readClimate(w: Pick<World, 'words' | 'stream'>, season: number):
       year = YEAR[s];
     }
   }
-  if (!most && (words.has('snow') || words.has('cold'))) year = YEAR.winter;
+  if (!most && (words.has('snow') || words.has('cold') || words.has('christmas'))) year = YEAR.winter;
 
   const cold = level('cold');
   const storm = level('storm');

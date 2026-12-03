@@ -1,7 +1,7 @@
 // The lab's composer: MYCELIUM_'s Composer (src/modes/mycelium/sound/composer.ts) playing endlessly on the piano
 // chain, in its variants (how much tune) and moods, to judge by ear which it should be.
 import { Composer, MOODS } from '../../../src/modes/mycelium/sound/composer';
-import type { Season } from '../../../src/modes/mycelium/sound/composer';
+import type { Style } from '../../../src/modes/mycelium/sound/composer';
 import { chain } from './chain';
 import { picks, noteInput, voteButtons } from './picks';
 
@@ -30,7 +30,7 @@ export async function composerSection(root: HTMLElement): Promise<void> {
   );
   const panel = h('div', '', 'panel');
   root.append(panel);
-  const state = { season: 'summer' as Season, night: 0, seed: 1 + Math.floor(Math.random() * 99999), key: -1 };
+  const state = { season: 'summer' as Style, night: 0, seed: 1 + Math.floor(Math.random() * 99999), key: -1 };
 
   const row1 = h('div', '', 'row');
   const row2 = h('div', '', 'row');
@@ -57,10 +57,10 @@ export async function composerSection(root: HTMLElement): Promise<void> {
   row1.append(h('span', 'season', 'meta'));
   group(
     row1,
-    (Object.keys(MOODS) as Season[]).map((m) => [m, m]),
+    (Object.keys(MOODS) as Style[]).map((m) => [m, m]),
     () => state.season,
     (m) => {
-      state.season = m as Season;
+      state.season = m as Style;
       if (composer) composer.season = state.season;
     },
   );
@@ -128,7 +128,7 @@ export async function composerSection(root: HTMLElement): Promise<void> {
           const v = player.s.noteOn(n.midi, n.vel, t + n.beat * spb, n.hand === 'lh' ? -0.2 : 0.15);
           v.release(t + (n.beat + n.dur) * spb);
         }
-        const label = `section ${bar.section} · bar ${bar.index + 1}/8 · ${bar.chord} · left hand: ${bar.family} · ${Math.round(bar.bpm)} bpm · key ${composer.keyName}`;
+        const label = `section ${bar.section}${bar.carol ? ` (${bar.carol})` : ''} · bar ${bar.index + 1}/8 · ${bar.chord} · ${bar.beats}/4 · left hand: ${bar.family} · ${Math.round(bar.bpm)} bpm · key ${composer.keyName}`;
         setTimeout(() => (now.textContent = label), (t - ctx.currentTime) * 1000);
         t += bar.beats * spb;
         bars++;

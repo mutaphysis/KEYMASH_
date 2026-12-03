@@ -6,7 +6,7 @@ import type { Phase } from '../director';
 import { smoothstep } from '../ease';
 import { fliesOut } from '../layers/fireflies';
 import { BREEZE, GUST, windAt } from '../wind';
-import type { Season } from './composer';
+import type { Season, Style } from './composer';
 import type { CricketsNow } from './crickets';
 import type { RainNow } from './rain';
 import type { WindNow } from './wind';
@@ -24,10 +24,14 @@ export interface Listening {
   cam: { x: number; y: number };
   viewW: number;
   floorY: number;
+  /** the text names Christmas (lexicon.ts): its carols play while the year is in winter */
+  christmas?: boolean;
 }
 
 export interface SoundMood {
   season: Season;
+  /** what the piano plays: the season's music, or Christmas's in a Christmas text's winter */
+  style: Style;
   /** 0 day … 1 night */
   night: number;
   /** the music's level, 0 … 1 */
@@ -103,6 +107,7 @@ export function moodOf(l: Listening): SoundMood {
   const weather = (1 - 0.35 * c.rain) * (1 - 0.4 * storm);
   return {
     season,
+    style: l.christmas && season === 'winter' ? 'christmas' : season,
     night: clamp01(c.night),
     music: story * weather * (1 + LEAN * lean),
     rain: { rain: c.rain, wet: c.wet, leafy: crowns.leafy, gust: (wind.left + wind.right) / 2 },

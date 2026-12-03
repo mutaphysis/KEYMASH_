@@ -363,8 +363,11 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
 
 - `sound/composer.ts` — `Composer(seed, season, night, key?)`: `next()` → `Bar` (beats, bpm, stretch, notes in beats
   with hand and velocity, pedal events, `tones`: the chord's root, third, fifth, seventh, ninth), `peek()` (the next
-  bar, worked out ahead). `MOODS` per season (scale, progressions, left-hand families, bpm, register, loudness,
-  `energy`, `climb`), `NIGHT` over any season; a new season or night is taken at the next phrase (8 bars).
+  bar, worked out ahead). `MOODS` per `Style` (a season, or `christmas`: scale, progressions of `Chord`s — a degree,
+  or one with steps altered while it sounds —, left-hand families, bpm, register, loudness, `energy`, `climb`;
+  Christmas's `meters`, `bells`, `carols`), `NIGHT` over any season; a new season or night is taken at the next
+  phrase (8 bars). `CAROLS`: public-domain carols as sung (meter, per bar its chord and tune in scale steps), a song's
+  A quoting one; the seasons draw no random numbers for what only Christmas uses, so their music stays as it was.
   `bridge(old, next, sec, handover)` → `Bridge` (its `TimedNote`s, the chords it goes through, named): a journey's notes from the `Handover` (the old piece's beat, the
   chord it stopped on): a pivot (`pivot`: an old-key triad, not the one sounding, in both keys if it can, leading to
   the dominant) into the dominant sus4 add9 of the new piece's first chord (`next.peek()`), voices led (`led`). Pure,
@@ -375,7 +378,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   and bridges when the journey leaves time, handing over on the old piece's bar line or next beat: `handover`), `tick()` schedules bars `AHEAD` of the audio clock (the pedal before the
   notes), `swell(heard, out)` the notes as light per band, `answer(t)` a mushroom's chord rolled up high, `tempo`,
   `info()` (the sound lab's read-out: the bars scheduled, the last bridges as `BridgeLog`s; `ForestSound.musicInfo()`).
-- `sound/mood.ts` — `moodOf(Listening)` → `SoundMood`: the season (`seasonOfYear`), night, the music's level (per
+- `sound/mood.ts` — `moodOf(Listening)` → `SoundMood`: the season (`seasonOfYear`), the `style` (Christmas while a
+  Christmas text's year is in winter: `Listening.christmas`, which the player reads from the text), night, the music's level (per
   shot, per phase, rain and storm, leaning in to a mushroom), the wind per side of the view (`windAt` at its edges),
   the rain, the crickets, `muffle` (the camera under the floor: y points up), `hush` (snow). Pure.
 - `sound/sound.ts` — `ForestSound`: the chain (a bus registered with the engine; above-ground sound crossfaded
