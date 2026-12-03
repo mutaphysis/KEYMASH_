@@ -22,7 +22,9 @@ export type Season = 'summer' | 'autumn' | 'winter' | 'spring';
 type Family = 'flow' | 'rise' | 'pulse' | 'roll';
 
 /** what a season plays: a mode (seven scale steps), its progressions (scale degrees, 0 the tonic), how likely each
- * left-hand family is, tempo, where the tune sits (MIDI, its middle), and how loud it plays */
+ * left-hand family is, tempo, where the tune sits (MIDI, its middle), how loud it plays, its energy (0 … 1: livelier
+ * rhythms in the tune, its high pair doubled a third below) and how its tunes lean (0 as likely down as up, 1 they
+ * climb) */
 export interface Mood {
   scale: readonly number[];
   progs: readonly (readonly number[])[];
@@ -30,12 +32,13 @@ export interface Mood {
   bpm: readonly [number, number];
   register: number;
   loud: number;
+  energy: number;
+  climb: number;
 }
 
 const IONIAN = [0, 2, 4, 5, 7, 9, 11];
 const AEOLIAN = [0, 2, 3, 5, 7, 8, 10];
 const DORIAN = [0, 2, 3, 5, 7, 9, 10];
-const LYDIAN = [0, 2, 4, 6, 7, 9, 11];
 
 export const MOODS: Record<Season, Mood> = {
   // warm major, flowing eighths (the lab's summer sketch)
@@ -49,10 +52,12 @@ export const MOODS: Record<Season, Mood> = {
       [5, 3, 0, 4],
       [3, 0, 4, 5],
     ],
-    families: { flow: 0.55, rise: 0.2, pulse: 0.2, roll: 0.05 },
-    bpm: [64, 70],
-    register: 74,
+    families: { flow: 0.55, rise: 0.15, pulse: 0.28, roll: 0.02 },
+    bpm: [68, 74],
+    register: 75,
     loud: 0.46,
+    energy: 0.6,
+    climb: 0.15,
   },
   // wistful minor, rising quarters (the lab's autumn sketch: i – ♭VI – ♭III – ♭VII)
   autumn: {
@@ -69,6 +74,8 @@ export const MOODS: Record<Season, Mood> = {
     bpm: [58, 64],
     register: 72,
     loud: 0.44,
+    energy: 0.3,
+    climb: 0,
   },
   // the year's quietest: minor with dorian's brighter sixth, slower, higher and thinner
   winter: {
@@ -83,20 +90,26 @@ export const MOODS: Record<Season, Mood> = {
     bpm: [54, 60],
     register: 77,
     loud: 0.38,
+    energy: 0.1,
+    climb: 0,
   },
-  // fresh: lydian's raised fourth (never a chord on it: diminished), eighths, a little faster and higher
+  // growth: bright major on I, IV and V (no minor vi: lydian's minor chords sounded sad), tunes that climb,
+  // eighths and the pulse, the quickest and highest
   spring: {
-    scale: LYDIAN,
+    scale: IONIAN,
     progs: [
-      [0, 1, 0, 4],
-      [0, 5, 1, 4],
-      [5, 1, 0, 4],
-      [0, 4, 5, 1],
+      [0, 3, 4, 0],
+      [0, 4, 3, 4],
+      [3, 4, 0, 0],
+      [0, 1, 3, 4],
+      [3, 0, 4, 4],
     ],
-    families: { flow: 0.55, pulse: 0.3, rise: 0.15, roll: 0 },
-    bpm: [66, 72],
-    register: 76,
+    families: { flow: 0.5, pulse: 0.4, rise: 0.1, roll: 0 },
+    bpm: [70, 76],
+    register: 77,
     loud: 0.46,
+    energy: 0.75,
+    climb: 0.45,
   },
 };
 
@@ -147,6 +160,14 @@ const RHYTHMS = [
   [-1, 1, 2],
   [-0.5, 0.5, 1, 2],
   [2, 2],
+];
+/** a lively tune's: more eighths */
+const LIVELY = [
+  [0.5, 0.5, 1, 2],
+  [1, 0.5, 0.5, 1, 1],
+  [0.5, 1, 0.5, 2],
+  [1.5, 0.5, 1, 1],
+  [-0.5, 0.5, 0.5, 0.5, 2],
 ];
 /** a night's tune: fewer, longer notes */
 const CALM_RHYTHMS = [[3, 1], [2, 2], [-1, 1, 2], [1.5, 0.5, 2], [4], [-1, 3]];
@@ -264,14 +285,18 @@ export class Composer {
     return 'rise';
   }
 
-  private newMotif(night: number): Motif {
-    const pool = night > 0.5 ? CALM_RHYTHMS : RHYTHMS;
-    const rhythm = [this.pick(pool), this.pick(this.r() < 0.5 ? pool : ENDINGS)];
+  /** a motif: its rhythm from the calm pool at night, from the lively one as likely as the mood's energy, its
+   * contour mostly steps, now and then a leap, leaning upward as the mood climbs */
+  private newMotif(mood: Mood, night: number): Motif {
+    const energy = mood.energy * (1 - night);
+    const pool = () => (night > 0.5 ? CALM_RHYTHMS : this.r() < energy ? LIVELY : RHYTHMS);
+    const rhythm = [this.pick(pool()), this.pick(this.r() < 0.5 ? pool() : ENDINGS)];
     const n = rhythm.flat().filter((b) => b > 0).length;
-    // mostly steps, now and then a leap
+    const up = 0.5 + mood.climb * 0.5;
     const steps = Array.from({ length: Math.max(0, n - 1) }, () => {
+      const dir = this.r() < up ? 1 : -1;
       const u = this.r();
-      return u < 0.35 ? -1 : u < 0.7 ? 1 : u < 0.8 ? -2 : u < 0.9 ? 2 : u < 0.95 ? 3 : -3;
+      return dir * (u < 0.7 ? 1 : u < 0.9 ? 2 : 3);
     });
     return { rhythm, steps };
   }
@@ -297,9 +322,14 @@ export class Composer {
     if (at === 0 || !this.song) {
       // a new song: A's material, and B's apart from it (another progression, another family, its own motif, higher)
       const prog = this.pick(mood.progs, 0.3);
-      const A: Material = { prog, family: this.family(mood, night), motif: this.newMotif(night), lift: 0 };
+      const A: Material = { prog, family: this.family(mood, night), motif: this.newMotif(mood, night), lift: 0 };
       const others = mood.progs.filter((p) => p !== prog);
-      const B: Material = { prog: this.pick(others), family: this.family(mood, night, A.family), motif: this.newMotif(night), lift: 3 };
+      const B: Material = {
+        prog: this.pick(others),
+        family: this.family(mood, night, A.family),
+        motif: this.newMotif(mood, night),
+        lift: 3,
+      };
       this.song = { A, B, bpm: mood.bpm[0] + this.r() * (mood.bpm[1] - mood.bpm[0]) };
     }
     const S = this.song;
@@ -426,7 +456,13 @@ export class Composer {
       notes.push({ beat: Math.max(0, beat + loose() + 0.015), midi, dur, vel: vel * (0.94 + this.r() * 0.1), hand: 'rh' });
     const pair = Math.floor(index / 2);
     if (index % 2 === 0) this.pending = this.tunePair(pair, deg, nextDeg, index === 6);
-    for (const n of this.pending[index % 2]!) rh(n.beat, n.midi, n.dur, loud * arc * (pair === 2 ? 1.18 : 1) * n.vel);
+    // the high pair (A''): in a lively mood, its longer notes doubled a third below, a fuller voice at the phrase's top
+    const energy = L.mood.energy * (1 - L.night);
+    for (const n of this.pending[index % 2]!) {
+      const vel = loud * arc * (pair === 2 ? 1.18 : 1) * n.vel;
+      rh(n.beat, n.midi, n.dur, vel);
+      if (pair === 2 && n.dur >= 1 && this.r() < energy) rh(n.beat + 0.01, this.stepMidi(this.midiStep(n.midi) - 2), n.dur, vel * 0.55);
+    }
 
     return {
       beats: 4,
