@@ -1,7 +1,8 @@
 // Finds CC0 field recordings on Freesound for MYCELIUM_'s nature sounds and downloads their previews, so the sound
 // lab (bun scripts/sound/lab.ts) can play them side by side for picking. Only CC0: nothing to credit on screen, and
 // they may be cut, looped and re-encoded. Needs FREESOUND_API_KEY in .env.local (bun loads it).
-// Usage: bun scripts/sound/freesound.ts [category …]   (none: every category; a category's old candidates are replaced)
+// Usage: bun scripts/sound/freesound.ts [category …]   (none: every category). A category run again keeps its
+// candidates voted pick or maybe in the lab, drops the rest, and adds new ones; one voted no never comes back.
 // Writes scripts/sound/raw/fs/<category>/<id>.mp3 and scripts/sound/raw/fs/candidates.json (raw/ is gitignored).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -17,10 +18,21 @@ interface Category {
   duration: [number, number];
   keep: number;
 }
+// Round 2 (after the first votes): no city, cars, roofs, tents or concrete, and birds as single species, whose calls
+// are cut out as clean one-shots and placed in the forest by the player (a chorus of our own), instead of beds.
+const NOT = '-city -traffic -car -cars -road -roof -tent -window -balcony -street -urban -house';
 export const CATEGORIES: Record<string, Category> = {
-  'rain-light': { queries: ['light rain forest', 'gentle rain leaves', 'soft rain woods'], duration: [40, 240], keep: 8 },
+  'rain-light': {
+    queries: [`rain on leaves forest ${NOT}`, `drizzle woodland canopy ${NOT} -thunder`, `light rain trees close ${NOT} -birds`],
+    duration: [40, 240],
+    keep: 8,
+  },
   'rain-heavy': { queries: ['heavy rain forest', 'downpour trees', 'rain storm forest'], duration: [40, 240], keep: 8 },
-  drips: { queries: ['dripping forest after rain', 'water drops leaves', 'drips trees rain stopped'], duration: [20, 240], keep: 8 },
+  drips: {
+    queries: [`dripping leaves after rain forest ${NOT}`, `water drops falling from trees ${NOT}`, `drops on leaves ${NOT} -tap -sink`],
+    duration: [15, 240],
+    keep: 8,
+  },
   thunder: { queries: ['distant thunder', 'thunder rumble', 'thunderclap far'], duration: [5, 90], keep: 8 },
   'birds-spring': { queries: ['dawn chorus forest', 'spring birds woodland europe', 'blackbird song'], duration: [30, 240], keep: 8 },
   'birds-summer': { queries: ['forest birds summer', 'woodland birdsong germany', 'chaffinch wren forest'], duration: [30, 240], keep: 8 },
@@ -29,6 +41,24 @@ export const CATEGORIES: Record<string, Category> = {
   crickets: { queries: ['crickets night summer', 'night insects meadow', 'crickets forest night'], duration: [40, 240], keep: 8 },
   owl: { queries: ['tawny owl', 'owl hoot night', 'owl call forest'], duration: [3, 300], keep: 8 },
   wind: { queries: ['wind in trees leaves', 'wind forest canopy', 'winter wind bare trees'], duration: [40, 240], keep: 8 },
+  // what the made wind lacks: leaves really rustling, wood creaking
+  leaves: {
+    queries: [`leaves rustling wind ${NOT}`, `dry leaves wind autumn ${NOT}`, `tree leaves rustle ${NOT}`],
+    duration: [10, 180],
+    keep: 6,
+  },
+  creak: { queries: ['tree creaking wind', 'branch creak', 'wood creak trunk forest'], duration: [3, 120], keep: 6 },
+  // single species of a central European forest, for one-shots
+  'bird-blackbird': { queries: [`blackbird turdus merula ${NOT}`, `blackbird song ${NOT}`], duration: [5, 120], keep: 5 },
+  'bird-robin': { queries: [`robin erithacus rubecula ${NOT}`, `european robin song ${NOT}`], duration: [5, 120], keep: 5 },
+  'bird-wren': { queries: [`wren troglodytes ${NOT}`, `wren song ${NOT}`], duration: [5, 120], keep: 5 },
+  'bird-chaffinch': { queries: [`chaffinch fringilla coelebs ${NOT}`, `chaffinch song ${NOT}`], duration: [5, 120], keep: 5 },
+  'bird-thrush': { queries: [`song thrush turdus philomelos ${NOT}`, `song thrush ${NOT}`], duration: [5, 120], keep: 5 },
+  'bird-tit': { queries: [`great tit parus major ${NOT}`, `blue tit song ${NOT}`], duration: [5, 120], keep: 5 },
+  'bird-woodpecker': { queries: [`woodpecker drumming ${NOT}`, `great spotted woodpecker ${NOT}`], duration: [3, 120], keep: 5 },
+  'bird-cuckoo': { queries: [`cuckoo cuculus canorus ${NOT}`, `cuckoo call forest ${NOT} -clock`], duration: [3, 120], keep: 5 },
+  'bird-pigeon': { queries: [`wood pigeon columba palumbus ${NOT}`, `wood pigeon cooing ${NOT}`], duration: [3, 120], keep: 5 },
+  'bird-crow': { queries: [`carrion crow call ${NOT}`, `raven corvus corax ${NOT}`], duration: [3, 120], keep: 5 },
 };
 
 export interface Candidate {
@@ -82,13 +112,23 @@ async function search(q: string, c: Category): Promise<Hit[]> {
 
 const file = DIR + 'candidates.json';
 const all: Candidate[] = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
+// the lab's votes: picked and maybe candidates stay, a rejected one never comes back
+const PICKS = new URL('picks.json', import.meta.url).pathname;
+const votes: Record<string, { vote?: string }> = existsSync(PICKS) ? (JSON.parse(readFileSync(PICKS, 'utf8')).nature ?? {}) : {};
+const rejected = new Set(
+  Object.entries(votes)
+    .filter(([, v]) => v.vote === 'no')
+    .map(([k]) => Number(k)),
+);
+const liked = (id: number) => ['pick', 'maybe'].includes(votes[id]?.vote ?? '');
 const wanted = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(CATEGORIES);
 for (const name of wanted) {
   const c = CATEGORIES[name];
   if (!c) throw new Error(`unknown category ${name}: ${Object.keys(CATEGORIES).join(', ')}`);
   // round robin over the queries, so each search brings its best few; a recording found twice counts once
   const lists = await Promise.all(c.queries.map((q) => search(q, c)));
-  const seen = new Set(all.filter((a) => a.category !== name).map((a) => a.id));
+  const seen = new Set([...all.map((a) => a.id), ...rejected]);
+  const kept = all.filter((a) => a.category === name && liked(a.id));
   const picked: Hit[] = [];
   for (let i = 0; picked.length < c.keep && lists.some((l) => i < l.length); i++)
     for (const l of lists) {
@@ -127,7 +167,7 @@ for (const name of wanted) {
       };
     }),
   );
-  all.splice(0, all.length, ...all.filter((a) => a.category !== name), ...mine);
+  all.splice(0, all.length, ...all.filter((a) => a.category !== name), ...kept, ...mine);
   writeFileSync(file, JSON.stringify(all, null, 1));
-  console.log(`${name}: ${mine.length} candidates`);
+  console.log(`${name}: ${kept.length} kept, ${mine.length} new`);
 }

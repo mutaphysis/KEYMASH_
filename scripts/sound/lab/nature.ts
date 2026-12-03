@@ -30,6 +30,20 @@ const USE: Record<string, string> = {
   'birds-winter': 'Winter: a crow or raven now and then, a robin, otherwise quiet.',
   crickets: 'Bed: summer and early autumn nights.',
   owl: 'One-shots: a tawny owl at night, rarely.',
+  leaves:
+    'Reference for the made wind\u2019s rustle (or a bed of its own if the made one can\u2019t match it): leaves in wind, green or dry.',
+  creak: 'One-shots: a trunk or bough creaking in a gust.',
+  'bird-blackbird':
+    'Single species, cut into clean one-shot calls placed around the forest by day: blackbird (spring, summer, the evening song).',
+  'bird-robin': 'Robin: sings all year, the main voice of autumn and winter.',
+  'bird-wren': 'Wren: loud trilling song from low in the undergrowth, spring and summer.',
+  'bird-chaffinch': 'Chaffinch: the descending rattle ending in a flourish, spring and early summer.',
+  'bird-thrush': 'Song thrush: repeated phrases, spring evenings.',
+  'bird-tit': 'Great tit (teacher-teacher) or blue tit: short calls, all year.',
+  'bird-woodpecker': 'Woodpecker drumming, spring; calls all year.',
+  'bird-cuckoo': 'Cuckoo, far off: late spring only.',
+  'bird-pigeon': 'Wood pigeon cooing: lazy summer afternoons.',
+  'bird-crow': 'Crow or raven: winter\u2019s voice, now and then, far.',
   wind: 'For comparison with the synthesized wind (which will follow the visible gusts): wind in leaves, in bare winter trees.',
 };
 
