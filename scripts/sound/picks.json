@@ -1,7 +1,7 @@
 {
   "piano": {
     "upright-soft": {
-      "vote": "maybe"
+      "vote": "pick"
     },
     "upright-hard": {
       "vote": "no"
@@ -14,13 +14,507 @@
     },
     "salamander-v8": {
       "vote": "maybe"
+    },
+    "salamander-v11": {
+      "vote": "no"
+    },
+    "wind-synth": {
+      "vote": "maybe"
     }
   },
-  "nature": {},
-  "notes": {},
+  "nature": {
+    "73708": {
+      "category": "birds-autumn",
+      "name": "Akacie_AFW2007_01.aif",
+      "note": "noisey",
+      "vote": "no"
+    },
+    "76685": {
+      "category": "thunder",
+      "name": "ThunderAndRain7.wav",
+      "vote": "maybe",
+      "note": "sounds like rain dripping from a roof, but mostly okay"
+    },
+    "82722": {
+      "category": "thunder",
+      "name": "Digging.wav",
+      "vote": "no"
+    },
+    "111624": {
+      "category": "birds-spring",
+      "name": "Bird Noise Loudest.wav",
+      "note": "city noises",
+      "vote": "no"
+    },
+    "151599": {
+      "category": "owl",
+      "name": "BlueJaysSpringWoodsApril142012.wav",
+      "note": "not really only owl, but birds and frogs, maybe early autumn, but owl sound is annoying",
+      "vote": "maybe"
+    },
+    "156227": {
+      "category": "birds-winter",
+      "name": "augarten_crows.wav",
+      "note": "start a bit weird, and a bit too much background noise, could be filtered, possibly",
+      "vote": "maybe"
+    },
+    "175020": {
+      "category": "crickets",
+      "name": "AMBIENCE NIGHT FIELD CRICKET 01.wav",
+      "vote": "no",
+      "note": "birds & low humming"
+    },
+    "187595": {
+      "category": "rain-light",
+      "name": "SpringWarblersSoftRainMay52013.wav",
+      "note": "too many birds",
+      "vote": "no"
+    },
+    "194364": {
+      "category": "thunder",
+      "name": "Thunder Clap OWB KY 441x16.wav",
+      "vote": "maybe"
+    },
+    "203598": {
+      "category": "owl",
+      "name": "CricketsandTawnyOwl.wav",
+      "vote": "maybe"
+    },
+    "212605": {
+      "category": "birds-spring",
+      "name": "Kookaburras and other birds of Dorrigo Rain Forest-NSW-Aust.wav",
+      "vote": "no"
+    },
+    "243614": {
+      "category": "thunder",
+      "name": "Thunderstorm lightning strike",
+      "vote": "no"
+    },
+    "267549": {
+      "category": "thunder",
+      "name": "Thunder4",
+      "vote": "pick"
+    },
+    "267550": {
+      "category": "thunder",
+      "name": "Thunder3",
+      "vote": "no"
+    },
+    "269244": {
+      "category": "birds-spring",
+      "name": "dawn chorus.wav",
+      "vote": "maybe"
+    },
+    "280214": {
+      "category": "rain-heavy",
+      "name": "Rain And Thunder In The Forest.wav",
+      "vote": "pick",
+      "note": "Of course we don't have lightning cracks in our forest (yet?)"
+    },
+    "288899": {
+      "category": "birds-summer",
+      "name": "Rocky Mountain Outdoors:  wind and birds",
+      "vote": "no",
+      "note": "windy, birds very silent"
+    },
+    "328296": {
+      "category": "birds-autumn",
+      "name": "Forest at dawn with birds, crickets and insects in the Sian Ka'an Biosphere Reserve",
+      "note": "crickets more than birds",
+      "vote": "maybe"
+    },
+    "328308": {
+      "category": "birds-autumn",
+      "name": "Chachalacas birds screaming at dawn in the forest, in the Sian Ka'an Biosphere Reserve",
+      "vote": "no",
+      "note": "louds drops & pops"
+    },
+    "328846": {
+      "category": "birds-winter",
+      "name": "Raven call.wav",
+      "vote": "no",
+      "note": "voices, clicks, but in between raven calls"
+    },
+    "333221": {
+      "category": "crickets",
+      "name": "Night Crickets Back Porch.aiff",
+      "vote": "no",
+      "note": "background humming, street sounds in the distance"
+    },
+    "344975": {
+      "category": "rain-heavy",
+      "name": "Stormy Night",
+      "note": "too much wind",
+      "vote": "no"
+    },
+    "346853": {
+      "category": "birds-spring",
+      "name": "Single Blackbird at Dawn",
+      "vote": "pick"
+    },
+    "346967": {
+      "category": "drips",
+      "name": "Home Oxygen Concentrator.wav",
+      "note": "argh, machine sounds",
+      "vote": "no"
+    },
+    "352436": {
+      "category": "birds-winter",
+      "name": "Forest, Winter, Light Wind",
+      "vote": "no",
+      "note": "too windy"
+    },
+    "353173": {
+      "category": "owl",
+      "name": "screech_owl.wav",
+      "vote": "no",
+      "note": "city sounds"
+    },
+    "353311": {
+      "category": "birds-summer",
+      "name": "Early summer, czech wood outside the camp, early morning ambiance",
+      "vote": "no",
+      "note": "noises"
+    },
+    "367964": {
+      "category": "owl",
+      "name": "TAWNY OWL in calm Environment-natural reverb_4-Channel_44kHz.wav",
+      "vote": "maybe"
+    },
+    "390010": {
+      "category": "rain-light",
+      "name": "RainThunderSmallerFileSizeFrontPorchAwningApril26th2017T47.WAV",
+      "note": "also on roof sounds",
+      "vote": "no"
+    },
+    "398544": {
+      "category": "birds-autumn",
+      "name": "JulyWoodsWindsInsects48HzBirdChirpingJuly29th2017SD702RodeNTG2.WAV",
+      "note": "wind, also text sounds super ai & fake",
+      "vote": "no"
+    },
+    "398734": {
+      "category": "owl",
+      "name": "owl.wav",
+      "vote": "no",
+      "note": "noisy/rainy"
+    },
+    "403318": {
+      "category": "birds-autumn",
+      "name": "Birds in the forest three.wav",
+      "vote": "no",
+      "note": "background noises"
+    },
+    "415980": {
+      "category": "birds-winter",
+      "name": "Outside City Nature Ambience Sounds, Birds & Cars",
+      "note": "do much city, little birds",
+      "vote": "no"
+    },
+    "416227": {
+      "category": "rain-light",
+      "name": "gentle rainfall.wav",
+      "note": "not really gentle, works at low volumes",
+      "vote": "maybe"
+    },
+    "417635": {
+      "category": "drips",
+      "name": "Village jungle morning.wav",
+      "note": "birds, no drops, metal sheets",
+      "vote": "no"
+    },
+    "423711": {
+      "category": "birds-summer",
+      "name": "Jungle, Tropical birds and insects",
+      "note": "noise & too much trilling",
+      "vote": "no"
+    },
+    "444776": {
+      "category": "birds-autumn",
+      "name": "FOREST",
+      "note": "wind rain & birds",
+      "vote": "no"
+    },
+    "456123": {
+      "category": "birds-summer",
+      "name": "Birds In The Forest",
+      "vote": "no",
+      "note": "weird cacaawing"
+    },
+    "459981": {
+      "category": "rain-heavy",
+      "name": "Strong Wind",
+      "note": "contains wind",
+      "vote": "no"
+    },
+    "459983": {
+      "category": "drips",
+      "name": "Rain Water Dripping Softly",
+      "note": "a bit silent, and seems far away",
+      "vote": "maybe"
+    },
+    "465697": {
+      "category": "owl",
+      "name": "Owl Hoot",
+      "vote": "maybe",
+      "note": "nice clear sound, only low background humming"
+    },
+    "466955": {
+      "category": "crickets",
+      "name": "Night close to a river, crickets and frogs, bird sometimes.",
+      "vote": "no"
+    },
+    "484724": {
+      "category": "rain-heavy",
+      "name": "Heavy Rain on  a tent",
+      "vote": "no",
+      "note": "tent"
+    },
+    "494729": {
+      "category": "birds-spring",
+      "name": "Waterfall Creek Dawn Chorus Kakadu National Park Red Necked Lorrikeets and others.mp3",
+      "vote": "no"
+    },
+    "501008": {
+      "category": "rain-heavy",
+      "name": "Ambience - Living Room with Clocks, Wind Chimes and Rainfall",
+      "vote": "no",
+      "note": "clocks and what not, useless"
+    },
+    "512687": {
+      "category": "thunder",
+      "name": "Rumble",
+      "vote": "no"
+    },
+    "519120": {
+      "category": "birds-summer",
+      "name": "Birds",
+      "vote": "maybe",
+      "note": "does not sound like real or forest birds at all"
+    },
+    "521360": {
+      "category": "rain-light",
+      "name": "Birds in Rain Sounds (Scotland).wav",
+      "note": "too many birds",
+      "vote": "no"
+    },
+    "522298": {
+      "category": "crickets",
+      "name": "Crickets At Night - Clean sound",
+      "vote": "maybe",
+      "note": "not much noise, but monotonic"
+    },
+    "522299": {
+      "category": "crickets",
+      "name": "Crickets At Night - Raw sound",
+      "vote": "no"
+    },
+    "530477": {
+      "category": "crickets",
+      "name": "Cricket chirping",
+      "vote": "maybe"
+    },
+    "538261": {
+      "category": "birds-autumn",
+      "name": "river in the forest",
+      "vote": "no",
+      "note": "river"
+    },
+    "563152": {
+      "category": "wind",
+      "name": "UK Deciduous Woodland in late Winter with wind through trees",
+      "vote": "no"
+    },
+    "563153": {
+      "category": "wind",
+      "name": "Windy UK Woodland in late Winter with European Robin singing",
+      "vote": "no"
+    },
+    "569754": {
+      "category": "owl",
+      "name": "Owl Hoots and distant dog bark.mp3",
+      "vote": "no",
+      "note": "doggo"
+    },
+    "573220": {
+      "category": "rain-heavy",
+      "name": "Rain Ambience from Under a Tree (NYC backyard)",
+      "note": "city sounds in the distance, like ships & cars",
+      "vote": "no"
+    },
+    "581124": {
+      "category": "thunder",
+      "name": "Distant Thunder 3",
+      "vote": "maybe"
+    },
+    "591621": {
+      "category": "birds-autumn",
+      "name": "Day in Dry Tropical Forest.wav",
+      "note": "crickets mostly",
+      "vote": "maybe"
+    },
+    "609035": {
+      "category": "birds-winter",
+      "name": "Winter Fantasy Witch Dark Forest River Coyote Rain Snow Wind Birds Dogs Nature Atmosphere Ambient Surround.wav",
+      "note": "no, this is a whole weird ambience",
+      "vote": "no"
+    },
+    "615747": {
+      "category": "rain-light",
+      "name": "Tropical Rain - light in a forest with drop hitting the leaves",
+      "note": "also with birds, leaves get hit sound to strong, beep sound around 0:16",
+      "vote": "no"
+    },
+    "629003": {
+      "category": "rain-light",
+      "name": "birds chirping forest light rain ambience",
+      "note": "too many birds, crackling noises",
+      "vote": "no"
+    },
+    "637566": {
+      "category": "wind",
+      "name": "forest light wind through bare trees winter GREAT FOR FALLING SNOW.flac",
+      "vote": "no"
+    },
+    "651186": {
+      "category": "birds-winter",
+      "name": "Raven, Crow, Ravens, Cry, Scream, Rabe, Kolkrabe, Kraehe",
+      "note": "very closeby weird raven noises, not sure if this is a raven or a person ravening",
+      "vote": "maybe"
+    },
+    "670303": {
+      "category": "drips",
+      "name": "forest drop rain.wav",
+      "note": "pretty loud medium rain, with some pops when rain drops fall, could be acceptable with a filter at lower volume",
+      "vote": "maybe"
+    },
+    "717843": {
+      "category": "rain-heavy",
+      "name": "230405 Rain heavy, concrete, trees, M10 ParaEM272s, Toronto 7am",
+      "vote": "no",
+      "note": "concrete & root sounds like in a city, not a forest. Maybe with a different filter"
+    },
+    "719095": {
+      "category": "wind",
+      "name": "High Winds Through Bare Trees",
+      "vote": "no"
+    },
+    "720438": {
+      "category": "crickets",
+      "name": "night orthoptere 1",
+      "vote": "pick",
+      "note": "probably the best of these"
+    },
+    "720439": {
+      "category": "crickets",
+      "name": "night orthoptere 2",
+      "vote": "maybe",
+      "note": "a bit loud/high tones"
+    },
+    "721046": {
+      "category": "owl",
+      "name": "Forest owl calls in the night city atmosphere.",
+      "vote": "no",
+      "note": "city"
+    },
+    "728687": {
+      "category": "rain-heavy",
+      "name": "Amb_Forest_Thunder_Rain_Night_KA",
+      "note": "too many birds",
+      "vote": "no"
+    },
+    "756432": {
+      "category": "drips",
+      "name": "City forest after rain with background noise",
+      "vote": "no",
+      "note": "city sounds"
+    },
+    "787947": {
+      "category": "birds-winter",
+      "name": "crows",
+      "note": "too windy",
+      "vote": "no"
+    },
+    "797602": {
+      "category": "birds-summer",
+      "name": "AMBBird_Outddors, Hopwas Woods, Staffordshire, Day Time, Distant Traffic, Birds, Blue Tit, Wren, Garden Warbler, Chaffinch, Blackbird, Wood Pigeon, Robin, Black Cap_JW Audio",
+      "note": "car sounds in the distance",
+      "vote": "no"
+    },
+    "797605": {
+      "category": "birds-summer",
+      "name": "AMBBird_Outdoors, Hopwas Woods, Staffordshire, Day Time, Distant Traffic, Birds, Chiff Chaff, Robin, Crow, Wren, Chaffinch, Cold Tit, Dunnock, Wood Pigeon_JW Audio",
+      "vote": "no",
+      "note": "car sounds in the distance"
+    },
+    "806470": {
+      "category": "birds-spring",
+      "name": "Woodlands Europe Spring Small Waterfall",
+      "vote": "no",
+      "note": "waterfall"
+    },
+    "806471": {
+      "category": "birds-spring",
+      "name": "Woodlands Europe Spring Small Stream",
+      "vote": "no"
+    },
+    "818347": {
+      "category": "rain-light",
+      "name": "RAIN_Late Spring.Residential Area.Lawn.Under The Shade Of Trees.Drops On Vegetation 1_EM",
+      "note": "pretty heavy water drop hit sounds, leading to crackling pops, needs some filter maybe",
+      "vote": "no"
+    },
+    "825226": {
+      "category": "rain-light",
+      "name": "The sound of rain pouring on a balcony",
+      "note": "Clearly on some concrete/roofs",
+      "vote": "no"
+    },
+    "826025": {
+      "category": "drips",
+      "name": "RAIN_Summer Rain.City Yard.Entrance Canopy.Eaves Leaking.Drops On Plants And Asphalt 3_EM",
+      "note": "heavy rain, sounds nice but a bit too much asphalty/city like",
+      "vote": "maybe"
+    },
+    "841641": {
+      "category": "drips",
+      "name": "AMBForst Native birds in the bush reserve, light dripping after rain, Invercargill, New Zealand",
+      "note": "too many birds",
+      "vote": "no"
+    },
+    "846909": {
+      "category": "birds-winter",
+      "name": "Forest ambiance 2",
+      "note": "too much ambience, little bird sounds",
+      "vote": "no"
+    },
+    "852106": {
+      "category": "birds-summer",
+      "name": "Bavarian Forest",
+      "vote": "maybe"
+    },
+    "853112": {
+      "category": "birds-spring",
+      "name": "Birdsong with Blackcap, Nightingale, Robin, Chaffinch and Woodland Birds Ambience",
+      "vote": "no",
+      "note": "microphone noises"
+    },
+    "853672": {
+      "category": "drips",
+      "name": "The sound of a babbling brook",
+      "note": "a brook, no rain",
+      "vote": "no"
+    }
+  },
+  "music": {},
+  "notes": {
+    "wind": "base breeze is fine, gusts sound good, but leaves on the tree noise is a bit too uniform, not really a rustling, I can't hear twig whistle, also calm summer is already very strong ",
+    "general": "The creaking of noises in trees & leave sounds are nicer in the wind samples, but otherwise generated wind is fine. Also typing plays the piano in this input field :D"
+  },
   "tone": {
-    "set": "salamander-v2",
+    "set": "salamander-v5",
     "mech": 0.05,
-    "noise": 0.0015
+    "noise": 0.0015,
+    "volume": 0.63
   }
 }

@@ -4,11 +4,11 @@ import { WindVoice } from '../../../src/modes/mycelium/sound/wind';
 import { BREEZE, GUST, windAt, stepWind } from '../../../src/modes/mycelium/wind';
 import { picks, noteInput, voteButtons } from './picks';
 
-const PRESETS: Record<string, { breeze: number; gust: number; leafy: number; whistle: number }> = {
-  'calm summer': { breeze: 0.3, gust: 0.5, leafy: 1, whistle: 0 },
-  'breezy autumn': { breeze: 0.55, gust: 0.7, leafy: 0.6, whistle: 0.1 },
-  'winter, bare': { breeze: 0.45, gust: 0.6, leafy: 0.08, whistle: 0.7 },
-  storm: { breeze: 0.9, gust: 1, leafy: 0.8, whistle: 0.6 },
+const PRESETS: Record<string, { breeze: number; gust: number; leafy: number; dry: number; whistle: number; creak: number }> = {
+  'calm summer': { breeze: 0.3, gust: 0.5, leafy: 1, dry: 0, whistle: 0, creak: 0.2 },
+  'breezy autumn': { breeze: 0.55, gust: 0.7, leafy: 0.7, dry: 0.8, whistle: 0.1, creak: 0.5 },
+  'winter, bare': { breeze: 0.45, gust: 0.6, leafy: 0.12, dry: 1, whistle: 0.8, creak: 0.6 },
+  storm: { breeze: 0.9, gust: 1, leafy: 0.8, dry: 0.3, whistle: 0.6, creak: 1 },
 };
 
 export async function windSection(root: HTMLElement): Promise<void> {
@@ -22,7 +22,7 @@ export async function windSection(root: HTMLElement): Promise<void> {
   root.append(
     h(
       'p',
-      'Made from noise, driven by the same wind field that sways the crowns: a low roar, the leaves rustling left and right (a gust rolls across from upwind), and thin whistles of bare twigs. Pick a preset, listen a minute (gusts come every few seconds), compare with the recorded wind candidates further down.',
+      'Made, not recorded, driven by the same wind field that sways the crowns: a low roar; the leaves rustling left and right (a gust rolls across from upwind), now made of thousands of tiny leaf ticks, green and soft or dry and crisp; thin whistles of bare twigs in strong wind; a creak now and then in a gust. Pick a preset, listen a minute (gusts come every few seconds), compare with the recorded wind candidates further down.',
       'note',
     ),
   );
@@ -31,7 +31,7 @@ export async function windSection(root: HTMLElement): Promise<void> {
   let ctx: AudioContext | null = null;
   let voice: WindVoice | null = null;
   let out: GainNode | null = null;
-  const state = { breeze: 0.3, gust: 0.5, leafy: 1, whistle: 0, dir: 1, volume: 0.8 };
+  const state = { breeze: 0.3, gust: 0.5, leafy: 1, dry: 0, whistle: 0, creak: 0.2, dir: 1, volume: 0.8 };
   const now = { wind: { breeze: 0.3, gust: 0.5, dir: 1 }, windTime: 0, windDrift: 0 };
   const meters = [h('div'), h('div')].map((m) => {
     m.style.cssText = 'height:8px;background:#b5d47a;width:0;transition:width .1s;border-radius:4px';
@@ -52,7 +52,7 @@ export async function windSection(root: HTMLElement): Promise<void> {
     const s = (x: number) => Math.min(1, Math.abs(windAt(now, x)) / (BREEZE + GUST));
     const l = s(-600),
       r = s(600);
-    voice?.set({ left: l, right: r, leafy: state.leafy, whistle: state.whistle });
+    voice?.set({ left: l, right: r, leafy: state.leafy, dry: state.dry, whistle: state.whistle, creak: state.creak });
     meters[0]!.style.width = `${l * 100}%`;
     meters[1]!.style.width = `${r * 100}%`;
     raf = requestAnimationFrame(tick);
@@ -90,7 +90,9 @@ export async function windSection(root: HTMLElement): Promise<void> {
     ['breeze', 'breeze', 0, 1],
     ['gust', 'gusts', 0, 1],
     ['leafy', 'leaves on the trees', 0, 1],
+    ['dry', 'green / dry leaves', 0, 1],
     ['whistle', 'twig whistle', 0, 1],
+    ['creak', 'creaks', 0, 1],
     ['dir', 'blows to the right / left', -1, 1],
     ['volume', 'volume', 0, 1.5],
   ] as const) {

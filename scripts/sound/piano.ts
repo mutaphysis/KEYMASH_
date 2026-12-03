@@ -75,7 +75,11 @@ function rms(src: string): number {
   return m ? Number(m[1]) : -30;
 }
 
-const sets: { id: string; label: string; gain: number; notes: Record<number, string> }[] = [];
+interface Layer {
+  upTo: number;
+  notes: Record<number, string>;
+}
+const sets: { id: string; label: string; gain: number; layers: Layer[] }[] = [];
 for (const s of SETS) {
   mkdirSync(OUT + s.id, { recursive: true });
   const notes: Record<number, string> = {};
@@ -89,9 +93,22 @@ for (const s of SETS) {
   // level by the middle octave: every set's C4 about as loud (-24 dB RMS), so the lab compares tone, not volume
   const c4 = s.file(60) ?? s.fallback?.(60);
   const gain = c4 ? Math.pow(10, (-24 - rms(c4)) / 20) : 1;
-  sets.push({ id: s.id, label: s.label, gain: Math.round(gain * 1000) / 1000, notes });
+  sets.push({ id: s.id, label: s.label, gain: Math.round(gain * 1000) / 1000, layers: [{ upTo: 1, notes }] });
   console.log(`${s.id}: ${Object.keys(notes).length} notes, gain ${gain.toFixed(2)}`);
 }
+// the Salamander's ppp, pp and p layers as one instrument: soft notes from the softest recording, harder ones from
+// brighter ones. Levelled by its softest layer, as most of the music is played there
+const layer = (id: string) => sets.find((x) => x.id === id)!;
+sets.push({
+  id: 'salamander-layers',
+  label: 'Salamander, layers 2 + 5 + 8',
+  gain: Math.round(layer('salamander-v2').gain * 550) / 1000,
+  layers: [
+    { upTo: 0.5, notes: layer('salamander-v2').layers[0]!.notes },
+    { upTo: 0.72, notes: layer('salamander-v5').layers[0]!.notes },
+    { upTo: 1, notes: layer('salamander-v8').layers[0]!.notes },
+  ],
+});
 
 // the pedal going down and up, and the hammers' release thumps (a few, across the range), all from the Salamander
 mkdirSync(OUT + 'noises', { recursive: true });

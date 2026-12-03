@@ -8,15 +8,17 @@ export interface Picks {
   tone?: Record<string, number | boolean>;
   /** per Freesound id */
   nature: Record<string, { vote?: Vote; note?: string; category: string; name: string }>;
+  /** per composer variant (and other music experiments): a vote and a note */
+  music: Record<string, { vote?: Vote; note?: string }>;
   /** free notes per section */
   notes: Record<string, string>;
 }
 
-export const picks: Picks = { piano: {}, nature: {}, notes: {} };
+export const picks: Picks = { piano: {}, nature: {}, music: {}, notes: {} };
 
 export async function loadPicks(): Promise<void> {
   const got = (await (await fetch('/__sound/picks')).json()) as Partial<Picks>;
-  Object.assign(picks, { piano: {}, nature: {}, notes: {} }, got);
+  Object.assign(picks, { piano: {}, nature: {}, music: {}, notes: {} }, got);
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined;

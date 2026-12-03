@@ -1,47 +1,106 @@
-// The wind's sound, made from noise rather than recorded, so it can follow the one wind field (../wind.ts) that sways
-// the crowns: a gust heard is a gust seen. Three layers:
+// The wind's sound, made rather than recorded, so it can follow the one wind field (../wind.ts) that sways the
+// crowns: a gust heard is a gust seen. Four layers:
 //   air      a low roar, brown noise under a lowpass that opens as the wind grows
-//   leaves   the rustle of a crown: noise in the leaves' band, fluttering (a slow noise moving its gain), one per
-//            side, each fed the gust where it blows (left and right of the view), so a gust crosses the stereo field
-//            the way it rolls through the forest
-//   whistle  thin resonant tones the bare twigs of winter and a storm make, gliding with the wind's strength
+//   leaves   the crowns rustling: textures made of thousands of tiny leaf ticks (a few ms of filtered noise each, at
+//            uneven density), a sparse and a dense one crossfaded by the wind's strength, green (soft, lower) and dry
+//            (crisp, higher) crossfaded by the season; one pair per side, each fed the gust where it blows (the view's
+//            left and right edge), so a gust crosses the stereo field the way it rolls through the forest
+//   whistle  bare twigs singing in a strong wind: two thin tones gliding with its strength, unsteady
+//   creaks   a trunk or bough creaking now and then in a gust: a stick-slip buzz through wooden resonances
 // It plays into the node it is given and is set once a frame; every change is eased by the audio clock, so a jumpy
 // frame rate never zips.
 
 /** what the wind sounds like now: how strong it blows at the view's left and right edge (0 calm … 1 a full storm),
- * how leafy the crowns are (0 bare … 1 full summer leaves), how much the twigs whistle (0 … 1) */
+ * how leafy the crowns are (0 bare … 1 full), how dry their leaves (0 green … 1 autumn's and winter's), how much the
+ * twigs whistle and the trees creak (0 … 1 each) */
 export interface WindNow {
   left: number;
   right: number;
   leafy: number;
+  dry: number;
   whistle: number;
+  creak: number;
 }
 
-function noiseBuffer(ctx: BaseAudioContext, kind: 'white' | 'brown', sec: number): AudioBuffer {
+/** a tiny seeded random, so the textures are the same every time (and tests can render them) */
+function rng(seed: number): () => number {
+  let s = seed >>> 0 || 1;
+  return () => {
+    s ^= s << 13;
+    s ^= s >>> 17;
+    s ^= s << 5;
+    return (s >>> 0) / 4294967296;
+  };
+}
+
+function noiseBuffer(ctx: BaseAudioContext, sec: number, seed: number): AudioBuffer {
   const b = ctx.createBuffer(1, Math.floor(ctx.sampleRate * sec), ctx.sampleRate);
   const d = b.getChannelData(0);
+  const r = rng(seed);
   let last = 0;
-  for (let i = 0; i < d.length; i++) {
-    const w = Math.random() * 2 - 1;
-    if (kind === 'white') d[i] = w;
-    else d[i] = last = (last + 0.02 * w) / 1.02;
+  // brown: each sample a little walk from the last
+  for (let i = 0; i < d.length; i++) d[i] = last = (last + 0.02 * (r() * 2 - 1)) / 1.02;
+  for (let i = 0; i < d.length; i++) d[i]! *= 3.5;
+  return b;
+}
+
+/**
+ * A rustle: `sec` seconds of leaf ticks, each a burst of noise ringing in a band of its own and dying within a few
+ * milliseconds, at `density` ticks a second on average, that density itself wandering (clusters of leaves catching
+ * the air, then a lull). Green leaves tick softer, longer and lower; dry ones short, sharp and high. Loops seamlessly:
+ * ticks wrap round its end.
+ */
+function rustleBuffer(ctx: BaseAudioContext, sec: number, density: number, dry: boolean, seed: number): AudioBuffer {
+  const rate = ctx.sampleRate;
+  const n = Math.floor(rate * sec);
+  const b = ctx.createBuffer(1, n, rate);
+  const d = b.getChannelData(0);
+  const r = rng(seed);
+  // the density's slow wander: a few smooth swells over the loop
+  const swells = Array.from({ length: 5 }, () => ({ f: (1 + Math.floor(r() * 4)) / sec, p: r() * Math.PI * 2, a: 0.3 + r() * 0.5 }));
+  const at = (t: number) => Math.max(0.05, 1 + swells.reduce((s, w) => s + w.a * Math.sin(2 * Math.PI * w.f * t + w.p), 0));
+  let t = 0;
+  while (t < sec) {
+    t += -Math.log(1 - r()) / (density * at(t));
+    const start = Math.floor(t * rate);
+    // one tick: decaying noise through a two-pole resonator at its own frequency
+    const len = Math.floor(rate * (dry ? 0.0015 + r() * 0.004 : 0.003 + r() * 0.01));
+    const f = dry ? 2500 + r() * 6000 : 1200 + r() * 3500;
+    const q = dry ? 3 + r() * 5 : 1.5 + r() * 2;
+    const w = (2 * Math.PI * f) / rate;
+    const rad = Math.exp(-w / (2 * q));
+    const c1 = 2 * rad * Math.cos(w),
+      c2 = -rad * rad;
+    const amp = Math.pow(r(), 2.2) * (dry ? 0.9 : 0.6);
+    let y1 = 0,
+      y2 = 0;
+    for (let i = 0; i < len * 3; i++) {
+      const env = i < len ? Math.exp((-4 * i) / len) : 0;
+      const x = (r() * 2 - 1) * env * amp;
+      const y = x + c1 * y1 + c2 * y2;
+      y2 = y1;
+      y1 = y;
+      const k = (start + i) % n;
+      d[k]! += y * (1 - rad);
+    }
   }
-  if (kind === 'brown') for (let i = 0; i < d.length; i++) d[i]! *= 3.5;
   return b;
 }
 
 export class WindVoice {
   private air: { lp: BiquadFilterNode; g: GainNode };
-  private sides: { bp: BiquadFilterNode; g: GainNode; flutter: GainNode }[];
-  private whistles: { bp: BiquadFilterNode; g: GainNode; base: number }[];
-  private srcs: AudioBufferSourceNode[] = [];
+  /** per side: sparse and dense, green and dry */
+  private sides: { green: [GainNode, GainNode]; dry: [GainNode, GainNode] }[];
+  private whistles: { o: OscillatorNode; g: GainNode; base: number }[];
+  private srcs: AudioScheduledSourceNode[] = [];
+  private lastT = 0;
+  private r = rng(7);
+  private creakAt = 0;
 
   constructor(
     readonly ctx: BaseAudioContext,
-    out: AudioNode,
+    readonly out: AudioNode,
   ) {
-    const white = noiseBuffer(ctx, 'white', 4);
-    const brown = noiseBuffer(ctx, 'brown', 4);
     const loop = (b: AudioBuffer, rate = 1) => {
       const s = ctx.createBufferSource();
       s.buffer = b;
@@ -67,66 +126,121 @@ export class WindVoice {
     // the roar: centred, low
     const lp = filter('lowpass', 200, 0.6);
     const ag = gain(0);
-    loop(brown).connect(lp).connect(ag).connect(out);
+    loop(noiseBuffer(ctx, 4, 3))
+      .connect(lp)
+      .connect(ag)
+      .connect(out);
     this.air = { lp, g: ag };
 
-    // the leaves, left and right: a band of white noise whose gain a slow brown noise moves (the flutter)
-    this.sides = [-0.7, 0.7].map((p, i) => {
-      const bp = filter('bandpass', 3000, 0.6);
-      const hp = filter('highpass', 700, 0.5);
-      const g = gain(0);
+    // the rustles: 7 s and 5 s loops (never in step), each side its own seeds
+    this.sides = [-0.75, 0.75].map((p, i) => {
       const pan = ctx.createStereoPanner();
       pan.pan.value = p;
-      loop(white, 0.97 + 0.06 * i)
-        .connect(hp)
-        .connect(bp)
-        .connect(g)
-        .connect(pan)
-        .connect(out);
-      // flutter: a lowpassed noise added onto the gain, so the rustle comes in irregular waves of leaves
-      const flp = filter('lowpass', 7, 0.7);
-      const flutter = gain(0);
-      loop(brown, 1.3 + 0.2 * i)
-        .connect(flp)
-        .connect(flutter)
-        .connect(g.gain);
-      return { bp, g, flutter };
+      pan.connect(out);
+      const layer = (sec: number, density: number, dry: boolean, seed: number) => {
+        const g = gain(0);
+        loop(rustleBuffer(ctx, sec, density, dry, seed))
+          .connect(g)
+          .connect(pan);
+        return g;
+      };
+      return {
+        green: [layer(7, 60, false, 11 + i), layer(5, 600, false, 21 + i)],
+        dry: [layer(7, 45, true, 31 + i), layer(5, 450, true, 41 + i)],
+      };
     });
 
-    // whistles: two narrow bands, a little apart
-    this.whistles = [520, 790].map((base, i) => {
-      const bp = filter('bandpass', base, 18);
+    // whistles: two thin tones, each wobbling on its own slow noise
+    this.whistles = [880, 1320].map((base, i) => {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = base;
+      const wob = gain(base * 0.02);
+      loop(noiseBuffer(ctx, 3, 51 + i), 0.02)
+        .connect(filter('lowpass', 3, 0.5))
+        .connect(wob)
+        .connect(o.frequency);
       const g = gain(0);
       const pan = ctx.createStereoPanner();
-      pan.pan.value = i ? 0.4 : -0.4;
-      loop(white, 1 + 0.1 * i)
-        .connect(bp)
-        .connect(g)
-        .connect(pan)
-        .connect(out);
-      return { bp, g, base };
+      pan.pan.value = i ? 0.5 : -0.4;
+      o.connect(g).connect(pan).connect(out);
+      o.start();
+      this.srcs.push(o);
+      return { o, g, base };
     });
   }
 
   /** once a frame: eases toward `w` (tau: seconds, how quickly it follows) */
   set(w: WindNow, tau = 0.25): void {
     const t = this.ctx.currentTime;
+    const dt = Math.min(0.5, Math.max(0, t - this.lastT));
+    this.lastT = t;
     const mid = (w.left + w.right) / 2;
     const ease = (p: AudioParam, v: number) => p.setTargetAtTime(v, t, tau);
-    ease(this.air.g.gain, 0.05 + 0.5 * Math.pow(mid, 1.4));
-    ease(this.air.lp.frequency, 160 + 650 * mid);
+    // a calm breeze is a whisper; the roar comes with real wind
+    ease(this.air.g.gain, 0.015 + 0.55 * mid * mid);
+    ease(this.air.lp.frequency, 140 + 700 * mid);
     this.sides.forEach((s, i) => {
       const v = i ? w.right : w.left;
-      // bare crowns rustle little (dry leaves and twigs), full ones a lot; a stronger wind brightens the band
-      const level = (0.03 + 0.25 * w.leafy) * Math.pow(v, 1.3);
-      ease(s.g.gain, level);
-      ease(s.flutter.gain, level * 1.6);
-      ease(s.bp.frequency, 2200 + 2600 * v);
+      const level = (0.04 + 0.9 * w.leafy) * Math.pow(v, 1.8);
+      // the dense texture takes over as the wind grows
+      const dense = Math.min(1, v * 1.6);
+      ease(s.green[0].gain, level * (1 - w.dry) * (1 - dense) * 1.4);
+      ease(s.green[1].gain, level * (1 - w.dry) * dense);
+      ease(s.dry[0].gain, level * w.dry * (1 - dense) * 1.4);
+      ease(s.dry[1].gain, level * w.dry * dense);
     });
     this.whistles.forEach((h, i) => {
-      ease(h.g.gain, w.whistle * 0.35 * Math.pow(Math.max(0, mid - 0.15), 1.5));
-      ease(h.bp.frequency, h.base * (0.8 + 0.7 * mid) * (1 + 0.03 * Math.sin(t * (0.7 + i * 0.4))));
+      const above = Math.max(0, mid - 0.3) / 0.7;
+      ease(h.g.gain, w.whistle * 0.012 * above * (i ? 0.6 : 1));
+      ease(h.o.frequency, h.base * (0.75 + 0.6 * mid));
     });
+    // creaks: in a gust, now and then, likelier the harder it blows
+    this.creakAt -= dt;
+    if (w.creak > 0 && mid > 0.25 && this.creakAt <= 0) {
+      this.creakAt = 2 + this.r() * 6;
+      if (this.r() < w.creak * (mid - 0.2) * 1.8) this.creak(t + 0.05, 0.4 + 0.6 * mid);
+    }
+  }
+
+  /** a creak: a stick-slip pulse (its rate wandering as the wood gives) through two wooden resonances, swelling in and
+   * dying away over a second or so */
+  private creak(t: number, vel: number): void {
+    const ctx = this.ctx;
+    const r = this.r;
+    const dur = 0.5 + r() * 1.3;
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    // the slip rate: a slow glide with a wobble, 12 … 60 pulses a second
+    const steps = 16;
+    const curve = new Float32Array(steps);
+    let f = 14 + r() * 30;
+    for (let i = 0; i < steps; i++) curve[i] = f = Math.max(10, f * (0.9 + r() * 0.25));
+    o.frequency.setValueCurveAtTime(curve, t, dur);
+    const g = ctx.createGain();
+    g.gain.value = 0;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.05 * vel, t + dur * 0.3);
+    g.gain.setTargetAtTime(0, t + dur * 0.6, dur * 0.15);
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = r() * 1.6 - 0.8;
+    o.connect(g);
+    for (const [fc, q, a] of [
+      [350 + r() * 250, 9, 1],
+      [900 + r() * 600, 7, 0.5],
+    ] as const) {
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = fc;
+      bp.Q.value = q;
+      const ga = ctx.createGain();
+      ga.gain.value = a;
+      g.connect(bp).connect(ga).connect(pan);
+    }
+    pan.connect(this.out);
+    o.start(t);
+    o.stop(t + dur + 0.5);
+    o.onended = () => pan.disconnect();
   }
 
   stop(): void {

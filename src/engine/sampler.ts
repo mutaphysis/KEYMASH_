@@ -1,12 +1,21 @@
 // A sampled instrument: recorded notes a few semitones apart, each played at the pitch asked for by its playback
-// rate. Made for a soft piano: velocity sets loudness and how dark the note is (a felt hammer is dull when played
-// softly), the hammer's first milliseconds are rounded off, and a sustain pedal holds released notes. It knows no
+// rate. Made for a soft piano: velocity picks the recorded layer (a harder strike is brighter, not only louder), sets
+// loudness and how dark the note is (a felt hammer is dull when played softly), the hammer's first milliseconds are
+// rounded off, and a sustain pedal holds released notes. It knows no
 // mode and no engine: it plays into the node it is given, on any context (an OfflineAudioContext renders previews).
 
-/** the recordings: root note (MIDI) → its buffer, and the loudness that levels the set */
-export interface SampleSet {
+/** one velocity layer: the notes recorded at one strength, root note (MIDI) → its buffer; played up to velocity
+ * `upTo` (0 … 1) */
+export interface SampleLayer {
+  upTo: number;
   buffers: Map<number, AudioBuffer>;
+}
+/** the recordings, softest layer first, and the loudness that levels the set. `curve`: how loudness follows velocity
+ * within a layer (vel^curve); with several layers the recordings already grow louder, so it is flatter */
+export interface SampleSet {
+  layers: SampleLayer[];
   gain: number;
+  curve: number;
 }
 
 /** how a sampler shapes its notes */
@@ -50,7 +59,7 @@ function onset(b: AudioBuffer): number {
 
 export class Sampler {
   tone: SamplerTone;
-  private roots: number[] = [];
+  private roots: number[][] = [];
   private set: SampleSet | null = null;
   private onsets = new Map<AudioBuffer, number>();
   private playing: Playing[] = [];
@@ -70,14 +79,14 @@ export class Sampler {
 
   use(set: SampleSet): void {
     this.set = set;
-    this.roots = [...set.buffers.keys()].sort((a, b) => a - b);
-    for (const b of set.buffers.values()) if (!this.onsets.has(b)) this.onsets.set(b, onset(b));
+    this.roots = set.layers.map((l) => [...l.buffers.keys()].sort((a, b) => a - b));
+    for (const l of set.layers) for (const b of l.buffers.values()) if (!this.onsets.has(b)) this.onsets.set(b, onset(b));
   }
 
   /** the nearest recorded root to midi (ties: the one below, shifted up sounds brighter than down sounds dull) */
-  private rootOf(midi: number): number {
-    let best = this.roots[0]!;
-    for (const r of this.roots)
+  private rootOf(roots: number[], midi: number): number {
+    let best = roots[0]!;
+    for (const r of roots)
       if (Math.abs(r - midi) < Math.abs(best - midi) || (Math.abs(r - midi) === Math.abs(best - midi) && r < best)) best = r;
     return best;
   }
@@ -86,12 +95,16 @@ export class Sampler {
   noteOn(midi: number, vel: number, t: number, pan = 0): Voice {
     const none = { release() {} };
     const set = this.set;
-    if (!set || !this.roots.length || !(vel > 0)) return none;
+    if (!set || !set.layers.length || !(vel > 0)) return none;
     const ctx = this.ctx;
     t = Math.max(t, ctx.currentTime);
     vel = Math.min(1, vel);
-    const root = this.rootOf(midi);
-    const buf = set.buffers.get(root)!;
+    let k = set.layers.findIndex((l) => vel <= l.upTo);
+    if (k < 0) k = set.layers.length - 1;
+    const roots = this.roots[k]!;
+    if (!roots.length) return none;
+    const root = this.rootOf(roots, midi);
+    const buf = set.layers[k]!.buffers.get(root)!;
     const tone = this.tone;
 
     const src = ctx.createBufferSource();
@@ -105,7 +118,7 @@ export class Sampler {
     lp.frequency.value = Math.max(tone.dark + (tone.bright - tone.dark) * vel * vel, f * 3);
     const amp = ctx.createGain();
     amp.gain.value = 0;
-    const peak = set.gain * Math.pow(vel, 1.6);
+    const peak = set.gain * Math.pow(vel, set.curve);
     amp.gain.setValueAtTime(0, t);
     amp.gain.linearRampToValueAtTime(peak, t + tone.attack + 0.0005);
     const pan2 = ctx.createStereoPanner();
@@ -165,15 +178,22 @@ export class Sampler {
   }
 }
 
-/** decodes a set from URLs (root note → URL) */
+/** decodes a set from URLs: its layers softest first, each up to a velocity, root note → URL */
 export async function loadSampleSet(
   ctx: BaseAudioContext,
-  notes: Record<number, string>,
+  layers: { upTo: number; notes: Record<number, string> }[],
   gain = 1,
   fetchBytes: (url: string) => Promise<ArrayBuffer> = async (u) => (await fetch(u)).arrayBuffer(),
 ): Promise<SampleSet> {
-  const entries = await Promise.all(
-    Object.entries(notes).map(async ([m, url]) => [Number(m), await ctx.decodeAudioData(await fetchBytes(url))] as const),
+  const decoded = await Promise.all(
+    layers.map(async (l) => ({
+      upTo: l.upTo,
+      buffers: new Map(
+        await Promise.all(
+          Object.entries(l.notes).map(async ([m, url]) => [Number(m), await ctx.decodeAudioData(await fetchBytes(url))] as const),
+        ),
+      ),
+    })),
   );
-  return { buffers: new Map(entries), gain };
+  return { layers: decoded, gain, curve: layers.length > 1 ? 0.8 : 1.6 };
 }
