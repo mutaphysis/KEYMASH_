@@ -30,7 +30,8 @@ flat in float vHalf;
 flat in float vLead;
 flat in float vRise;
 
-uniform float uGrow;  // seconds the net has been growing: points born later aren't there yet
+uniform float uGrow;  // seconds the net has grown: points born later aren't there yet (pushed on by the piano's notes)
+uniform float uAge;   // seconds of the slice's life (its clock: the mushrooms come up on it)
 uniform float uPulse; // how bright the pulses are (0 with reduced motion)
 uniform float uBeat;  // the piano's notes as heard (0 … about 1.5, layer.ts PianoLight): the beads swell with them
 uniform vec3 uBands;  // the same per band: bass, middle, high (the thick cords, the middling strands, the fine threads)
@@ -77,6 +78,9 @@ const float BARREN_FADE = 120.0;
 const float FRESH_DECAY = 0.9;
 const float FLASH_DECAY = 2.5;
 const float TIP = 0.4;
+/** a tip's glow between the piano's notes, and what a note (its band's, by the strand's width) adds */
+const float TIP_REST = 0.5;
+const float TIP_BEAT = 1.2;
 /** by night: how much brighter the glow gets, and how much of it spills onto the soil around the strand (11's 1.6 and
  * 0.12, a tenth less: user, 29 Nov) */
 const float NIGHT_GLOW = 0.44;
@@ -130,9 +134,9 @@ void main() {
   int ri = min(int(vRise + 0.5), HYPHA_RISES) - 1;
   float fruit = ri >= 0 ? uFruit[ri] : -1.0;
   if (fruit >= 0.0) {
-    float u = uGrow - fruit;
+    float u = uAge - fruit;
     float k = smoothstep(-BUILD, 0.0, u);
-    float beads = swell(fract(vArc / CLIMB - (CLIMB_RUN * uGrow + CLIMB_RUSH * k * k)), CLIMB_LONG);
+    float beads = swell(fract(vArc / CLIMB - (CLIMB_RUN * uAge + CLIMB_RUSH * k * k)), CLIMB_LONG);
     float flash = u >= 0.0 ? exp(-u * FLASH_DECAY) : 0.0;
     rise = uPulse * (beads * (u < 0.0 ? 1.6 * k : FEED) + 1.4 * flash);
   }
@@ -153,7 +157,7 @@ void main() {
   // a bead's halo comes with a note, wider the stronger (within the glow's pad: hyphae.ts GLOW); without one the
   // bead is its thread's width (user, 3 Dec)
   float beadHalo = min(beat, 1.0) * exp(-d * d / (vHalf * vHalf * 0.12 * (1.0 + BEAT_WIDE * beat)));
-  vec3 glow = uGlow * fade * (halo * (0.1 + 0.7 * fresh) + 1.1 * pulse * beadHalo + thread * (1.4 * tip + 0.9 * pulse));
+  vec3 glow = uGlow * fade * (halo * (0.1 + 0.7 * fresh) + 1.1 * pulse * beadHalo + thread * (1.4 * tip * (TIP_REST + TIP_BEAT * beat) + 0.9 * pulse));
   // and a pale haze of threads too fine to see one by one, around the thicker cords
   glow += uThread * fade * halo * 0.05 * min(vWidth, 2.0);
   // a link glows a little warmer all along, its beads bright

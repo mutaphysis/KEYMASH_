@@ -13,7 +13,7 @@ import { Director } from './director';
 import { heightAt, readGround, WORLD } from './ground';
 import type { Ground } from './ground';
 import { ForestRenderer } from './render';
-import { BEAD_RUN } from './layer';
+import { BEAD_RUN, GROW_AHEAD, GROW_PULL, GROW_PUSH } from './layer';
 import type { Slice } from './slice';
 import { MUSHROOMS, partOf, trunksOf } from './world';
 import type { Stand } from './world';
@@ -298,6 +298,11 @@ export class ForestPlayer implements ModePlayer {
     const piano = this.r.piano;
     this.sound.light(piano);
     piano.rate += ((this.sound.beadRate() ?? BEAD_RUN) - piano.rate) * Math.min(1, dt / 2);
+    // and the net grows on with it: faster on a note, slower between, around the music's mean (over a couple of
+    // seconds), pulled back toward its clock; never backwards, never further than GROW_AHEAD from it
+    piano.mean += (piano.beat - piano.mean) * Math.min(1, dt / 2);
+    const speed = Math.max(0.3, 1 + GROW_PUSH * (piano.beat - piano.mean) - GROW_PULL * piano.ahead);
+    piano.ahead = Math.max(-GROW_AHEAD, Math.min(GROW_AHEAD, piano.ahead + (speed - 1) * dt));
   }
 
   /** the mushrooms coming up in view around now (none with reduced motion: they stand grown), for the sound */

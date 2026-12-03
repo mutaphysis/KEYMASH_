@@ -75,7 +75,8 @@ class HyphaeLayer implements Layer {
     const gl = ctx.gl;
     const { gentle, age } = ctx.clock;
     ctx.p.hyphae.use(ctx.common, {
-      uGrow: gentle ? 1e9 : age,
+      uGrow: gentle ? 1e9 : age + ctx.piano.ahead,
+      uAge: gentle ? 1e9 : age,
       uPulse: gentle ? 0 : 1,
       uBeat: gentle ? 0 : ctx.piano.beat,
       uBands: gentle ? NO_BANDS : ctx.piano.bands,

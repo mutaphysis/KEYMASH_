@@ -161,6 +161,14 @@ export interface View {
 }
 
 /** what a layer draws with: its slice's, refreshed each frame; valid during draw() and wire() only */
+/** how far the mycelium's growth may run ahead of its slice's clock or behind it (s), how much a note pushes it, and
+ * how strongly it is pulled back toward the clock (its growth's speed: 1 + GROW_PUSH × (beat − mean beat) −
+ * GROW_PULL × ahead: the notes push it around the clock, never against the bound); the mean beat to start from */
+export const GROW_AHEAD = 1.5;
+export const GROW_PUSH = 1;
+export const GROW_PULL = 0.4;
+export const MEAN_BEAT = 0.3;
+
 /** the mycelium's beads: periods a second they run at while no music plays (0.35 before the music: slower, user, 3 Dec;
  * the links' sap runs twice as many) */
 export const BEAD_RUN = 0.25;
@@ -173,6 +181,10 @@ export const BEAD_RUN = 0.25;
 export interface PianoLight {
   beat: number;
   bands: Float32Array;
+  /** seconds the mycelium has grown ahead of its slice's clock (behind: negative): its notes push it on, the lulls
+   * between them hold it back, around the music's average beat (`mean`), within GROW_AHEAD either way */
+  ahead: number;
+  mean: number;
   rate: number;
   run: number;
 }
