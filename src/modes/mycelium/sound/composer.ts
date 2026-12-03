@@ -1,40 +1,44 @@
 // MYCELIUM_'s piano music, composed as it plays: one bar at a time, from a seed, so the same text and moment always
-// play the same music and nothing loops. In the manner of quiet piano records: the left hand breaks the chord in
-// eighths or rising quarters (open voicings: root, fifth, ninth, tenth), the right hand plays a short tune that
-// comes back varied, the pedal changes with each chord, and phrases breathe at their ends. Pure and DOM-free: it only
-// says what to play (beats, MIDI notes, velocities); the music module schedules it on the piano.
+// play the same music and nothing loops. In the manner of quiet piano records: the left hand breaks open chords
+// (root, fifth, ninth, tenth), the right hand plays a short tune that comes back varied, the pedal changes with each
+// chord, and phrases breathe at their ends. Pure and DOM-free: it only says what to play (beats, MIDI notes,
+// velocities); the music module schedules it on the piano.
 //
-// A phrase is eight bars over a progression of four chords, twice. Its tune (how much of one: `melody`):
-//   0     texture: no tune, now and then a high chord tone floating over the left hand
-//   0.5   a sparse tune: long notes, in every other pair of bars, silence between
-//   1     a tune: a two-bar motif (A), the same over the next chords a little lower (A'), higher and louder (A''),
-//         then a cadence coming to rest on the chord
-// Between them a phrase draws which it plays. The mood (season and time of day) picks the mode, the progressions,
-// the left hand's pattern, the tempo and the register; a new mood, a new melody amount or a new key are taken at
-// the next phrase, so a phrase is never broken off.
+// The music changes on three scales, so it never sits still for long:
+//   bar      the left hand's figure is redrawn now and then within its family (eighths rising further, turning
+//            back, a syncopated pulse), a passing note in the bass leads into the next chord, voicings change colour
+//   phrase   eight bars over four chords, twice; the tune: a two-bar motif (A), the same a step lower (A'), higher
+//            and louder (A''), then a cadence
+//   song     four phrases, A A B A: B its own progression, its own figure, its own motif, higher; the last A the
+//            first one varied. Then a new song, new material in the same key
+// The season picks the mode, the progressions, the figures, the tempo and the register; night, apart from it, makes
+// any season slower, lower, softer, its figures calmer and its tune's notes longer: a summer night, a winter night.
+// A new season or time of day is taken at the next phrase, so a phrase is never broken off.
 import { mulberry32 } from '../../../lang/rng';
 
-export type MoodName = 'summer' | 'autumn' | 'winter' | 'spring' | 'night';
+export type Season = 'summer' | 'autumn' | 'winter' | 'spring';
 
-/** what a mood plays: a mode (seven scale steps), its progressions (scale degrees, 0 the tonic), the left hand's
- * patterns (the first likeliest), tempo, where the tune sits (MIDI, its middle), and how loud it plays */
+/** the left hand's figures: a family of patterns, one redrawn now and then within a phrase */
+type Family = 'flow' | 'rise' | 'pulse' | 'roll';
+
+/** what a season plays: a mode (seven scale steps), its progressions (scale degrees, 0 the tonic), how likely each
+ * left-hand family is, tempo, where the tune sits (MIDI, its middle), and how loud it plays */
 export interface Mood {
   scale: readonly number[];
   progs: readonly (readonly number[])[];
-  patterns: readonly Pattern[];
+  families: Readonly<Record<Family, number>>;
   bpm: readonly [number, number];
   register: number;
   loud: number;
 }
-type Pattern = 'eighths' | 'eighths2' | 'quarters' | 'halves';
 
 const IONIAN = [0, 2, 4, 5, 7, 9, 11];
 const AEOLIAN = [0, 2, 3, 5, 7, 8, 10];
 const DORIAN = [0, 2, 3, 5, 7, 9, 10];
 const LYDIAN = [0, 2, 4, 6, 7, 9, 11];
 
-export const MOODS: Record<MoodName, Mood> = {
-  // warm major, flowing eighths (the summer sketch)
+export const MOODS: Record<Season, Mood> = {
+  // warm major, flowing eighths (the lab's summer sketch)
   summer: {
     scale: IONIAN,
     progs: [
@@ -43,13 +47,14 @@ export const MOODS: Record<MoodName, Mood> = {
       [3, 4, 0, 5],
       [0, 3, 5, 4],
       [5, 3, 0, 4],
+      [3, 0, 4, 5],
     ],
-    patterns: ['eighths', 'eighths2', 'quarters'],
+    families: { flow: 0.55, rise: 0.2, pulse: 0.2, roll: 0.05 },
     bpm: [64, 70],
     register: 74,
     loud: 0.46,
   },
-  // wistful minor, rising quarters (the autumn sketch: i – ♭VI – ♭III – ♭VII)
+  // wistful minor, rising quarters (the lab's autumn sketch: i – ♭VI – ♭III – ♭VII)
   autumn: {
     scale: AEOLIAN,
     progs: [
@@ -58,22 +63,24 @@ export const MOODS: Record<MoodName, Mood> = {
       [5, 6, 0, 0],
       [0, 6, 5, 6],
       [3, 0, 5, 6],
+      [5, 2, 6, 0],
     ],
-    patterns: ['quarters', 'eighths', 'quarters'],
+    families: { rise: 0.5, flow: 0.3, pulse: 0.1, roll: 0.1 },
     bpm: [58, 64],
     register: 72,
     loud: 0.44,
   },
-  // the year's quietest: minor with dorian's brighter sixth, slow halves and quarters, high and thin
+  // the year's quietest: minor with dorian's brighter sixth, slower, higher and thinner
   winter: {
     scale: DORIAN,
     progs: [
       [0, 3, 0, 6],
       [0, 6, 3, 4],
       [5, 3, 0, 6],
+      [3, 6, 0, 0],
     ],
-    patterns: ['quarters', 'halves'],
-    bpm: [54, 58],
+    families: { rise: 0.45, roll: 0.3, flow: 0.2, pulse: 0.05 },
+    bpm: [54, 60],
     register: 77,
     loud: 0.38,
   },
@@ -84,29 +91,20 @@ export const MOODS: Record<MoodName, Mood> = {
       [0, 1, 0, 4],
       [0, 5, 1, 4],
       [5, 1, 0, 4],
+      [0, 4, 5, 1],
     ],
-    patterns: ['eighths', 'eighths2'],
-    bpm: [68, 74],
+    families: { flow: 0.55, pulse: 0.3, rise: 0.15, roll: 0 },
+    bpm: [66, 72],
     register: 76,
     loud: 0.46,
   },
-  // night: low and slow, lydian's float, quarters and halves
-  night: {
-    scale: LYDIAN,
-    progs: [
-      [0, 1, 5, 4],
-      [0, 5, 1, 0],
-      [5, 1, 0, 0],
-    ],
-    patterns: ['quarters', 'halves'],
-    bpm: [50, 56],
-    register: 67,
-    loud: 0.36,
-  },
 };
 
-/** a note to play: its beat within the bar (may run past the bar's end: rests are gaps), MIDI note, beats held,
- * velocity 0 … 1, which hand */
+/** how night changes any season: tempo, the tune's register (semitones), loudness, and the left hand's families
+ * leaning to the calm ones */
+const NIGHT = { bpm: 0.86, register: -5, loud: 0.8, calm: 0.7 };
+
+/** a note to play: its beat within the bar (rests are gaps), MIDI note, beats held, velocity 0 … 1, which hand */
 export interface Note {
   beat: number;
   midi: number;
@@ -124,10 +122,11 @@ export interface Bar {
   chord: string;
   /** where in the phrase: 0 … 7 */
   index: number;
-  /** what the phrase plays: 'tune' | 'sparse' | 'texture' */
-  kind: PhraseKind;
+  /** which section of the song: A, B, or the last A varied (A2) */
+  section: 'A' | 'B' | 'A2';
+  /** the left hand's family this phrase */
+  family: Family;
 }
-export type PhraseKind = 'tune' | 'sparse' | 'texture';
 
 const FLATS = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
 const SHARPS = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
@@ -149,27 +148,100 @@ const RHYTHMS = [
   [-0.5, 0.5, 1, 2],
   [2, 2],
 ];
+/** a night's tune: fewer, longer notes */
+const CALM_RHYTHMS = [[3, 1], [2, 2], [-1, 1, 2], [1.5, 0.5, 2], [4], [-1, 3]];
 const ENDINGS = [[4], [3, 1], [2, 2], [-1, 3]];
-const SPARSE = [[2, 2], [3, 1], [4], [-2, 2], [-1, 3]];
+
+/**
+ * The left hand's figures, by family: indices into the bar's voicing (low to high: root, fifth, ninth, tenth, and a
+ * fifth tone on top, the fifth an octave up), as eighths, quarters or placed notes. Within a phrase a bar keeps its
+ * figure or now and then takes another of the family.
+ */
+const FIGURES: Record<Family, { at: number; k: number; dur: number }[][]> = {
+  flow: [
+    [0, 1, 2, 3, 2, 1, 2, 1].map((k, j) => ({ at: j / 2, k, dur: 0.5 })),
+    [0, 1, 2, 1, 3, 1, 2, 1].map((k, j) => ({ at: j / 2, k, dur: 0.5 })),
+    [0, 1, 2, 3, 4, 3, 2, 1].map((k, j) => ({ at: j / 2, k, dur: 0.5 })),
+    [0, 2, 1, 3, 2, 4, 3, 2].map((k, j) => ({ at: j / 2, k, dur: 0.5 })),
+  ],
+  rise: [
+    [0, 1, 2, 3].map((k, j) => ({ at: j, k, dur: 1 })),
+    [0, 1, 3, 2].map((k, j) => ({ at: j, k, dur: 1 })),
+    [0, 2, 3, 4].map((k, j) => ({ at: j, k, dur: 1 })),
+    [
+      { at: 0, k: 0, dur: 2 },
+      { at: 1, k: 1, dur: 1 },
+      { at: 1.5, k: 2, dur: 2.5 },
+      { at: 3, k: 3, dur: 1 },
+    ],
+  ],
+  // the bass held, two tones above it on the off-beats
+  pulse: [
+    [
+      { at: 0, k: 0, dur: 2 },
+      { at: 0.5, k: 2, dur: 0.5 },
+      { at: 0.5, k: 3, dur: 0.5 },
+      { at: 1.5, k: 2, dur: 0.5 },
+      { at: 1.5, k: 3, dur: 0.5 },
+      { at: 2, k: 1, dur: 2 },
+      { at: 2.5, k: 2, dur: 0.5 },
+      { at: 2.5, k: 3, dur: 1 },
+    ],
+    [
+      { at: 0, k: 0, dur: 3 },
+      { at: 1, k: 1, dur: 1 },
+      { at: 1.5, k: 3, dur: 1 },
+      { at: 2.5, k: 2, dur: 1 },
+      { at: 3, k: 4, dur: 1 },
+    ],
+  ],
+  // a rolled chord, the bass again on three
+  roll: [
+    [
+      { at: 0, k: 0, dur: 4 },
+      { at: 0.1, k: 1, dur: 4 },
+      { at: 0.2, k: 2, dur: 4 },
+      { at: 0.3, k: 3, dur: 4 },
+      { at: 2, k: 0, dur: 2 },
+      { at: 2.5, k: 1, dur: 1.5 },
+    ],
+    [
+      { at: 0, k: 0, dur: 4 },
+      { at: 0.12, k: 1, dur: 4 },
+      { at: 0.24, k: 3, dur: 4 },
+      { at: 3, k: 2, dur: 1 },
+    ],
+  ],
+};
+
+/** a section's material: its progression, its left-hand family, its motif, how much higher its tune sits */
+interface Material {
+  prog: readonly number[];
+  family: Family;
+  motif: Motif;
+  lift: number;
+}
 
 export class Composer {
   private r: () => number;
   /** the key: its tonic, 0 C … 11 B */
   key: number;
-  mood: MoodName;
-  /** 0 texture … 1 a tune, taken at the next phrase */
-  melody: number;
-  private live: { mood: Mood; bpm: number; prog: readonly number[]; pattern: Pattern; kind: PhraseKind; motif: Motif } | null = null;
+  season: Season;
+  /** 0 day … 1 night; taken at the next phrase */
+  night: number;
+  private live: { mood: Mood; bpm: number; night: number; section: Bar['section']; m: Material } | null = null;
+  private song: { A: Material; B: Material; bpm: number } | null = null;
+  private phrase = 0;
   private bar = 0;
-  private motif: Motif | null = null;
+  private figure = 0;
   /** the tune's notes for the two bars of a pair (velocity relative), worked out at its first */
   private pending: Note[][] = [[], []];
 
-  constructor(seed: number, mood: MoodName = 'summer', melody = 1, key?: number) {
+  constructor(seed: number, season: Season = 'summer', night = 0, key?: number) {
     this.r = mulberry32(seed >>> 0);
     this.key = key ?? Math.floor(this.r() * 12);
-    this.mood = mood;
-    this.melody = melody;
+    this.season = season;
+    this.night = night;
   }
 
   private pick<T>(xs: readonly T[], bias = 0): T {
@@ -178,10 +250,25 @@ export class Composer {
     return xs[Math.min(xs.length - 1, Math.floor(u * xs.length))]!;
   }
 
-  private newMotif(): Motif {
-    const rhythm = [this.pick(RHYTHMS), this.pick(this.r() < 0.5 ? RHYTHMS : ENDINGS)];
+  /** a family drawn by the season's weights, night leaning to the calm ones; never `not` */
+  private family(mood: Mood, night: number, not?: Family): Family {
+    const w = { ...mood.families };
+    w.rise += night * NIGHT.calm * 0.5;
+    w.roll += night * NIGHT.calm * 0.5;
+    w.flow *= 1 - night * NIGHT.calm;
+    w.pulse *= 1 - night * NIGHT.calm;
+    if (not) w[not] = 0;
+    const total = Object.values(w).reduce((a, b) => a + b, 0) || 1;
+    let u = this.r() * total;
+    for (const [f, x] of Object.entries(w) as [Family, number][]) if ((u -= x) <= 0) return f;
+    return 'rise';
+  }
+
+  private newMotif(night: number): Motif {
+    const pool = night > 0.5 ? CALM_RHYTHMS : RHYTHMS;
+    const rhythm = [this.pick(pool), this.pick(this.r() < 0.5 ? pool : ENDINGS)];
     const n = rhythm.flat().filter((b) => b > 0).length;
-    // mostly steps, now and then a leap, ending where it began or a step off
+    // mostly steps, now and then a leap
     const steps = Array.from({ length: Math.max(0, n - 1) }, () => {
       const u = this.r();
       return u < 0.35 ? -1 : u < 0.7 ? 1 : u < 0.8 ? -2 : u < 0.9 ? 2 : u < 0.95 ? 3 : -3;
@@ -196,7 +283,7 @@ export class Composer {
       const i = Math.floor(this.r() * steps.length);
       steps[i] = -steps[i]!;
     }
-    const rhythm = [m.rhythm[0]!, this.r() < 0.3 ? this.pick(RHYTHMS) : m.rhythm[1]!];
+    const rhythm = [m.rhythm[0]!, this.r() < 0.35 ? this.pick(RHYTHMS) : m.rhythm[1]!];
     const n = rhythm.flat().filter((b) => b > 0).length;
     while (steps.length < n - 1) steps.push(this.r() < 0.5 ? 1 : -1);
     steps.length = Math.max(0, n - 1);
@@ -204,27 +291,33 @@ export class Composer {
   }
 
   private startPhrase(): void {
-    const mood = MOODS[this.mood];
-    const u = this.r();
-    // how much tune: below 0.25 texture, above 0.75 a tune, between them drawn
-    const kind: PhraseKind =
-      this.melody >= 0.75
-        ? u < 0.85
-          ? 'tune'
-          : 'sparse'
-        : this.melody <= 0.25
-          ? u < 0.85
-            ? 'texture'
-            : 'sparse'
-          : u < 0.5
-            ? 'sparse'
-            : u < 0.75
-              ? 'tune'
-              : 'texture';
-    // a new motif now and then, else the last one varied, so phrases are kin
-    this.motif = !this.motif || this.r() < 0.4 ? this.newMotif() : this.vary(this.motif);
-    const bpm = mood.bpm[0] + this.r() * (mood.bpm[1] - mood.bpm[0]);
-    this.live = { mood, bpm, prog: this.pick(mood.progs, 0.5), pattern: this.pick(mood.patterns, 0.8), kind, motif: this.motif };
+    const mood = MOODS[this.season];
+    const night = Math.max(0, Math.min(1, this.night));
+    const at = this.phrase % 4;
+    if (at === 0 || !this.song) {
+      // a new song: A's material, and B's apart from it (another progression, another family, its own motif, higher)
+      const prog = this.pick(mood.progs, 0.3);
+      const A: Material = { prog, family: this.family(mood, night), motif: this.newMotif(night), lift: 0 };
+      const others = mood.progs.filter((p) => p !== prog);
+      const B: Material = { prog: this.pick(others), family: this.family(mood, night, A.family), motif: this.newMotif(night), lift: 3 };
+      this.song = { A, B, bpm: mood.bpm[0] + this.r() * (mood.bpm[1] - mood.bpm[0]) };
+    }
+    const S = this.song;
+    // A A B A, the last A varied: its motif turned a little, its figure perhaps of another family
+    const section: Bar['section'] = at === 2 ? 'B' : at === 3 ? 'A2' : 'A';
+    const m =
+      section === 'B'
+        ? S.B
+        : section === 'A2'
+          ? { ...S.A, motif: this.vary(S.A.motif), family: this.r() < 0.4 ? this.family(mood, night) : S.A.family }
+          : S.A;
+    // night came on since the song began: a busy family calms down
+    const family = night > 0.5 && (m.family === 'flow' || m.family === 'pulse') && this.r() < night ? this.family(mood, night) : m.family;
+    // the song's tempo, drifting a little per phrase (a jump between phrases is heard)
+    const bpm = S.bpm * (0.99 + this.r() * 0.02) * (1 - (1 - NIGHT.bpm) * night);
+    this.live = { mood, bpm, night, section, m: { ...m, family } };
+    this.figure = 0;
+    this.phrase++;
   }
 
   /** scale step s (any integer, 0 the tonic in octave 4 of the key) as MIDI */
@@ -237,7 +330,7 @@ export class Composer {
   private midiStep(m: number): number {
     let best = 0,
       d = 1e9;
-    for (let s = -21; s <= 21; s++) {
+    for (let s = -28; s <= 28; s++) {
       const x = Math.abs(this.stepMidi(s) - m);
       if (x < d) {
         d = x;
@@ -256,7 +349,7 @@ export class Composer {
     const tones = [0, 2, 4, ...(withNinth ? [1] : [])].map((k) => (deg + k) % 7);
     let best = m,
       d = 1e9;
-    for (let s = -21; s <= 28; s++) {
+    for (let s = -28; s <= 28; s++) {
       if (!tones.includes(((s % 7) + 7) % 7)) continue;
       const x = Math.abs(this.stepMidi(s) - m);
       if (x < d) {
@@ -268,13 +361,14 @@ export class Composer {
   }
 
   /** the left hand's voicing of degree `deg`, open and rising: root low (MIDI 34 … 45), its fifth, an octave up its
-   * ninth and its third (the tenth); thirds as the mode has them */
-  private voicing(deg: number): number[] {
-    const [r, third, fifth, , ninth] = this.chordSteps(deg).map((s) => this.stepMidi(s));
+   * ninth and its third (the tenth), the fifth an octave up on top; `colour` swaps the ninth for the seventh */
+  private voicing(deg: number, colour: boolean): number[] {
+    const [r, third, fifth, seventh, ninth] = this.chordSteps(deg).map((s) => this.stepMidi(s));
     let root = r!;
     while (root > 45) root -= 12;
     while (root < 34) root += 12;
-    return [root, root + fifth! - r!, root + ninth! - r!, root + 12 + third! - r!];
+    const k = root - r!;
+    return [root, fifth! + k, (colour ? seventh! : ninth!) + k, third! + k + 12, fifth! + k + 12];
   }
 
   private chordName(deg: number): string {
@@ -289,52 +383,50 @@ export class Composer {
     const L = this.live!;
     const index = this.bar % 8;
     this.bar++;
-    const deg = L.prog[index % 4]!;
-    const v = this.voicing(deg);
+    const prog = L.m.prog;
+    const deg = prog[index % 4]!;
+    const nextDeg = prog[(index + 1) % 4]!;
     const notes: Note[] = [];
     const end = index === 7;
+    const loud = L.mood.loud * (1 - (1 - NIGHT.loud) * L.night) * (L.section === 'B' ? 1.08 : 1);
     const loose = () => (this.r() - 0.5) * 0.03;
-    // breath: a phrase's last bar slows and its chord is rolled and held instead of broken
+    // breath: a phrase's last bar slows
     const stretch = end ? 1.12 : 1;
+
+    // the left hand: the bar's figure, kept or now and then redrawn within the family
     const lh = (beat: number, midi: number, dur: number, vel: number) =>
       notes.push({ beat: Math.max(0, beat + loose()), midi, dur, vel: vel * (0.92 + this.r() * 0.12), hand: 'lh' });
-    const base = L.mood.loud * 0.72;
-    if (end && this.r() < 0.6) v.forEach((m, j) => lh(j * 0.1, m, 4, base * (1 - j * 0.06)));
-    else if (L.pattern === 'eighths') [0, 1, 2, 3, 2, 1, 2, 1].forEach((k, j) => lh(j / 2, v[k]!, 0.5, j === 0 ? base * 1.25 : base));
-    else if (L.pattern === 'eighths2') [0, 1, 2, 1, 3, 1, 2, 1].forEach((k, j) => lh(j / 2, v[k]!, 0.5, j === 0 ? base * 1.25 : base));
-    else if (L.pattern === 'quarters') [0, 1, 2, 3].forEach((k, j) => lh(j, v[k]!, 1, j === 0 ? base * 1.2 : base * 0.95));
-    else {
-      lh(0, v[0]!, 4, base * 1.2);
-      lh(0.02, v[1]!, 4, base);
-      lh(2, v[2]!, 2, base * 0.85);
-      lh(3, v[3]!, 1, base * 0.8);
+    const figs = FIGURES[L.m.family];
+    if (index > 0 && this.r() < 0.3) this.figure = Math.floor(this.r() * figs.length);
+    const v = this.voicing(deg, this.r() < 0.25);
+    const base = loud * 0.72;
+    if (end && this.r() < 0.6) {
+      // the phrase's end: the chord rolled and held
+      v.slice(0, 4).forEach((m, j) => lh(j * 0.1, m, 4, base * (1 - j * 0.06)));
+    } else {
+      const fig = figs[this.figure % figs.length]!;
+      fig.forEach((n, j) => lh(n.at, v[n.k]!, n.dur, j === 0 ? base * 1.25 : base));
+      // a passing note in the bass, a scale step from the next chord's root, on the bar's last half beat
+      const rootStep = this.midiStep(v[0]!);
+      const nextRoot = this.midiStep(this.voicing(nextDeg, false)[0]!);
+      const gap = nextRoot - rootStep;
+      if (Math.abs(gap) >= 2 && Math.abs(gap) <= 4 && this.r() < 0.35) {
+        const pass = this.stepMidi(nextRoot - Math.sign(gap));
+        for (let i = notes.length - 1; i >= 0; i--) if (notes[i]!.hand === 'lh' && notes[i]!.beat >= 3.4) notes.splice(i, 1);
+        lh(3.5, pass, 0.5, base * 0.9);
+      }
     }
+    // a section's first bar: the bass doubled an octave down, deep and soft
+    if (index === 0 && v[0]! - 12 >= 28 && this.r() < 0.6) lh(0, v[0]! - 12, 4, base * 0.8);
 
-    // the right hand
-    const reg = L.mood.register;
+    // the right hand: the motif's two bars over this pair of chords, worked out at the pair's first bar: A, A' (a step
+    // lower), A'' (higher and louder), then the cadence
     const arc = 0.9 + 0.3 * Math.sin((Math.PI * (index + 0.5)) / 8);
     const rh = (beat: number, midi: number, dur: number, vel: number) =>
       notes.push({ beat: Math.max(0, beat + loose() + 0.015), midi, dur, vel: vel * (0.94 + this.r() * 0.1), hand: 'rh' });
-    if (L.kind === 'texture') {
-      // now and then a high chord tone floating over the hand, sometimes two
-      if (this.r() < 0.55) {
-        const at = this.pick([0, 1, 1.5, 2, 2.5, 3]);
-        const m = this.nearestChordTone(deg, reg + 5 + Math.floor(this.r() * 8), true);
-        rh(at, m, 4 - at + 2, L.mood.loud * 0.75);
-        if (at <= 2 && this.r() < 0.3) rh(at + 1, this.nearestChordTone(deg, m - 4), 4 - at, L.mood.loud * 0.65);
-      }
-    } else {
-      // the motif's two bars over this pair of chords, worked out at the pair's first bar: A, A' (a step lower), A''
-      // (higher and louder), then the cadence
-      const pair = Math.floor(index / 2);
-      if (index % 2 === 0)
-        this.pending =
-          L.kind === 'sparse' && pair % 2 === 1
-            ? [[], []]
-            : this.tunePair(pair, L.prog[index % 4]!, L.prog[(index + 1) % 4]!, end || index === 6);
-      const loud = L.mood.loud * arc * (pair === 2 ? 1.18 : 1);
-      for (const n of this.pending[index % 2]!) rh(n.beat, n.midi, n.dur, loud * n.vel);
-    }
+    const pair = Math.floor(index / 2);
+    if (index % 2 === 0) this.pending = this.tunePair(pair, deg, nextDeg, index === 6);
+    for (const n of this.pending[index % 2]!) rh(n.beat, n.midi, n.dur, loud * arc * (pair === 2 ? 1.18 : 1) * n.vel);
 
     return {
       beats: 4,
@@ -347,21 +439,20 @@ export class Composer {
       ],
       chord: this.chordName(deg),
       index,
-      kind: L.kind,
+      section: L.section,
+      family: L.m.family,
     };
   }
 
-  /** the tune over a pair of bars on degrees d0, d1: the motif (or a sparse tune of long notes), starting on a chord
-   * tone near the register lifted by the pair (A, A' lower, A'' higher), each note a step of the contour from the
-   * last; long notes and the pair's last note rest on the chord under them */
+  /** the tune over a pair of bars on degrees d0, d1: the motif starting on a chord tone near the register lifted by
+   * the pair (A, A' lower, A'' higher) and the section, each note a step of the contour from the last; long notes
+   * and a cadence's last note rest on the chord under them */
   private tunePair(pair: number, d0: number, d1: number, cadence: boolean): Note[][] {
     const L = this.live!;
-    const reg = L.mood.register;
-    const rhythm =
-      L.kind === 'sparse'
-        ? [this.pick(SPARSE), this.pick(SPARSE)]
-        : [L.motif.rhythm[0]!, pair === 3 ? this.pick(ENDINGS) : L.motif.rhythm[1]!];
-    const lift = [0, -2, 3, 0][pair]!;
+    const reg = L.mood.register + NIGHT.register * L.night;
+    const motif = L.m.motif;
+    const rhythm = [motif.rhythm[0]!, pair === 3 ? this.pick(ENDINGS) : motif.rhythm[1]!];
+    const lift = [0, -2, 3, 0][pair]! + L.m.lift;
     const out: Note[][] = [[], []];
     let s = this.midiStep(this.nearestChordTone(d0, reg + 2 * lift));
     let j = 0;
@@ -374,12 +465,11 @@ export class Composer {
           beat -= len;
           continue;
         }
-        if (j > 0) s += L.motif.steps[(j - 1) % Math.max(1, L.motif.steps.length)] ?? (this.r() < 0.5 ? 1 : -1);
+        if (j > 0) s += motif.steps[(j - 1) % Math.max(1, motif.steps.length)] ?? (this.r() < 0.5 ? 1 : -1);
         let m = this.stepMidi(s);
         while (m > reg + 12) m -= 12;
         while (m < reg - 9) m += 12;
-        const last = j === count - 1;
-        if (len >= 2 || (cadence && last)) m = this.nearestChordTone(deg, m);
+        if (len >= 2 || (cadence && j === count - 1)) m = this.nearestChordTone(deg, m);
         s = this.midiStep(m);
         out[half]!.push({ beat, midi: m, dur: len + (len >= 2 ? 0.5 : 0.1), vel: j === 0 ? 1.06 : 1, hand: 'rh' });
         beat += len;
@@ -391,7 +481,7 @@ export class Composer {
 
   /** note names as the key spells them: by its parent major (G minor is B♭ major's: flats) */
   private names(): string[] {
-    const sc = MOODS[this.mood].scale;
+    const sc = MOODS[this.season].scale;
     // the mode is the major scale begun on its degree d: its parent major's tonic lies IONIAN[d] below
     const d = IONIAN.findIndex((_, i) => IONIAN.every((_, j) => (IONIAN[(i + j) % 7]! - IONIAN[i]! + 12) % 12 === sc[j]));
     const parent = (this.key - IONIAN[Math.max(0, d)]! + 12) % 12;

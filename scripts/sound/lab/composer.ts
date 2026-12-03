@@ -1,26 +1,15 @@
 // The lab's composer: MYCELIUM_'s Composer (src/modes/mycelium/sound/composer.ts) playing endlessly on the piano
 // chain, in its variants (how much tune) and moods, to judge by ear which it should be.
 import { Composer, MOODS } from '../../../src/modes/mycelium/sound/composer';
-import type { MoodName } from '../../../src/modes/mycelium/sound/composer';
+import type { Season } from '../../../src/modes/mycelium/sound/composer';
 import { chain } from './chain';
 import { picks, noteInput, voteButtons } from './picks';
 
-/** the variants: how much tune, or a story moving between them phrase by phrase */
-const VARIANTS: { id: string; label: string; melody: (phrase: number) => number; about: string }[] = [
-  { id: 'tune', label: 'tune', melody: () => 1, about: 'a two-bar motif that returns: A, A lower, A higher and louder, a cadence' },
-  {
-    id: 'sparse',
-    label: 'sparse tune',
-    melody: () => 0.5,
-    about: 'long notes in every other pair of bars, silence between; phrases drawn between tune, sparse and texture',
-  },
-  { id: 'texture', label: 'texture', melody: () => 0, about: 'no tune: broken chords, now and then a high note floating over them' },
-  {
-    id: 'story',
-    label: 'story',
-    melody: (p) => [0, 0, 0.5, 1, 1, 0.5][p % 6]!,
-    about: 'phrase by phrase: texture, texture, sparse, tune, tune, sparse (the slice’s arc: underground, the net, the bloom, the tour)',
-  },
+/** the time of day: night apart from the season (a summer night, a winter night) */
+const TIMES: [string, number][] = [
+  ['day', 0],
+  ['dusk', 0.5],
+  ['night', 1],
 ];
 
 export async function composerSection(root: HTMLElement): Promise<void> {
@@ -41,7 +30,7 @@ export async function composerSection(root: HTMLElement): Promise<void> {
   );
   const panel = h('div', '', 'panel');
   root.append(panel);
-  const state = { mood: 'summer' as MoodName, variant: 'tune', seed: 1 + Math.floor(Math.random() * 99999), key: -1 };
+  const state = { season: 'summer' as Season, night: 0, seed: 1 + Math.floor(Math.random() * 99999), key: -1 };
 
   const row1 = h('div', '', 'row');
   const row2 = h('div', '', 'row');
@@ -51,8 +40,7 @@ export async function composerSection(root: HTMLElement): Promise<void> {
   const now = h('div');
   now.id = 'composer-now';
   now.style.cssText = 'color:#b5d47a;margin-top:10px;font-variant-numeric:tabular-nums;min-height:1.4em';
-  const about = h('p', '', 'note');
-  panel.append(row1, row2, row3, now, about);
+  panel.append(row1, row2, row3, now);
 
   const group = (box: HTMLElement, items: [string, string][], get: () => string, set: (v: string) => void) => {
     const btns = items.map(([id, label]) => {
@@ -66,25 +54,24 @@ export async function composerSection(root: HTMLElement): Promise<void> {
     });
     btns.forEach((x, i) => x.classList.toggle('on', items[i]![0] === get()));
   };
-  row1.append(h('span', 'variant', 'meta'));
+  row1.append(h('span', 'season', 'meta'));
   group(
     row1,
-    VARIANTS.map((v) => [v.id, v.label]),
-    () => state.variant,
-    (v) => {
-      state.variant = v;
-      about.textContent = VARIANTS.find((x) => x.id === v)!.about;
+    (Object.keys(MOODS) as Season[]).map((m) => [m, m]),
+    () => state.season,
+    (m) => {
+      state.season = m as Season;
+      if (composer) composer.season = state.season;
     },
   );
-  about.textContent = VARIANTS[0]!.about;
-  row2.append(h('span', 'mood', 'meta'));
+  row2.append(h('span', 'time of day', 'meta'));
   group(
     row2,
-    (Object.keys(MOODS) as MoodName[]).map((m) => [m, m]),
-    () => state.mood,
-    (m) => {
-      state.mood = m as MoodName;
-      if (composer) composer.mood = state.mood;
+    TIMES.map(([n, v]) => [String(v), n]),
+    () => String(state.night),
+    (v) => {
+      state.night = Number(v);
+      if (composer) composer.night = state.night;
     },
   );
 
@@ -122,7 +109,7 @@ export async function composerSection(root: HTMLElement): Promise<void> {
     player = await c.newPlayer(set as unknown as string);
     const ctx = c.audio().ctx;
     state.seed = Number(seedIn.value) || 1;
-    composer = new Composer(state.seed, state.mood, 1, state.key >= 0 ? state.key : undefined);
+    composer = new Composer(state.seed, state.season, state.night, state.key >= 0 ? state.key : undefined);
     let t = ctx.currentTime + 0.3;
     let bars = 0;
     play.textContent = '■ stop';
@@ -130,8 +117,6 @@ export async function composerSection(root: HTMLElement): Promise<void> {
     timer = setInterval(() => {
       if (!composer || !player) return;
       while (t < ctx.currentTime + 1) {
-        const variant = VARIANTS.find((v) => v.id === state.variant)!;
-        if (bars % 8 === 0) composer.melody = variant.melody(bars / 8);
         const bar = composer.next();
         const spb = (60 / bar.bpm) * bar.stretch;
         for (const n of bar.notes) {
@@ -142,7 +127,7 @@ export async function composerSection(root: HTMLElement): Promise<void> {
           player.s.pedal(p.down, t + p.beat * spb);
           c.thump(p.down ? 'pedalD1' : 'pedalU1', t + p.beat * spb, 0.4);
         }
-        const label = `bar ${bar.index + 1}/8 · ${bar.chord} · ${bar.kind} · ${Math.round(bar.bpm)} bpm · key ${composer.keyName} · ${state.mood}`;
+        const label = `section ${bar.section} · bar ${bar.index + 1}/8 · ${bar.chord} · left hand: ${bar.family} · ${Math.round(bar.bpm)} bpm · key ${composer.keyName}`;
         setTimeout(() => (now.textContent = label), (t - ctx.currentTime) * 1000);
         t += bar.beats * spb;
         bars++;
@@ -159,26 +144,27 @@ export async function composerSection(root: HTMLElement): Promise<void> {
     if (composer) void start();
   };
 
-  // a verdict per variant
+  // a verdict per season, and one for night
   const votes = h('div', '', 'panel');
   root.append(votes);
-  votes.append(h('h3', 'Your verdict per variant'));
-  for (const v of VARIANTS) {
+  votes.append(h('h3', 'Your verdict (composer v2)'));
+  for (const id of ['summer', 'autumn', 'winter', 'spring', 'night']) {
+    const key = 'v2-' + id;
     const row = h('div', '', 'cand');
     const left = h('div');
     left.append(
-      h('div', v.label),
+      h('div', id === 'night' ? 'night (any season)' : id),
       noteInput(
-        () => picks.music[v.id]?.note,
-        (x) => ((picks.music[v.id] ??= {}).note = x),
-        'how it feels, what is missing… (mention the mood and seed if it matters)',
+        () => picks.music[key]?.note,
+        (x) => ((picks.music[key] ??= {}).note = x),
+        'how it feels, what is missing… (the seed, if it matters)',
       ),
     );
     row.append(
       left,
       voteButtons(
-        () => picks.music[v.id]?.vote,
-        (x) => ((picks.music[v.id] ??= {}).vote = x),
+        () => picks.music[key]?.vote,
+        (x) => ((picks.music[key] ??= {}).vote = x),
       ),
     );
     votes.append(row);
