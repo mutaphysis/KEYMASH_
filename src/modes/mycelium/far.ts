@@ -33,14 +33,9 @@ export const FAR_BACK = FAR_ROWS[0]!;
 /** the widest half view the rows must fill (the least zoom on a wide screen); at most FAR_MAX far trees */
 export const FAR_REACH = 1900;
 export const FAR_MAX = 320;
-/** how far the moss of a row's floor dips below its line, and how soft its edge is above it (row units) */
+/** how high the moss of a row's floor stands over its line in tufts, and how soft its edge is above them (row units) */
 export const FAR_RAG = 30;
 export const FAR_SOFT = 24;
-/** how far a row's floor stands over its terrain's floor while the row stands back (row units: 13 cm). A far tree is
- * a flat picture that doesn't bend with the floor under it, so on a slope the cut corners of its foot stood out of
- * the floor; a row coming to depth 1 sinks to its terrain's floor, where the forest it becomes stands
- * (shaders/fardepth.glsl farLift) */
-export const FAR_LIFT = 50;
 /** how many trunks the back row stands that its forest doesn't. Every row is read from its forest's trunks and the
  * next forest stands on the front row: without new ones each forest's trunks were some of the last one's, and after a
  * few journeys the woods were the same handful of trees for good */

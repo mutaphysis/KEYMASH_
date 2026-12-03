@@ -16,8 +16,7 @@ float farFog(float d) {
   return 1.0 - pow(max(d, 1.0), -0.96);
 }
 
-/** how far a row's floor stands over its line at depth d (far.ts FAR_LIFT): all of it from depth 2 back, sinking to
- * the line as the row comes to depth 1 */
-float farLift(float d) {
-  return FAR_LIFT * smoothstep(1.0, 2.0, d);
-}
+/** how deep a full pack lies (view units: layers/snow.ts DEPTH): a row's floor rises by it (farfloor.vert; far.frag:
+ * where its trees' feet go into it), as the forest's floor does under its pack, so a row arriving on a journey stands
+ * in snow as deep as the forest it becomes */
+const float FAR_PACK = 48.0;

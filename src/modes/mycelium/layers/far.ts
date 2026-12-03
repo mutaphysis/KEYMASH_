@@ -2,8 +2,9 @@
 // back, each row a forest still to come on its own floor, panning slower by its depth, blurred and greyed by distance
 // and fading into exactly the sky behind them (shaders/far.glsl). Row by row from the back: its trunks, then its
 // floor, whose ragged top hides their feet, so no tree floats and every row covers the ones behind it, as depth
-// would. Each tree stands as it will in its forest (layers/trunks.ts treeAt: its foot TREE_SINK under its floor, its
-// picture at its size, leaning), so the row that comes to depth 1 is that forest. Per slice, like everything built
+// would. Each tree stands as it will in its forest (layers/trunks.ts treeAt: its foot TREE_SINK under its floor; its
+// mesh the forest's trees' own, treeGrid: its picture at its size, leaning, its foot bent with the floor under it), so
+// the row that comes to depth 1 is that forest. Per slice, like everything built
 // from a ground; the director changes them on its way (render.ts: a row sunk in mist, an edit's forest in front, the
 // woods taken over by the next slice). The trunks' textures are the trunks kind's (layers/trunks.ts), held here too:
 // they stay as long as a slice's far woods stand them, and no far tree needs a download of its own.
@@ -17,10 +18,11 @@ import type { GL } from '../../../engine/gl';
 import { vao, vertexBuffer } from '../gl';
 import { freeMesh } from '../layer';
 import type { Anchor, DrawCtx, Layer, LayerKind, RGBA, WireMaterial } from '../layer';
+import { TREE_ROWS, TREE_VERTS, treeGrid, treeIndices } from './trunks';
 import type { TrunkKind } from './trunks';
 
-/** floats per tree vertex: pos xy (its row's units), uv in its page, its floor's line under it and down its picture,
- * its row's depth (far.vert: how blurred and fogged follows from it) */
+/** floats per tree vertex (treeGrid's mesh, TREE_VERTS a tree): pos xy (its row's units), uv in its page, its floor's
+ * line under it and down its picture, its row's depth (far.vert: how blurred and fogged follows from it) */
 const STRIDE = 7;
 /** at most this many rows: the far woods', and on the journey's way the one that came to stand where the forest is */
 const ROWS = FAR_ROWS.length + 1;
@@ -55,18 +57,20 @@ export function forestRow(g: Ground): FarRow {
 }
 
 export class FarLayer implements Layer {
-  /** a quad per far tree, row by row from the back, each row's grouped by trunk; corners top left, top right, bottom
-   * left, bottom right */
-  private verts = new Float32Array(FAR_MAX * 4 * STRIDE);
+  /** a mesh per far tree (treeGrid's), row by row from the back, each row's grouped by trunk */
+  private verts = new Float32Array(FAR_MAX * TREE_VERTS * STRIDE);
   private vbo: WebGLBuffer | null = null;
   private mesh: WebGLVertexArrayObject | null = null;
   private wireVao: WebGLVertexArrayObject | null = null;
+  /** indices per far tree: triangles, and edges for the wireframe */
+  private idx = 0;
+  private wireIdx = 0;
   /** each row's floor, row by row from the back */
   private floorVerts = new Float32Array(ROWS * FLOOR_VERTS * FLOOR_STRIDE);
   private floorVbo: WebGLBuffer | null = null;
   private floorMesh: WebGLVertexArrayObject | null = null;
   private floorWire: WebGLVertexArrayObject | null = null;
-  /** per row a draw per trunk group: its trunk, first quad and quads */
+  /** per row a draw per trunk group: its trunk, its first tree and how many */
   private draws: { trunk: number; first: number; count: number }[][] = [];
   private count = 0;
   /** the far woods laid out, and whether the vertex buffers have them */
@@ -81,14 +85,10 @@ export class FarLayer implements Layer {
 
   setup(gl: GL): void {
     this.vbo = vertexBuffer(gl, this.verts.byteLength);
-    const idx = new Uint16Array(FAR_MAX * 6);
-    const lines = new Uint16Array(FAR_MAX * 8);
-    for (let i = 0; i < FAR_MAX; i++) {
-      const a = i * 4;
-      idx.set([a, a + 2, a + 1, a + 1, a + 2, a + 3], i * 6);
-      lines.set([a, a + 1, a + 1, a + 3, a + 3, a + 2, a + 2, a], i * 8);
-    }
-    this.mesh = vao(gl, this.vbo, [2, 2, 2, 1], idx);
+    const { tris, lines } = treeIndices(FAR_MAX);
+    this.idx = tris.length / FAR_MAX;
+    this.wireIdx = lines.length / FAR_MAX;
+    this.mesh = vao(gl, this.vbo, [2, 2, 2, 1], tris);
     this.wireVao = vao(gl, this.vbo, [2, 2, 2, 1], lines);
     // a row's floor: per column its vertex over the line, on it and at its foot; a quad per band and column
     this.floorVbo = vertexBuffer(gl, this.floorVerts.byteLength);
@@ -150,13 +150,13 @@ export class FarLayer implements Layer {
   private upload(gl: GL | null): void {
     if (!gl || !this.vbo || !this.floorVbo || this.uploaded) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.verts, 0, this.count * 4 * STRIDE);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.verts, 0, this.count * TREE_VERTS * STRIDE);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.floorVbo);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.floorVerts);
     this.uploaded = true;
   }
 
-  /** the quads, row by row from the back, each row's trees grouped by trunk: a draw per group (they overlap little);
+  /** the meshes, row by row from the back, each row's trees grouped by trunk: a draw per group (they overlap little);
    * then the floors */
   private layOut(woods: FarWoods): void {
     const v = this.verts;
@@ -176,33 +176,14 @@ export class FarLayer implements Layer {
       const draws: { trunk: number; first: number; count: number }[] = [];
       const d = row.depth;
       const trees = row.trees.slice(0, FAR_MAX - n).sort((a, b) => a.trunk - b.trunk);
+      const floor = (x: number) => farFloorAt(row, x);
       for (const t of trees) {
-        const { left, right, height: h, frame: f } = farBox(t);
         const page = TREE_PAGES[t.trunk]!;
-        const ground = farFloorAt(row, t.x);
-        const base = ground - TREE_SINK;
+        const f = farBox(t).frame;
         const foot = f.ay / f.h;
-        const lean = Math.sin(t.tilt);
-        const up = Math.cos(t.tilt);
-        for (let corner = 0; corner < 4; corner++) {
-          const s = corner & 1;
-          const k = corner >> 1;
-          const u = t.flip ? 1 - s : s;
-          // leaning as the forest's trees do (layers/trunks.ts): a shear, its foot staying where it stands
-          const above = (foot - k) * h;
-          v.set(
-            [
-              left + s * (right - left) + above * lean,
-              base + above * up,
-              (f.x + u * f.w) / page.w,
-              (f.y + k * f.h) / page.h,
-              ground,
-              k / foot,
-              d,
-            ],
-            (n * 4 + corner) * STRIDE,
-          );
-        }
+        treeGrid(t, floor(t.x) - TREE_SINK, floor, (i, j, x, y, u, w) => {
+          v.set([x, y, u / page.w, w / page.h, floor(x), TREE_ROWS[j]! / foot, d], (n * TREE_VERTS + i * TREE_ROWS.length + j) * STRIDE);
+        });
         const last = draws[draws.length - 1];
         if (last?.trunk === t.trunk && last.first + last.count === n) last.count++;
         else draws.push({ trunk: t.trunk, first: n, count: 1 });
@@ -233,7 +214,7 @@ export class FarLayer implements Layer {
       gl.bindVertexArray(this.mesh);
       for (const d of draws) {
         p.set({ uTree: this.trunks.textures(d.trunk).picture });
-        gl.drawElements(gl.TRIANGLES, d.count * 6, gl.UNSIGNED_SHORT, d.first * 12);
+        gl.drawElements(gl.TRIANGLES, d.count * this.idx, gl.UNSIGNED_SHORT, d.first * this.idx * 2);
       }
       fl.use(ctx.common, { uMist });
       gl.bindVertexArray(this.floorMesh);
@@ -243,17 +224,17 @@ export class FarLayer implements Layer {
 
   legend(): WireMaterial[] {
     return [
-      { name: 'far.frag · far woods', color: WIRE, tris: this.count * 2 },
+      { name: 'far.frag · far woods', color: WIRE, tris: (this.count * this.idx) / 3 },
       { name: 'farfloor.frag · far floors', color: WIRE_FLOOR, tris: (this.draws.length * FLOOR_IDX) / 3 },
     ];
   }
 
-  /** each far tree's quad and each floor's mesh where they show (placed by their row's depth) */
+  /** each far tree's mesh and each floor's mesh where they show (placed by their row's depth) */
   wire(ctx: DrawCtx): void {
     const gl = ctx.gl;
     ctx.p.wireFar.use(ctx.common, { uColor: WIRE });
     gl.bindVertexArray(this.wireVao);
-    gl.drawElements(gl.LINES, this.count * 8, gl.UNSIGNED_SHORT, 0);
+    gl.drawElements(gl.LINES, this.count * this.wireIdx, gl.UNSIGNED_SHORT, 0);
     ctx.p.wireFarFloor.use(ctx.common, { uColor: WIRE_FLOOR });
     gl.bindVertexArray(this.floorWire);
     gl.drawElements(gl.LINES, this.draws.length * FLOOR_LINES, gl.UNSIGNED_SHORT, 0);

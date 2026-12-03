@@ -2,7 +2,8 @@
 // depth of field, as the prototype's backdrop), darkened and greyed like anything seen against bright air, then
 // mixed toward the sky right behind it (far.glsl): by its row's depth, all the way up its trunk toward its cut top (it
 // goes up into the haze where its crown would be), and at its foot, where the mist lies on its floor. Its foot stands
-// under its floor's top (far.ts, farfloor.frag), which covers it.
+// under its floor's top (far.ts, farfloor.frag), which covers it, bent with it (layers/trunks.ts treeGrid); just over
+// that top it takes the floor's look (farFloor), so what of its roots reaches higher goes into the floor.
 //
 // Solid: the mip blur spreads the picture's alpha into a wide translucent fringe, through which the rows behind
 // showed, so the blurred alpha is drawn tighter again: the body opaque, only the silhouette's edge soft. Depth shows
@@ -18,12 +19,17 @@ in vec2 vScreen;
 in vec2 vRow;
 in vec2 vUV;
 in float vDown;
-flat in float vGround;
+in float vGround;
 flat in vec3 vLook;
 
 uniform sampler2D uTree; // premultiplied
 
 out vec4 o;
+
+/** how high over its floor's top a tree's foot takes the floor's look at most (row units, a ragged line), and how
+ * soft that line is */
+const float FOOT_RISE = 45.0;
+const float FOOT_SOFT = 20.0;
 
 void main() {
   float px = pxOf(vWorld);
@@ -50,5 +56,13 @@ void main() {
   fog = mix(fog, 1.0, 1.0 - smoothstep(0.0, 0.4, vDown));
   fog = mix(fog, 1.0, farMist(vRow, vRow.y - vGround, vLook.x));
   fog = mix(fog, 1.0, farSunk(uMist));
-  o = vec4(mix(rgb, skyBehind(vScreen), fog) * a, a);
+  vec3 shown = mix(rgb, skyBehind(vScreen), fog);
+  // its foot in its floor: below a ragged line a little over the floor's top it takes the floor's own look, as the
+  // forest lays its ground over a tree's foot (tree.frag), so root tips reaching up out of the floor melt into it
+  // instead of ending in front of it (user, 3 Dec)
+  float above = vRow.y - vGround - FAR_PACK * uPack;
+  float edge = 0.6 * vnoise(vec2(vRow.x / 31.0, vLook.x * 17.0 + 9.0)) + 0.4 * vnoise(vec2(vRow.x / 11.0, vLook.x * 17.0 + 3.0));
+  edge *= FOOT_RISE;
+  shown = mix(shown, farFloor(vRow, vWorld, vScreen, -above, vLook), 1.0 - smoothstep(edge - FOOT_SOFT, edge, above));
+  o = vec4(shown * a, a);
 }

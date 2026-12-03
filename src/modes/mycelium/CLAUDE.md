@@ -46,8 +46,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   good; `test/world.test.ts` chains 24 journeys). `frontOf` the front row's forest over the world (what the
   next slice stands on), `ahead` an edit's forest in front, `onward` the woods a step on (the next slice's back row
   behind), `settled` without the row that came to depth 1. `farBox` a far tree's picture span; `FAR_RAG`, `FAR_SOFT`
-  the floor's moss top, `FAR_LIFT` how far a floor stands over its line while its row stands back (the trunks' cut
-  feet covered on slopes), all #defined into the shaders. In the row's own units: a row at depth d shows at
+  the floor's moss top (tufts over its line, their soft edge), #defined into the shaders. In the row's own units: a row at depth d shows at
   cam + (p − cam) / d, the camera having no perspective.
 - `lexicon.ts` — `readWords(src)` → the `Effect`s a text names and how often, one table of English and German words
   and emoji for every feature; which effect wins is readClimate's.
@@ -232,14 +231,16 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
 - `layers/`
   - `sky.ts` — the sky worked out at 1/`SKY_DOWN` of the canvas in `prepare` into a target of its own, `uSky` in
     `Shared`, shown full screen by `skyShow`.
-  - `far.ts` — `FarKind`, given the trunks' kind: per slice a quad per far tree and a mesh per row's floor
+  - `far.ts` — `FarKind`, given the trunks' kind: per slice a mesh per far tree (trunks.ts `treeGrid`, the forest's
+    trees' own: its foot bent with its floor) and a mesh per row's floor
     (`FLOOR_COLS` columns, three vertices each: over the line, on it, its foot, which `farfloor.vert` lowers only to
     where the forest floor or the row in front covers it), laid out once per forest (`partOf(g, FAR)`); row by row
     from the back a draw per trunk group, then the row's floor, all opaque and fading into `uSky`; its trunks held
     in the trunks' kind; `wireFar` / `wireFarFloor` their edges.
   - `ridge.ts`; `ground.ts` (also owns the floor's shared uniforms: strip, soils, moss carpets; `uGroundAt` per
     slice; per slice the soil horizons' bend baked per hex vertex, `BEND` the vertices the mesh reaches, at its first
-    draw (`soilBend`, soilbend.frag: a float's bits in RGBA8) and again after a relink); `trunks.ts` (`TrunkKind`: the trunks' pictures, counted textures; `treeAt()`, `HAZE`); `buried.ts`
+    draw (`soilBend`, soilbend.frag: a float's bits in RGBA8) and again after a relink); `trunks.ts` (`TrunkKind`: the trunks' pictures, counted textures; `treeAt()`, `HAZE`; `treeGrid()` a tree's mesh,
+    its foot bent with the floor, and `treeIndices()`, the forest's trees' and the far ones'); `buried.ts`
     (`PASS`).
   - `fog.ts` — `FogKind`: the ground fog's three `VEILS` as thick as `climate.fog` (none without it), each a band
     across the view (fog.vert) at its anchor: `floor.back`, the first front tree's `tree.behind` (`FOG_BACK`; at
@@ -306,10 +307,9 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     with `uWindDrift`, thicker in `uFog`); `fog` (`fogBank`: the ground fog's banks at a point, its height over the
     level it settles to, on `uWindTime` and a drift the caller takes from `uWindDrift`; `fogReach` how high one
     shows; fog.frag lights it, far.glsl's `farMist` lays it over the far rows); `far` (what the far trunks and floors
-    share: `skyBehind`, the sky's own texels from `uSky`; `farMist`, the ground fog's banks on a row's floor, rising
+    share: `skyBehind`, the sky's own texels from `uSky`; `farFloor`, a row's floor's look, also over its trees' feet; `farMist`, the ground fog's banks on a row's floor, rising
     over a row sinking in its `uMist`; `farSunk`, the last of the way gone evenly); `fardepth` (`farDepth`, a
-    row's depth now, `uForward` closer; `farBlur`, `farFog` by depth, none at 1; `farLift`, `FAR_LIFT` from depth 2
-    back, none at 1).
+    row's depth now, `uForward` closer; `farBlur`, `farFog` by depth, none at 1; `FAR_PACK`, how far a pack raises a row's floor).
   - `soil` (horizons; `soilBend` the borders' bend at a hex vertex, read baked by `bakedBend`: half the floor's cost
     when worked out per pixel), `mossfill` (hex-tiled moss carpets), `strip` (a ground strip in 1D Voronoi cells, no mirror
     axes; `uCellSeed` per layer; `stripUp`: how much it faces up at a row, for snow), `floorat` (the forest floor's

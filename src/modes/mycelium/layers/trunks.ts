@@ -18,7 +18,7 @@ import { gain, meanColor } from './picture';
 const TREE_COLS = 16;
 const KNEE = 0.82;
 /** the mesh's rows, down the picture: its top, the knee, its foot */
-const TREE_ROWS = [0, KNEE, 1] as const;
+export const TREE_ROWS = [0, KNEE, 1] as const;
 /** vertices per tree */
 export const TREE_VERTS = (TREE_COLS + 1) * TREE_ROWS.length;
 /** floats per vertex: position, uv in the picture */
@@ -37,6 +37,65 @@ export function treeAt(g: Ground, t: Tree): { foot: number; top: [number, number
   const foot = heightAt(g, t.x) - TREE_SINK;
   const h = f.ay * f.s * k * t.stretch;
   return { foot, top: [t.x + h * Math.sin(t.tilt), foot + h * Math.cos(t.tilt)], k };
+}
+
+/**
+ * Tree t's mesh, its foot at `base` over x = t.x on `floor`: per column (TREE_COLS + 1, left to right as drawn) per
+ * TREE_ROWS row (top, knee, foot) `put(column, row, x, y, u, v)`, u and v in texels of its page. Its picture at its
+ * size, mirrored or not; above KNEE it leans by its tilt (a shear: the foot stays on the floor); below, each column
+ * bends toward the floor under it, so the foot follows a slope instead of floating over one side of it. The forest's
+ * trees and the far ones (layers/far.ts) are laid by it, so a far row arriving at depth 1 stands as the forest it
+ * becomes: a flat far tree's foot floated where the floor fell away, and fading into the bent one it slid (user, 3 Dec).
+ */
+export function treeGrid(
+  t: Tree,
+  base: number,
+  floor: (x: number) => number,
+  put: (i: number, j: number, x: number, y: number, u: number, v: number) => void,
+): void {
+  const f = trunkFrame(t);
+  const k = TREE_SCALE * t.scale;
+  const w = f.w * f.s * k;
+  const h = f.h * f.s * k * t.stretch;
+  const foot = f.ay / f.h;
+  // the anchor's share of the width, from the left as drawn
+  const ax = t.flip ? 1 - f.ax / f.w : f.ax / f.w;
+  const lean = Math.sin(t.tilt);
+  const up = Math.cos(t.tilt);
+  for (let i = 0; i <= TREE_COLS; i++) {
+    const s = i / TREE_COLS;
+    const u = t.flip ? 1 - s : s;
+    const x = t.x + (s - ax) * w;
+    const bend = floor(x) - floor(t.x);
+    TREE_ROWS.forEach((r, j) => {
+      const above = (foot - r) * h;
+      const y = base + above * up + bend * Math.min(1, Math.max(0, (r - KNEE) / (foot - KNEE)));
+      put(i, j, x + above * lean, y, f.x + u * f.w, f.y + r * f.h);
+    });
+  }
+}
+
+/** a tree mesh's indices (treeGrid's vertices, TREE_VERTS a tree, tree n's after tree n - 1's) for `trees` trees:
+ * triangles, a quad per cell, and edges for the wireframe */
+export function treeIndices(trees: number): { tris: Uint16Array; lines: Uint16Array } {
+  const tris: number[] = [];
+  const lines: number[] = [];
+  const R = TREE_ROWS.length;
+  for (let t = 0; t < trees; t++) {
+    for (let i = 0; i <= TREE_COLS; i++) {
+      const a = t * TREE_VERTS + i * R;
+      const b = a + R;
+      for (let r = 0; r + 1 < R; r++) {
+        lines.push(a + r, a + r + 1);
+        if (i < TREE_COLS) {
+          tris.push(a + r, a + r + 1, b + r, b + r, a + r + 1, b + r + 1);
+          lines.push(a + r, b + r, a + r + 1, b + r);
+        }
+      }
+      if (i < TREE_COLS) lines.push(a + R - 1, b + R - 1);
+    }
+  }
+  return { tris: new Uint16Array(tris), lines: new Uint16Array(lines) };
 }
 
 /**
@@ -129,27 +188,11 @@ export class TrunkLayer implements Layer {
     // pos xy, uv in the picture; per tree TREE_ROWS per column, a quad per cell; tree t's vertices and indices follow
     // tree t - 1's
     this.vbo = vertexBuffer(gl, this.verts.byteLength);
-    const tidx: number[] = [];
-    const tlines: number[] = [];
-    const R = TREE_ROWS.length;
-    for (let t = 0; t < TREES_MAX; t++) {
-      for (let i = 0; i <= TREE_COLS; i++) {
-        const a = t * TREE_VERTS + i * R;
-        const b = a + R;
-        for (let r = 0; r + 1 < R; r++) {
-          tlines.push(a + r, a + r + 1);
-          if (i < TREE_COLS) {
-            tidx.push(a + r, a + r + 1, b + r, b + r, a + r + 1, b + r + 1);
-            tlines.push(a + r, b + r, a + r + 1, b + r);
-          }
-        }
-        if (i < TREE_COLS) tlines.push(a + R - 1, b + R - 1);
-      }
-    }
-    this.idx = tidx.length / TREES_MAX;
-    this.mesh = vao(gl, this.vbo, [2, 2], new Uint16Array(tidx));
-    this.wireIdx = tlines.length / TREES_MAX;
-    this.wireVao = vao(gl, this.vbo, [2, 2], new Uint16Array(tlines));
+    const { tris, lines } = treeIndices(TREES_MAX);
+    this.idx = tris.length / TREES_MAX;
+    this.mesh = vao(gl, this.vbo, [2, 2], tris);
+    this.wireIdx = lines.length / TREES_MAX;
+    this.wireVao = vao(gl, this.vbo, [2, 2], lines);
   }
 
   dispose(gl: GL | null): void {
@@ -160,9 +203,8 @@ export class TrunkLayer implements Layer {
 
   /**
    * The meshes, one after the other: each its picture at its size, mirrored or not, its foot standing in the floor
-   * (treeAt). Above KNEE it leans by its tilt (a shear: the foot stays on the floor); below, each column bends toward
-   * the floor under it, so the foot follows a slope instead of floating over one side of it. The trunks it stands are
-   * held in its kind (the new ones first, so one standing in both forests stays).
+   * (treeAt), its foot bent with the floor (treeGrid). The trunks it stands are held in its kind (the new ones first,
+   * so one standing in both forests stays).
    */
   build(g: Ground, gl: GL | null): void {
     if (g.trees !== this.trees) {
@@ -174,32 +216,13 @@ export class TrunkLayer implements Layer {
     }
     const v = this.verts;
     this.count = g.trees.length;
+    const floor = (x: number) => heightAt(g, x);
     g.trees.forEach((t, n) => {
-      const f = trunkFrame(t);
       const page = TREE_PAGES[t.trunk]!;
-      const { foot: base, k } = treeAt(g, t);
-      const w = f.w * f.s * k;
-      const h = f.h * f.s * k * t.stretch;
-      const foot = f.ay / f.h;
-      // the anchor's share of the width, from the left as drawn
-      const ax = t.flip ? 1 - f.ax / f.w : f.ax / f.w;
-      const lean = Math.sin(t.tilt);
-      const up = Math.cos(t.tilt);
-      for (let i = 0; i <= TREE_COLS; i++) {
-        const s = i / TREE_COLS;
-        const u = t.flip ? 1 - s : s;
-        const x = t.x + (s - ax) * w;
-        const bend = heightAt(g, x) - heightAt(g, t.x);
-        TREE_ROWS.forEach((r, j) => {
-          const above = (foot - r) * h;
-          const y = base + above * up + bend * Math.min(1, Math.max(0, (r - KNEE) / (foot - KNEE)));
-          // u, v in its page (the picture sits GAP texels in, the relief page has the same layout)
-          v.set(
-            [x + above * lean, y, (f.x + u * f.w) / page.w, (f.y + r * f.h) / page.h],
-            (n * TREE_VERTS + i * TREE_ROWS.length + j) * TREE_STRIDE,
-          );
-        });
-      }
+      treeGrid(t, treeAt(g, t).foot, floor, (i, j, x, y, u, w) => {
+        // u, w in its page (the picture sits GAP texels in, the relief page has the same layout)
+        v.set([x, y, u / page.w, w / page.h], (n * TREE_VERTS + i * TREE_ROWS.length + j) * TREE_STRIDE);
+      });
     });
     if (!gl || !this.vbo) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
