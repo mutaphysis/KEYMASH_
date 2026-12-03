@@ -17,21 +17,27 @@ interface Category {
   queries: string[];
   duration: [number, number];
   keep: number;
+  /** more to drop by name, tags and description, besides NOT */
+  not?: RegExp;
 }
 // Round 2 (after the first votes): no city, cars, roofs, tents or concrete, and birds as single species, whose calls
 // are cut out as clean one-shots and placed in the forest by the player (a chorus of our own), instead of beds.
-const NOT = '-city -traffic -car -cars -road -roof -tent -window -balcony -street -urban -house';
+// Freesound's search wants every word of a query, so queries are short and the unwanted are dropped by their name,
+// tags and description instead
+const NOT = /\b(city|traffic|cars?|road|roof|tent|window|balcony|street|urban|house|porch|concrete|asphalt|machine|tropical|jungle)\b/i;
 export const CATEGORIES: Record<string, Category> = {
   'rain-light': {
-    queries: [`rain on leaves forest ${NOT}`, `drizzle woodland canopy ${NOT} -thunder`, `light rain trees close ${NOT} -birds`],
+    queries: ['rain leaves', 'rain trees', 'light rain', 'drizzle', 'raindrops leaves'],
     duration: [40, 240],
     keep: 8,
+    not: /\b(birds?|thunder)\b/i,
   },
   'rain-heavy': { queries: ['heavy rain forest', 'downpour trees', 'rain storm forest'], duration: [40, 240], keep: 8 },
   drips: {
-    queries: [`dripping leaves after rain forest ${NOT}`, `water drops falling from trees ${NOT}`, `drops on leaves ${NOT} -tap -sink`],
+    queries: ['dripping leaves', 'after rain', 'drops leaves', 'dripping trees'],
     duration: [15, 240],
     keep: 8,
+    not: /\b(birds?|tap|sink|faucet)\b/i,
   },
   thunder: { queries: ['distant thunder', 'thunder rumble', 'thunderclap far'], duration: [5, 90], keep: 8 },
   'birds-spring': { queries: ['dawn chorus forest', 'spring birds woodland europe', 'blackbird song'], duration: [30, 240], keep: 8 },
@@ -43,22 +49,22 @@ export const CATEGORIES: Record<string, Category> = {
   wind: { queries: ['wind in trees leaves', 'wind forest canopy', 'winter wind bare trees'], duration: [40, 240], keep: 8 },
   // what the made wind lacks: leaves really rustling, wood creaking
   leaves: {
-    queries: [`leaves rustling wind ${NOT}`, `dry leaves wind autumn ${NOT}`, `tree leaves rustle ${NOT}`],
+    queries: ['leaves rustling wind', 'dry leaves wind autumn', 'tree leaves rustle'],
     duration: [10, 180],
     keep: 6,
   },
   creak: { queries: ['tree creaking wind', 'branch creak', 'wood creak trunk forest'], duration: [3, 120], keep: 6 },
   // single species of a central European forest, for one-shots
-  'bird-blackbird': { queries: [`blackbird turdus merula ${NOT}`, `blackbird song ${NOT}`], duration: [5, 120], keep: 5 },
-  'bird-robin': { queries: [`robin erithacus rubecula ${NOT}`, `european robin song ${NOT}`], duration: [5, 120], keep: 5 },
-  'bird-wren': { queries: [`wren troglodytes ${NOT}`, `wren song ${NOT}`], duration: [5, 120], keep: 5 },
-  'bird-chaffinch': { queries: [`chaffinch fringilla coelebs ${NOT}`, `chaffinch song ${NOT}`], duration: [5, 120], keep: 5 },
-  'bird-thrush': { queries: [`song thrush turdus philomelos ${NOT}`, `song thrush ${NOT}`], duration: [5, 120], keep: 5 },
-  'bird-tit': { queries: [`great tit parus major ${NOT}`, `blue tit song ${NOT}`], duration: [5, 120], keep: 5 },
-  'bird-woodpecker': { queries: [`woodpecker drumming ${NOT}`, `great spotted woodpecker ${NOT}`], duration: [3, 120], keep: 5 },
-  'bird-cuckoo': { queries: [`cuckoo cuculus canorus ${NOT}`, `cuckoo call forest ${NOT} -clock`], duration: [3, 120], keep: 5 },
-  'bird-pigeon': { queries: [`wood pigeon columba palumbus ${NOT}`, `wood pigeon cooing ${NOT}`], duration: [3, 120], keep: 5 },
-  'bird-crow': { queries: [`carrion crow call ${NOT}`, `raven corvus corax ${NOT}`], duration: [3, 120], keep: 5 },
+  'bird-blackbird': { queries: ['blackbird turdus merula', 'blackbird song'], duration: [5, 120], keep: 5 },
+  'bird-robin': { queries: ['robin erithacus rubecula', 'european robin song'], duration: [5, 120], keep: 5 },
+  'bird-wren': { queries: ['wren troglodytes', 'wren song'], duration: [5, 120], keep: 5 },
+  'bird-chaffinch': { queries: ['chaffinch fringilla coelebs', 'chaffinch song'], duration: [5, 120], keep: 5 },
+  'bird-thrush': { queries: ['song thrush turdus philomelos', 'song thrush'], duration: [5, 120], keep: 5 },
+  'bird-tit': { queries: ['great tit parus major', 'blue tit song'], duration: [5, 120], keep: 5 },
+  'bird-woodpecker': { queries: ['woodpecker drumming', 'great spotted woodpecker'], duration: [3, 120], keep: 5 },
+  'bird-cuckoo': { queries: ['cuckoo cuculus canorus', 'cuckoo call forest'], duration: [3, 120], keep: 5 },
+  'bird-pigeon': { queries: ['wood pigeon columba palumbus', 'wood pigeon cooing'], duration: [3, 120], keep: 5 },
+  'bird-crow': { queries: ['carrion crow call', 'raven corvus corax'], duration: [3, 120], keep: 5 },
 };
 
 export interface Candidate {
@@ -103,7 +109,7 @@ async function search(q: string, c: Category): Promise<Hit[]> {
     filter: `license:"Creative Commons 0" duration:[${c.duration[0]} TO ${c.duration[1]}]`,
     fields: 'id,name,username,duration,num_downloads,avg_rating,num_ratings,tags,description,url,samplerate,channels,previews',
     sort: 'downloads_desc',
-    page_size: '15',
+    page_size: '40',
   });
   const res = await fetch(`${API}?${p}`, { headers: { Authorization: `Token ${KEY}` } });
   if (!res.ok) throw new Error(`search "${q}": ${res.status} ${await res.text()}`);
@@ -126,7 +132,8 @@ for (const name of wanted) {
   const c = CATEGORIES[name];
   if (!c) throw new Error(`unknown category ${name}: ${Object.keys(CATEGORIES).join(', ')}`);
   // round robin over the queries, so each search brings its best few; a recording found twice counts once
-  const lists = await Promise.all(c.queries.map((q) => search(q, c)));
+  const unwanted = (h: Hit) => [NOT, c.not].some((re) => re?.test(`${h.name} ${h.tags.join(' ')} ${h.description}`));
+  const lists = (await Promise.all(c.queries.map((q) => search(q, c)))).map((l) => l.filter((h) => !unwanted(h)));
   const seen = new Set([...all.map((a) => a.id), ...rejected]);
   const kept = all.filter((a) => a.category === name && liked(a.id));
   const picked: Hit[] = [];
