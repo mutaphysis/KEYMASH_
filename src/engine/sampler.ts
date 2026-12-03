@@ -41,8 +41,8 @@ interface Playing {
   midi: number;
   start: number;
   vel: number;
-  /** let go by the hand (the pedal may still hold it) */
-  up: boolean;
+  /** when the hand let it go, while the pedal held it and no pedal-up after was known yet (it fades at the next) */
+  held: number | null;
   /** fading out: gone at `ends` */
   ends: number;
   src: AudioBufferSourceNode;
@@ -63,7 +63,8 @@ export class Sampler {
   private set: SampleSet | null = null;
   private onsets = new Map<AudioBuffer, number>();
   private playing: Playing[] = [];
-  private pedalDown = false;
+  /** the pedal's moves by time, as scheduled (older ones dropped) */
+  private moves: { t: number; down: boolean }[] = [];
 
   constructor(
     readonly ctx: BaseAudioContext,
@@ -127,7 +128,7 @@ export class Sampler {
     const startAt = this.onsets.get(buf) ?? 0;
     src.start(t, startAt);
     const ends = t + (buf.duration - startAt) / src.playbackRate.value;
-    const p: Playing = { midi, start: t, vel, up: false, ends, src, amp };
+    const p: Playing = { midi, start: t, vel, held: null, ends, src, amp };
     src.onended = () => {
       pan2.disconnect();
       const i = this.playing.indexOf(p);
@@ -140,10 +141,32 @@ export class Sampler {
     return { release: (rt: number) => this.up(p, rt) };
   }
 
-  /** the sustain pedal: down holds every note let go from then on, up lets them all fall silent */
+  /** the sustain pedal at time t: down holds every note let go from then on, up lets them all fall silent. Moves are
+   * kept by time, so a note released ahead hears the pedal as it will be then; schedule a span's pedal before the
+   * notes let go in it (a note's damper is set when it is released: a move added after can't hold it any more) */
   pedal(down: boolean, t: number): void {
-    this.pedalDown = down;
-    if (!down) for (const p of this.playing) if (p.up) this.fade(p, t, this.tone.release);
+    const keep = this.ctx.currentTime - 1;
+    let i = this.moves.length;
+    while (i > 0 && this.moves[i - 1]!.t > t) i--;
+    this.moves.splice(i, 0, { t, down });
+    // what's long past: only the last move before now still says where the pedal is
+    while (this.moves.length > 1 && this.moves[1]!.t < keep) this.moves.shift();
+    if (down) return;
+    for (const p of this.playing)
+      if (p.held !== null && p.held <= t) {
+        p.held = null;
+        this.fade(p, t, this.tone.release);
+      }
+  }
+
+  /** whether the pedal is down at t */
+  private downAt(t: number): boolean {
+    let down = false;
+    for (const m of this.moves) {
+      if (m.t > t) break;
+      down = m.down;
+    }
+    return down;
   }
 
   /** everything silent within `sec` */
@@ -166,9 +189,12 @@ export class Sampler {
     });
   }
 
+  /** the hand lets go at t: the damper falls then, or with the pedal's next rise if it is down then */
   private up(p: Playing, t: number): void {
-    p.up = true;
-    if (!this.pedalDown) this.fade(p, t, this.tone.release);
+    if (!this.downAt(t)) return this.fade(p, t, this.tone.release);
+    const rise = this.moves.find((m) => m.t > t && !m.down);
+    if (rise) this.fade(p, rise.t, this.tone.release);
+    else p.held = t;
   }
 
   private fade(p: Playing, t: number, sec: number): void {

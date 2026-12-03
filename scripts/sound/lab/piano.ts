@@ -92,18 +92,19 @@ export async function pianoSection(root: HTMLElement): Promise<void> {
       // A/B: the sets one after another, the sketch's first four bars each
       const span = setIds.length > 1 ? (length - 6) * Math.min(1, 4 / sketch.bars.length) + 2 : length;
       const at = t0 + k * span;
-      for (const n of notes) {
-        if (setIds.length > 1 && n.t > span - 2) continue;
-        const v = s.noteOn(n.midi, n.vel, at + n.t, n.hand === 'lh' ? -0.25 : 0.2);
-        v.release(at + n.t + n.dur);
-        if (n.hand === 'rh' && TONE.mech > 0) thump(['rel20', 'rel40', 'rel60'][n.midi % 3]!, at + n.t + n.dur, 0.25 * n.vel);
-      }
+      // the pedal first: the notes let go hear it
       for (const p of pedal) {
         if (setIds.length > 1 && p.t > span - 1.5) continue;
         s.pedal(p.down, at + p.t);
         thump(p.down ? (p.t % 2 < 1 ? 'pedalD1' : 'pedalD2') : p.t % 2 < 1 ? 'pedalU1' : 'pedalU2', at + p.t, 0.5);
       }
       if (setIds.length > 1) s.pedal(false, at + span - 1);
+      for (const n of notes) {
+        if (setIds.length > 1 && n.t > span - 2) continue;
+        const v = s.noteOn(n.midi, n.vel, at + n.t, n.hand === 'lh' ? -0.25 : 0.2);
+        v.release(at + n.t + n.dur);
+        if (n.hand === 'rh' && TONE.mech > 0) thump(['rel20', 'rel40', 'rel60'][n.midi % 3]!, at + n.t + n.dur, 0.25 * n.vel);
+      }
       const label = info.sets.find((x) => x.id === setIds[k])!.label;
       timers.push(setTimeout(() => (now.textContent = `now: ${label}`), (at - audio().ctx.currentTime) * 1000));
     });

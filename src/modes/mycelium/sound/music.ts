@@ -162,8 +162,9 @@ export class Music {
       const bar = p.composer.next();
       const spb = (60 / bar.bpm) * bar.stretch;
       const t = p.next;
-      for (const n of bar.notes) this.note(p.sampler, t + n.beat * spb, n.midi, n.dur * spb, n.vel, n.hand);
+      // the pedal first: the notes let go in the bar hear it
       for (const e of bar.pedal) p.sampler.pedal(e.down, t + e.beat * spb);
+      for (const n of bar.notes) this.note(p.sampler, t + n.beat * spb, n.midi, n.dur * spb, n.vel, n.hand);
       p.next = t + bar.beats * spb;
     }
   }

@@ -119,13 +119,14 @@ export async function composerSection(root: HTMLElement): Promise<void> {
       while (t < ctx.currentTime + 1) {
         const bar = composer.next();
         const spb = (60 / bar.bpm) * bar.stretch;
-        for (const n of bar.notes) {
-          const v = player.s.noteOn(n.midi, n.vel, t + n.beat * spb, n.hand === 'lh' ? -0.2 : 0.15);
-          v.release(t + (n.beat + n.dur) * spb);
-        }
+        // the pedal first: the notes let go in the bar hear it
         for (const p of bar.pedal) {
           player.s.pedal(p.down, t + p.beat * spb);
           c.thump(p.down ? 'pedalD1' : 'pedalU1', t + p.beat * spb, 0.4);
+        }
+        for (const n of bar.notes) {
+          const v = player.s.noteOn(n.midi, n.vel, t + n.beat * spb, n.hand === 'lh' ? -0.2 : 0.15);
+          v.release(t + (n.beat + n.dur) * spb);
         }
         const label = `section ${bar.section} · bar ${bar.index + 1}/8 · ${bar.chord} · left hand: ${bar.family} · ${Math.round(bar.bpm)} bpm · key ${composer.keyName}`;
         setTimeout(() => (now.textContent = label), (t - ctx.currentTime) * 1000);
