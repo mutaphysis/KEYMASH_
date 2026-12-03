@@ -546,6 +546,44 @@ shaded each pixel up to 20 times, each looping over every piece (`bun scripts/pe
 - Colours are premultiplied throughout; the bitmaps are decoded premultiplied, so mipmaps don't bleed transparent
   texels' colour into the moss edges.
 
+## Sound
+
+The forest plays music and its own weather. A piano plays calm music composed as it goes, in the manner of quiet
+piano records, and under it the wind and the rain are heard as the forest has them. Both follow what the forest is
+doing, so they never loop.
+
+- **The piano** is a real one: the Salamander Grand (Yamaha C5) at its three softest strengths, one note every minor
+  third from A1 to D#7, the rest pitched from the nearest. Played softly it is darker, as a felt hammer is; a lowpass
+  (the felt) and a made room warm it. 7.9 MB, fetched when the mode opens (the header's loading bar counts it with
+  the pictures), decoded at half rate (nothing above 11 kHz passes the felt).
+- **The music** is composed bar by bar from a seed: the text and the slice, so the same forest always plays the same
+  piece and each slice its own. The left hand breaks open chords, the right hand plays a short tune that comes back
+  varied, the pedal changes with each chord, phrases slow at their ends, and songs go A A B A. The season picks the
+  mode, the chords, the tempo and how lively it is (summer and spring brighter, autumn wistful, winter sparse and
+  high); night makes any season slower, lower and softer. A change of season or time of day waits for the next
+  phrase.
+- **The story**: close to the hyphae underground the piano plays softly, it opens up above ground. A mushroom
+  coming up in view is heard: the music leans in over the seconds before, and the piano answers as it comes up,
+  the chord sounding then rolled up high. On a journey the piece lets go and a bridge carries it into the next
+  forest's key, where the next piece starts as the camera lands.
+- **The light**: the hyphae's beads swell with the notes as they are heard, most on strands of their own register
+  (the bass on the thick cords, the tune on the fine threads), and move one bead a bar; the growing tips glow and
+  push on with the notes.
+- **The wind** is made, not recorded, from the same wind field that sways the crowns: a low roar, the leaves
+  rustling left and right as a gust rolls across, green and soft in summer, dry and crisp in autumn, thin whistles
+  of bare twigs in strong wind, a creak in a storm. A barely moving wind is almost silent.
+- **The rain** is made too, so it follows the forest from a drizzle to a downpour without a seam: a hiss of far
+  drops (in four bands, each wandering on its own), drops tapping the leaves near by and further off, bursts of
+  drops off a leaf, thuds on the litter (more under bare crowns), and after the rain, while it is wet, single drips
+  from the crowns, more in a gust. A downpour is more drops, not more noise. Rain and storms take the piano back.
+- **Where you are**: in the soil the wind and the rain come through the earth, dull and quieter (a crossfade, not a
+  filter swept over the noise); snow takes the highs of everything.
+- Mute and stop reach all of it; reduced motion keeps the mushrooms' answers out.
+
+The piano is © Alexander Holm, Salamander Grand Piano V3, licensed CC-BY 3.0
+([CREDITS.md](sound/piano/CREDITS.md)). The tools behind it, and the lab where every sound was picked:
+[scripts/sound/README.md](../../../scripts/sound/README.md).
+
 ## Debugging
 
 In dev builds (`bun run dev`) a grid button sits left of fullscreen while the mode plays. It draws every draw's

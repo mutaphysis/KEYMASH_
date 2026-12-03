@@ -26,6 +26,7 @@ bun run analyze       # build, then open the bundle analyzer (DevTools for Rolld
 bun scripts/sheet.ts  # re-render the cheat-sheet pictures (see "Cheat-sheet pictures")
 bun scripts/icons.ts  # re-render the app icons from scripts/icon.svg
 bun scripts/perf.ts   # MYCELIUM_ performance report on the real GPU (--help for options)
+bun scripts/sound/lab.ts  # MYCELIUM_'s sound lab: listen to the piano, the composer, wind, rain, the mix
 ```
 
 The scripts drive headless Chromium through playwright-core; the first run needs
@@ -136,6 +137,8 @@ src/lang/keys.ts         shared: QWERTZ geometry (position, pitch, adjacency)
 src/lang/rng.ts          shared: seeded hash + PRNG
 src/engine/sound.ts      what the audio engine plays (notes, drums, sfx, phone tones): the modes' sound vocabulary
 src/engine/audio.ts      WebAudio synth, drums, sfx, reverb/delay, typing sounds, speech
+src/engine/sampler.ts    a sampled instrument (velocity layers, sustain pedal): MYCELIUM_'s piano
+src/engine/room.ts       a made room reverb for an instrument
 src/engine/gl.ts         WebGL2 programs (COOKIE_, MYCELIUM_): uniforms set by name and GLSL type, compile errors by file:line
 src/engine/shaders.ts    a mode's shaders/ folder: #include, #line, parallel compile, hot relink in dev
 src/ui/editor.ts         textarea, the mode's backdrop canvases, key bar
@@ -150,6 +153,7 @@ src/styles/global.css.ts the app shell's styles
 src/i18n.ts              language detection + defineMessages(); the shared UI's text
 scripts/sheet.ts         renders the cheat-sheet pictures (browser side: scripts/sheet/)
 scripts/perf.ts          MYCELIUM_'s GPU perf harness (browser side: scripts/perf/, GL instrumentation scripts/perf/gltrace.ts)
+scripts/sound/           MYCELIUM_'s sound tools: the lab, the piano's cutting and packing (scripts/sound/README.md)
 scripts/icons.ts         renders the app icons
 scripts/ui-icons.ts      downloads the UI icons from the Iconify API and writes src/ui/icons/index.ts
 ```
@@ -227,3 +231,8 @@ in every language.
 ## License
 
 CC0 1.0 Universal — public domain. Mash freely.
+
+Except the piano MYCELIUM_ plays: Salamander Grand Piano V3 © Alexander Holm, licensed
+[CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+([src/modes/mycelium/sound/piano/CREDITS.md](src/modes/mycelium/sound/piano/CREDITS.md)). Credit him wherever it
+ships.

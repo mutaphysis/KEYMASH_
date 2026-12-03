@@ -359,6 +359,35 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   once its trunks are here, then steps the director each frame and loads slices for it (`readGround` with the
   climate going on and the `stand`, `fetchTrunks`); in dev builds the debug menu (`debug.ts`, loaded by a dynamic import there only).
 
+## Sound (`sound/`; README "Sound")
+
+- `sound/composer.ts` — `Composer(seed, season, night, key?)`: `next()` → `Bar` (beats, bpm, stretch, notes in beats
+  with hand and velocity, pedal events, `tones`: the chord's root, third, fifth, seventh, ninth). `MOODS` per season
+  (scale, progressions, left-hand families, bpm, register, loudness, `energy`, `climb`), `NIGHT` over any season; a
+  new season or night is taken at the next phrase (8 bars). `bridge(old, next, sec)` → `TimedNote[]`: a journey's
+  notes, the old key's IV into the new key's V sus4 add9, landing on its I. Pure, total.
+- `sound/music.ts` — `loadPiano(onProgress)` (fetched and decoded once, on an OfflineAudioContext at 22.05 kHz, no
+  context needed; `PIANO_BYTES` from piano.json for the loading bar), `Music`: a piece per seed (`play`: the same seed
+  takes season and night, a new one ends the old (`end`: its scheduled notes cancelled, the sounding ones ring out)
+  and bridges when the journey leaves time), `tick()` schedules bars `AHEAD` of the audio clock (the pedal before the
+  notes), `swell(heard, out)` the notes as light per band, `answer(t)` a mushroom's chord rolled up high, `tempo`.
+- `sound/mood.ts` — `moodOf(Listening)` → `SoundMood`: the season (`seasonOfYear`), night, the music's level (per
+  shot, per phase, rain and storm, leaning in to a mushroom), the wind per side of the view (`windAt` at its edges),
+  the rain, `muffle` (the camera under the floor: y points up), `hush` (snow). Pure.
+- `sound/sound.ts` — `ForestSound`: the chain (a bus registered with the engine; above-ground sound crossfaded
+  between open and through the earth; snow's lowpass over everything), `start` / `frame(l, src, slice, landsIn)` /
+  `stop`, `light(PianoLight)` (layer.ts: what the hyphae read), `beadRate()`. The player owns it (`listen()`: also
+  the growth's push per note and the beads' pace).
+- `sound/wind.ts` — `WindVoice` (roar, rustle per side, whistles, creaks), `windTextures()` (made once, while the
+  user types: mode.ts), `rustle` / `addTick` (textures of short resonant ticks, pure), `TICKS`, `rng`, `RATE`.
+- `sound/rain.ts` — `RainVoice` (banded hiss on random walks, patter sparse/dense/far with clusters, thuds, drips,
+  a lowpass ceiling and early reflections), `rainTextures()`, `patter`, `DROPS`, `RainNow`.
+- `sound/piano/` — the packed samples (`scripts/sound/pack.ts`), `piano.json`, `CREDITS.md` (CC-BY: keep it).
+- Shared: `src/engine/sampler.ts` (`Sampler`: velocity layers, pitch by rate, the pedal as a timeline, `cancel`,
+  `hush`), `src/engine/room.ts` (`roomImpulse`).
+- `test/sound.test.ts`; the lab: `scripts/sound/` (its README). Nothing here is heard in tests: listen in the lab,
+  measure levels offline (an OfflineAudioContext in headless Chromium) and ask the user.
+
 ## Perf harness (`bun scripts/perf.ts`)
 
 - `debug.ts` (+ `debug.css.ts`) — `DebugMenu`, dev builds only: a corner button opening a popover (the browser's own:
