@@ -1,0 +1,86 @@
+// What the forest should sound like now, from what it is: the climate (season, time of day, weather, wind), what the
+// director does (the camera's story through the slice, or a journey to the next) and where the camera is (in the
+// soil, everything above is muffled). Pure and DOM-free: the sound module (sound.ts) eases its voices toward it.
+import type { ClimateNow } from '../climate';
+import type { Phase } from '../director';
+import { BREEZE, GUST, windAt } from '../wind';
+import type { Season } from './composer';
+import type { WindNow } from './wind';
+
+/** what the sound reads of the forest, once a frame */
+export interface Listening {
+  climate: Readonly<ClimateNow>;
+  /** the director's phase, and what its camera does while the forest grows (story.ts shot names, 'hand', 'still') */
+  phase: Phase;
+  shot: string;
+  /** the camera: the view's middle, its width (view units), and the floor's height under it */
+  cam: { x: number; y: number };
+  viewW: number;
+  floorY: number;
+}
+
+export interface SoundMood {
+  season: Season;
+  /** 0 day … 1 night */
+  night: number;
+  /** the music's level, 0 … 1 */
+  music: number;
+  wind: WindNow;
+  /** 0 above ground … 1 deep in the soil: what is above comes through the earth, dull */
+  muffle: number;
+  /** 0 … 1: snow swallowing the highs of everything */
+  hush: number;
+}
+
+/** the composer's season at a point in the year (climate.ts: 0 summer, 2 autumn's peak, 3 winter, from 3.5 spring's
+ * fresh green): the turning (about 1) is autumn's already, the music changes before the leaves do */
+export function seasonOfYear(year: number): Season {
+  const y = ((year % 4) + 4) % 4;
+  return y >= 3.5 ? 'spring' : y < 0.8 ? 'summer' : y < 2.7 ? 'autumn' : 'winter';
+}
+
+/** the crowns per season: how leafy (the rustle), how dry their leaves, how much bare twigs whistle */
+const CROWNS: Record<Season, { leafy: number; dry: number; whistle: number }> = {
+  summer: { leafy: 1, dry: 0, whistle: 0 },
+  autumn: { leafy: 0.75, dry: 0.85, whistle: 0.15 },
+  winter: { leafy: 0.12, dry: 1, whistle: 0.8 },
+  spring: { leafy: 0.85, dry: 0, whistle: 0.05 },
+};
+
+/** the music's level per shot of the camera's story: close to the hyphae underground it plays softly, it opens up
+ * when the mushroom comes up and above ground; on a journey it dips while the forest is left (a new piece comes with
+ * the next forest) */
+const SHOT_LEVEL: Record<string, number> = { follow: 0.6, net: 0.75, bloom: 1, tour: 1, hand: 1, still: 1 };
+const PHASE_LEVEL: Record<Phase, number> = { growing: 1, rising: 0.8, flying: 0.45, landing: 0.7 };
+/** how far under the floor the camera's middle has to be for everything above to be muffled wholly (view units) */
+const MUFFLE_DEPTH = 220;
+
+const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+
+export function moodOf(l: Listening): SoundMood {
+  const c = l.climate;
+  const season = seasonOfYear(c.year);
+  const crowns = CROWNS[season];
+  const storm = c.weather.storm;
+  // the wind where the view's edges are: a gust rolling through crosses the stereo field
+  const strength = (x: number) => clamp01(Math.abs(windAt(c, x)) / (BREEZE + GUST));
+  const wind: WindNow = {
+    left: strength(l.cam.x - l.viewW / 2),
+    right: strength(l.cam.x + l.viewW / 2),
+    leafy: crowns.leafy,
+    dry: crowns.dry,
+    whistle: clamp01(crowns.whistle + 0.4 * storm),
+    creak: clamp01(0.25 + 0.75 * storm),
+  };
+  const story = l.phase === 'growing' ? (SHOT_LEVEL[l.shot] ?? 1) : PHASE_LEVEL[l.phase];
+  // rain and storms take the piano back, it never stops
+  const weather = (1 - 0.35 * c.rain) * (1 - 0.4 * storm);
+  return {
+    season,
+    night: clamp01(c.night),
+    music: story * weather,
+    wind,
+    muffle: clamp01((l.floorY - l.cam.y) / MUFFLE_DEPTH),
+    hush: clamp01(0.6 * c.snow + 0.25 * c.pack),
+  };
+}

@@ -446,6 +446,11 @@ export class ForestRenderer {
     return VIEW_H / this.zoom;
   }
 
+  /** and from its left to its right */
+  get viewW(): number {
+    return (this.viewH * this.W) / this.H;
+  }
+
   /** moves the camera by a drag of dx, dy CSS pixels (the world follows the finger) */
   pan(dx: number, dy: number): void {
     const k = this.viewH / this.H;

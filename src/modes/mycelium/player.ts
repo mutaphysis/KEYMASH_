@@ -10,7 +10,7 @@ import { fetchAssets, fetchTrunks } from './assets';
 import type { Assets, Trunk } from './assets';
 import { JOURNEY_SEASON } from './climate';
 import { Director } from './director';
-import { readGround, WORLD } from './ground';
+import { heightAt, readGround, WORLD } from './ground';
 import type { Ground } from './ground';
 import { ForestRenderer } from './render';
 import type { Slice } from './slice';
@@ -19,6 +19,7 @@ import type { Stand } from './world';
 import { t } from './messages';
 import { stage3d } from './theme.css';
 import type { DebugMenu } from './debug';
+import { ForestSound } from './sound/sound';
 
 /** view units per metre (3.75 per cm, ASSETS.md) */
 const PER_M = 375;
@@ -50,11 +51,13 @@ export class ForestPlayer implements ModePlayer {
   private gesture: { x: number; y: number; spread: number; t: number } | null = null;
   private vx = 0;
   private vy = 0;
-  /** dev builds only: the wireframe button and its legend */
   /** dev builds: the debug menu, once loaded */
   private debug: DebugMenu | null = null;
+  /** the piano and the wind (sound/) */
+  private sound: ForestSound;
 
-  constructor(_audio: AudioEngine, _host: PlayerHost) {
+  constructor(audio: AudioEngine, _host: PlayerHost) {
+    this.sound = new ForestSound(audio);
     this.canvas = document.createElement('canvas');
     this.canvas.className = stage3d;
     $('stage').after(this.canvas);
@@ -162,6 +165,7 @@ export class ForestPlayer implements ModePlayer {
     if (run !== this.run) return;
     boot.classList.remove('on');
     this.running = true;
+    this.sound.start();
     this.lastFrame = performance.now();
     cancelAnimationFrame(this.raf);
     this.raf = requestAnimationFrame(this.loop);
@@ -171,6 +175,7 @@ export class ForestPlayer implements ModePlayer {
     this.run++;
     this.running = false;
     this.active = false;
+    this.sound.stop();
     this.touches.clear();
     this.gesture = null;
     cancelAnimationFrame(this.raf);
@@ -269,6 +274,16 @@ export class ForestPlayer implements ModePlayer {
     if (e.timeStamp - g.t > 80 || this.r.gentle) this.vx = this.vy = 0;
   }
 
+  /** the sound hears what the forest is now: its climate, the director's story, where the camera is */
+  private listen(): void {
+    const climate = this.r.climateNow();
+    const g = this.r.current?.ground;
+    const d = this.director;
+    if (!climate || !g || !d) return;
+    const cam = this.r.cam;
+    this.sound.frame({ climate, phase: d.phase, shot: d.shot, cam, viewW: this.r.viewW, floorY: heightAt(g, cam.x) }, d.src, d.slice);
+  }
+
   private loop(now: number): void {
     if (!this.running) return;
     if (this.wrap.clientWidth !== this.fitW || this.wrap.clientHeight !== this.fitH) this.fit();
@@ -285,6 +300,7 @@ export class ForestPlayer implements ModePlayer {
     }
     this.director?.frame(dt);
     this.r.frame(dt);
+    this.listen();
     this.debug?.tick(dt);
   }
 }
