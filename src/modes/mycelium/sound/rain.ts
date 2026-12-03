@@ -36,13 +36,15 @@ export const DROPS: Record<'tap' | 'thud' | 'drip', Tick> = {
   drip: { len: [0.002, 0.004], f: [1400, 3600], q: [6, 12], amp: 1, skew: 0.5 },
 };
 /** the layers' levels at full rain (the patter's on full crowns: its sparse texture's few taps louder, a drizzle has to
- * be heard), and the drips' (each drip at its own peak 1) */
-const HISS = 0.1;
-const PATTER = 0.3;
+ * be heard), and the drips' (each drip at its own peak 1): about as loud as the wind (user, 3 Dec) */
+const HISS = 0.06;
+const PATTER = 0.18;
 const SPARSE = 2.5;
-const FAR = 0.2;
-const THUD = 0.17;
-const DRIP = 0.17;
+const FAR = 0.12;
+const THUD = 0.1;
+const DRIP = 0.1;
+/** the rain's strength up to which the noisy layers grow (past it, a downpour is more drops) */
+const STEADY = 0.5;
 /** drips a second at their most (everything soaked, no rain, full crowns), and how much more a full gust shakes loose */
 const DRIPS = 2.5;
 const SHAKE = 3;
@@ -126,7 +128,7 @@ let textures: RainTextures | null = null;
 export function rainTextures(): RainTextures {
   textures ??= {
     sides: [0, 1].map((i) => ({
-      patter: [buffer(patter(7, 90, CLUSTERS * 0.4, DROPS.tap, 71 + i)), buffer(patter(5, 1100, CLUSTERS, DROPS.tap, 81 + i))],
+      patter: [buffer(patter(7, 90, CLUSTERS * 0.4, DROPS.tap, 71 + i)), buffer(patter(5, 700, CLUSTERS, DROPS.tap, 81 + i))],
       thuds: buffer(rustle(6, 70, DROPS.thud, 91 + i)),
     })),
     far: buffer(rustle(6.3, 1600, DROPS.tap, 97)),
@@ -245,14 +247,17 @@ export class RainVoice {
     const r = w.rain;
     // the slow breathing of it all
     const breath = SWELL.reduce((s, { period, depth }) => s * (1 + depth * Math.sin((2 * Math.PI * t) / period)), 1);
-    ease(this.hiss.gain, HISS * Math.pow(r, 1.3) * breath);
+    // the noisy layers (the hiss, the far patter) grow up to a steady rain and hardly past it: a downpour is more drops,
+    // not more noise (user, 3 Dec: very hard rain sounded overly noisy)
+    const wash = Math.min(r, STEADY) + 0.25 * Math.max(0, r - STEADY);
+    ease(this.hiss.gain, HISS * Math.pow(wash / STEADY, 1.3) * STEADY * breath);
     // each band wanders on its own; the high ones come in as it pours
     const step = WALK * Math.sqrt(dt);
     for (const side of this.bands)
       side.forEach((b, k) => {
         const band = BANDS[k]!;
         b.walk = Math.max(-band.depth, Math.min(band.depth, b.walk + (this.r() * 2 - 1) * step));
-        const bright = k < 2 ? 1 : k === 2 ? 0.5 + 0.5 * r : 0.3 + 0.7 * r;
+        const bright = k < 2 ? 1 : k === 2 ? 0.5 + 0.5 * wash : 0.3 + 0.3 * wash;
         ease(b.g.gain, band.level * bright * (1 + b.walk), WALK_EASE);
       });
     // the dense patter takes over as it pours; the drops' ceiling opens a little with it
@@ -263,7 +268,7 @@ export class RainVoice {
       ease(full.gain, PATTER * leaves * r * dense * breath);
       ease(thuds.gain, THUD * Math.pow(r, 1.2) * (1.2 - 0.6 * w.leafy));
     }
-    ease(this.far.gain, FAR * leaves * Math.pow(r, 1.1) * breath);
+    ease(this.far.gain, FAR * leaves * wash * breath);
     ease(this.ceiling.frequency, 2600 + 2400 * r);
     // drips: from wet crowns, more in a gust; masked by the rain while it falls hard
     const rate = DRIPS * w.wet * (0.3 + 0.7 * w.leafy) * (1 + SHAKE * w.gust * w.gust) * (1 - 0.8 * Math.min(1, r * 2));
