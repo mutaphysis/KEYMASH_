@@ -117,7 +117,8 @@ test('the bridge: fits its journey, leaves the chord it stopped on, lands on the
       const old = new Composer(seed, SEASONS[seed % 4]!, seed % 2);
       const next = new Composer(seed + 1, SEASONS[(seed >>> 3) % 4]!, (seed >>> 5) % 2);
       const stopped = bars(old, 5)[4]!;
-      const notes = bridge(old, next, sec, { beat: 60 / stopped.bpm, tones: seed % 3 ? stopped.tones : null });
+      const { notes, chords } = bridge(old, next, sec, { beat: 60 / stopped.bpm, tones: seed % 3 ? stopped.tones : null });
+      expect(chords.at(-1)).toEqual({ t: sec, name: next.peek().chord });
       expect(notes.length).toBeGreaterThan(4);
       for (const n of notes) {
         expect(n.t).toBeGreaterThanOrEqual(0);

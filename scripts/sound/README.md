@@ -26,7 +26,10 @@ One page, a section per experiment; votes and notes made there go to `picks.json
 picked and why).
 
 - **Forest (everything together)**: the mode's `ForestSound` on a stand-in engine, fed a forest of sliders (season,
-  time of day, weather, the camera's shot and depth, a journey to the next piece). For the mix.
+  time of day, weather, the camera's shot and depth, a journey to the next piece). For the mix. The music read out
+  under it (`ForestSound.musicInfo()`): the piece playing and its bars scheduled, and the last bridges, each with
+  where the old piece handed over (bar line or beat) and on what chord, its pivot, its dominant and the new piece's
+  first chord (peeked), the chord sounding lit.
 - **Piano**: the sets side by side, and the tone (felt, darkness, attack, damper, room) the mode took over.
 - **Composer**: the composer per season and time of day, endless, with its key and chords read out.
 - **Wind** and **Rain**: the synthesized ones on their own sliders and presets.

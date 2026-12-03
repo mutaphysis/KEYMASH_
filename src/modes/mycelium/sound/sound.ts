@@ -9,6 +9,7 @@ import type { PianoLight } from '../layer';
 import { moodOf } from './mood';
 import type { Listening } from './mood';
 import { Music, loadPiano } from './music';
+import type { MusicInfo } from './music';
 import { CricketVoice } from './crickets';
 import { RainVoice } from './rain';
 import { WindVoice } from './wind';
@@ -62,6 +63,11 @@ export class ForestSound {
   private bands = new Float32Array(4);
 
   constructor(private audio: AudioEngine) {}
+
+  /** what the music is doing (the sound lab's read-out), null before the forest has run */
+  musicInfo(): MusicInfo | null {
+    return this.c?.music.info() ?? null;
+  }
 
   /** the forest runs: the bus up, the wind blowing, the piano in once it is decoded (loading since the mode opened) */
   start(): void {

@@ -550,6 +550,11 @@ export class Composer {
   get keyName(): string {
     return this.names()[this.key]!;
   }
+
+  /** a pitch class's name as this key spells it */
+  spell(pc: number): string {
+    return this.names()[((pc % 12) + 12) % 12]!;
+  }
 }
 
 /** a note of a bridge: seconds from its start */
@@ -634,6 +639,13 @@ function pivot(old: Composer, next: Composer, sounding: number | null, dom: read
   return best;
 }
 
+/** a bridge: its notes, and the chords it goes through (seconds from its start, named; the last the new piece's first,
+ * at the landing) */
+export interface Bridge {
+  notes: TimedNote[];
+  chords: { t: number; name: string }[];
+}
+
 /** where a bridge sets out from: the old piece's beat (seconds; it stopped on one) and the chord it stopped on */
 export interface Handover {
   beat: number;
@@ -651,11 +663,12 @@ export interface Handover {
  * Soft, like the end of a phrase (user, 3 Dec: the silent journey wanted a bridge; the turn at any moment onto the old
  * key's IV sounded wrong, and its V into a piece starting on IV or vi landed wrong).
  */
-export function bridge(old: Composer, next: Composer, sec: number, handover: Handover): TimedNote[] {
+export function bridge(old: Composer, next: Composer, sec: number, handover: Handover): Bridge {
   const night = Math.max(0, Math.min(1, old.night));
   const low = Math.round(-5 * night);
   const beat = Math.min(handover.beat, sec / 6);
   const notes: TimedNote[] = [];
+  const chords: Bridge['chords'] = [];
   const play = (t: number, midi: number, end: number, vel: number, hand: TimedNote['hand']) =>
     notes.push({ t, midi, dur: Math.max(0.2, Math.min(sec, end) - t), vel: vel * (1 - 0.2 * night), hand });
   // where it lands: the new piece's first chord; its dominant sus4 add9, the tones the new key lacks left out
@@ -673,12 +686,15 @@ export function bridge(old: Composer, next: Composer, sec: number, handover: Han
   const turn = beats >= 5 ? beat * Math.min(beats - 2, Math.max(3, Math.round((sec * 0.45) / beat))) : 0;
   if (turn > 0) {
     const chord = pivot(old, next, handover.tones ? pc(handover.tones[0]!) : null, dom, land);
+    const minor = pc(chord[1]! - chord[0]!) === 3;
+    chords.push({ t: 0, name: old.spell(chord[0]!) + (minor ? 'm' : '') + (chord.length > 3 ? 'add9' : '') });
     play(0, from(chord[0]!, 34 + low), turn + 0.3, 0.34, 'lh');
     voices = led(voices, chord);
     const step = turn >= beat * 5 ? beat : beat / 2;
     voices.forEach((p, i) => play(step * (i + 1), p, turn + 0.4, 0.3 - 0.02 * i, 'rh'));
   }
   // the dominant: its root deep, its voices rolled up, ringing into the landing
+  chords.push({ t: turn, name: next.spell(dom[0]!) + 'sus4' + (dom.includes(pc(land + 9)) ? 'add9' : '') });
   play(turn, from(dom[0]!, 31 + low), sec, 0.3, 'lh');
   voices = led(voices, dom);
   const roll = Math.min(0.17, (sec - turn) / 10);
@@ -690,5 +706,6 @@ export function bridge(old: Composer, next: Composer, sec: number, handover: Han
     play(shimmer, high, sec, 0.2, 'rh');
     play(shimmer + beat, high - (pc(high - land) || 12), sec, 0.18, 'rh');
   }
-  return notes;
+  chords.push({ t: sec, name: next.peek().chord });
+  return { notes, chords };
 }

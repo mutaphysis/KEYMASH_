@@ -95,6 +95,36 @@ interface Piece {
   next: number;
 }
 
+/** a piece as the lab names it: its key, season and night */
+export interface PieceName {
+  key: string;
+  season: Season;
+  night: number;
+}
+/** a bridge played, for the lab (times on the audio clock): when the journey asked for it, where the old piece handed
+ * over (on its bar line, its next beat, or at once with no bar sounding) and on what chord, the chords it went
+ * through (the last the new piece's first, peeked), when it landed */
+export interface BridgeLog {
+  asked: number;
+  at: number;
+  how: 'bar line' | 'beat' | 'at once';
+  stopped: string | null;
+  from: PieceName;
+  to: PieceName;
+  chords: { t: number; name: string }[];
+  lands: number;
+}
+/** what the music is doing, for the lab: the piece playing, its bars scheduled (on the audio clock, their chords),
+ * the last bridges (newest first) */
+export interface MusicInfo {
+  now: number;
+  piece: (PieceName & { bpm: number }) | null;
+  bars: readonly { t0: number; t1: number; chord: string; index: number; section: string }[];
+  bridges: readonly BridgeLog[];
+}
+/** how many bridges the lab's log keeps */
+const LOGGED = 8;
+
 /** seconds a note's light (onsets) takes to rise and to die away (its time constant), and how long one is kept */
 const SWELL_RISE = 0.03;
 const SWELL_FADE = 0.25;
@@ -118,7 +148,8 @@ export class Music {
   private onsets: { t: number; vel: number; band: number }[] = [];
   /** the bars scheduled: when each starts and ends on the audio clock, its beat (seconds), its chord's tones (a
    * mushroom's answer, a bridge's start) */
-  private bars: { t0: number; t1: number; spb: number; tones: number[] }[] = [];
+  private bars: { t0: number; t1: number; spb: number; tones: number[]; chord: string; index: number; section: string }[] = [];
+  private bridges: BridgeLog[] = [];
   private set: SampleSet | null = null;
   private piece: Piece | null = null;
 
@@ -173,19 +204,44 @@ export class Music {
     const sampler = new Sampler(this.ctx, out, { ...SOFT_PIANO, dark: TONE.dark, attack: TONE.attack, release: TONE.release });
     sampler.use(this.set);
     const composer = new Composer(seed, season, night);
-    if (p && hand)
-      for (const n of bridge(p.composer, composer, now + lead - hand.t, hand))
-        this.note(sampler, hand.t + n.t, n.midi, n.dur, n.vel, n.hand);
+    if (p && hand) {
+      const b = bridge(p.composer, composer, now + lead - hand.t, hand);
+      for (const n of b.notes) this.note(sampler, hand.t + n.t, n.midi, n.dur, n.vel, n.hand);
+      const named = (c: Composer): PieceName => ({ key: c.keyName, season: c.season, night: c.night });
+      this.bridges.unshift({
+        asked: now,
+        at: hand.t,
+        how: hand.how,
+        stopped: hand.chord,
+        from: named(p.composer),
+        to: named(composer),
+        chords: b.chords.map((c) => ({ t: hand.t + c.t, name: c.name })),
+        lands: now + lead,
+      });
+      this.bridges.length = Math.min(this.bridges.length, LOGGED);
+    }
     this.piece = { seed, composer, sampler, out, next: bridged ? now + lead : now + 0.25 };
   }
 
   /** where piece p hands over to a bridge, from audio time `now` on: the bar line of the bar sounding if it comes
    * within TO_BAR, else its next beat; with that bar's beat and chord (none sounding: now, its tempo's beat) */
-  private handover(p: Piece, now: number): Handover & { t: number } {
+  private handover(p: Piece, now: number): Handover & { t: number; how: BridgeLog['how']; chord: string | null } {
     const bar = this.bars.find((b) => b.t0 <= now && now < b.t1);
-    if (!bar) return { t: now, beat: 60 / p.composer.tempo, tones: null };
-    const t = bar.t1 - now <= TO_BAR ? bar.t1 : bar.t0 + Math.ceil((now - bar.t0) / bar.spb - 1e-6) * bar.spb;
-    return { t, beat: bar.spb, tones: bar.tones };
+    if (!bar) return { t: now, beat: 60 / p.composer.tempo, tones: null, how: 'at once', chord: null };
+    const line = bar.t1 - now <= TO_BAR;
+    const t = line ? bar.t1 : bar.t0 + Math.ceil((now - bar.t0) / bar.spb - 1e-6) * bar.spb;
+    return { t, beat: bar.spb, tones: bar.tones, how: line ? 'bar line' : 'beat', chord: bar.chord };
+  }
+
+  /** what it is doing (the lab's read-out) */
+  info(): MusicInfo {
+    const c = this.piece?.composer;
+    return {
+      now: this.ctx.currentTime,
+      piece: c ? { key: c.keyName, season: c.season, night: c.night, bpm: c.tempo } : null,
+      bars: this.bars,
+      bridges: this.bridges,
+    };
   }
 
   private note(s: Sampler, t: number, midi: number, dur: number, vel: number, hand: 'lh' | 'rh'): void {
@@ -247,7 +303,7 @@ export class Music {
       for (const e of bar.pedal) p.sampler.pedal(e.down, t + e.beat * spb);
       for (const n of bar.notes) this.note(p.sampler, t + n.beat * spb, n.midi, n.dur * spb, n.vel, n.hand);
       p.next = t + bar.beats * spb;
-      this.bars.push({ t0: t, t1: p.next, spb, tones: bar.tones });
+      this.bars.push({ t0: t, t1: p.next, spb, tones: bar.tones, chord: bar.chord, index: bar.index, section: bar.section });
       while (this.bars.length && this.bars[0]!.t1 < now - 1) this.bars.shift();
     }
   }
