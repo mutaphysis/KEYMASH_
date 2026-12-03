@@ -1,6 +1,7 @@
 // The forest's sound: the piano (music.ts) and the wind (wind.ts), set once a frame from what the forest is (mood.ts).
 // One bus for all of it, registered with the engine so mute and stop reach it; the wind (and what else is above
-// ground) passes a lowpass that closes as the camera goes into the soil, and snow takes the highs of everything.
+// ground) is heard two ways, open and through the earth (dull), crossfaded as the camera goes into the soil; snow
+// takes the highs of everything.
 import type { AudioEngine } from '../../../engine/audio';
 import { hash } from '../../../lang/rng';
 import type { PianoLight } from '../layer';
@@ -13,10 +14,16 @@ import { WindVoice } from './wind';
 /** the music's and the wind's level at full mood (the lab's volume, 0.8; the piano 15% under it, user, 3 Dec) */
 const MUSIC = 0.68;
 const NATURE = 0.8;
-/** the lowpass of what is above ground, open and deep in the soil (Hz), and its level there */
+/** what is above ground heard through the earth: two gentle lowpasses (Hz; no resonance), and its level. A crossfade
+ * to it, not one lowpass swept down: a filter swept over the rain's noise whooshed like a synth, and its highs were
+ * back while the camera was still deep in the soil (user, 3 Dec) */
 const OPEN = 18000;
-const BURIED = 350;
+const BURIED = [600, 350] as const;
 const BURIED_LEVEL = 0.4;
+/** seconds: how quickly the open sound comes in as the camera comes up (slowly: the rain's hiss should not jump at
+ * it) and goes as it goes down */
+const SURFACE = 1.2;
+const SINK = 0.4;
 /** snow's lowpass on everything at its fullest (Hz) */
 const SNOWED = 4000;
 /** seconds: how quickly the sound follows the mood (the wind its own gusts quicker) */
@@ -32,7 +39,9 @@ interface Chain {
   ctx: AudioContext;
   bus: GainNode;
   hush: BiquadFilterNode;
-  muffle: BiquadFilterNode;
+  /** above ground heard open, and through the earth */
+  open: GainNode;
+  buried: GainNode;
   nature: GainNode;
   music: Music;
   wind: WindVoice | null;
@@ -85,8 +94,14 @@ export class ForestSound {
     c.music.level.gain.setTargetAtTime(MUSIC * m.music, t, FOLLOW);
     c.wind?.set(m.wind);
     c.rain?.set(m.rain);
-    c.muffle.frequency.setTargetAtTime(OPEN * Math.pow(BURIED / OPEN, m.muffle), t, FOLLOW / 2);
-    c.nature.gain.setTargetAtTime(NATURE * m.nature * (1 - (1 - BURIED_LEVEL) * m.muffle), t, FOLLOW / 2);
+    // the open sound only near the surface: eased, so its highs come in over the last stretch up, not at once
+    const u = 1 - m.muffle;
+    const open = u * u * u;
+    const level = Math.sin((open * Math.PI) / 2);
+    const tau = level > c.open.gain.value ? SURFACE : SINK;
+    c.open.gain.setTargetAtTime(level, t, tau);
+    c.buried.gain.setTargetAtTime(BURIED_LEVEL * Math.cos((open * Math.PI) / 2), t, tau);
+    c.nature.gain.setTargetAtTime(NATURE * m.nature, t, FOLLOW / 2);
     c.hush.frequency.setTargetAtTime(OPEN * Math.pow(SNOWED / OPEN, m.hush), t, FOLLOW * 2);
   }
 
@@ -168,14 +183,22 @@ export class ForestSound {
     hush.type = 'lowpass';
     hush.frequency.value = OPEN;
     hush.connect(bus);
-    const muffle = ctx.createBiquadFilter();
-    muffle.type = 'lowpass';
-    muffle.frequency.value = OPEN;
-    muffle.connect(hush);
     const nature = ctx.createGain();
     nature.gain.value = NATURE;
-    nature.connect(muffle);
-    this.c = { ctx, bus, hush, muffle, nature, music: new Music(ctx, hush), wind: null, rain: null };
+    const open = ctx.createGain();
+    nature.connect(open).connect(hush);
+    const buried = ctx.createGain();
+    buried.gain.value = 0;
+    let earth: AudioNode = nature;
+    for (const f of BURIED) {
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = f;
+      lp.Q.value = 0.5;
+      earth = earth.connect(lp);
+    }
+    earth.connect(buried).connect(hush);
+    this.c = { ctx, bus, hush, open, buried, nature, music: new Music(ctx, hush), wind: null, rain: null };
     return this.c;
   }
 }
