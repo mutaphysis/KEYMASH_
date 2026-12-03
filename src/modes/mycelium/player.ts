@@ -14,6 +14,7 @@ import { readGround, WORLD } from './ground';
 import type { Ground } from './ground';
 import { ForestRenderer } from './render';
 import type { Slice } from './slice';
+import { trunksOf } from './world';
 import type { Stand } from './world';
 import { t } from './messages';
 import { stage3d } from './theme.css';
@@ -23,8 +24,6 @@ import type { DebugMenu } from './debug';
 const PER_M = 375;
 /** how fast a flung camera slows down: its speed keeps this share per second */
 const GLIDE = 0.04;
-/** the trunks a forest stands (TRUNKS indices): what has to be fetched before it shows */
-const trunksOf = (g: Ground) => g.trees.map((t) => t.trunk);
 
 export class ForestPlayer implements ModePlayer {
   wrap = $('stageWrap');

@@ -5,19 +5,34 @@ import { treeSeason } from '../src/modes/mycelium/crown';
 import { climateOf, settled as settledClimate } from '../src/modes/mycelium/climate';
 import {
   FAR_BACK,
+  FAR_FRESH,
   FAR_FRONT,
   FAR_MAX,
   FAR_ROWS,
   FAR_STEP,
   ahead,
   farReach,
+  freshTrunks,
   frontOf,
   onward,
   readFar,
   settled,
 } from '../src/modes/mycelium/far';
-import { TREES_MAX, TREES_MIN } from '../src/modes/mycelium/trees';
-import { BURIED, CLIMATE, CROWN, FAR, FEATURES, HYPHAE, partOf, readWorld, ROOTS, saltOf, TREES } from '../src/modes/mycelium/world';
+import { TREES_MAX, TREES_MIN, TRUNKS } from '../src/modes/mycelium/trees';
+import {
+  BURIED,
+  CLIMATE,
+  CROWN,
+  FAR,
+  FEATURES,
+  HYPHAE,
+  partOf,
+  readWorld,
+  ROOTS,
+  saltOf,
+  TREES,
+  trunksOf,
+} from '../src/modes/mycelium/world';
 import type { Feature, Stage } from '../src/modes/mycelium/world';
 
 const feature = (id: string, stage: Stage, read: Feature['read'] = () => id, after?: string[]): Feature => ({ id, stage, after, read });
@@ -255,7 +270,7 @@ test('two slices read side by side are what each is alone', () => {
   expect(b.surface.walks()).toEqual(alone[1]!.surface.walks());
 });
 
-test('the far woods: row by row from the back, each the forest of a slice still to come, on its terrain, of the trunks shown', () => {
+test('the far woods: row by row from the back, each the forest of a slice still to come, on its terrain, of the trunks shown and a few fresh at the back', () => {
   for (const src of [
     '',
     'a',
@@ -268,9 +283,19 @@ test('the far woods: row by row from the back, each the forest of a slice still 
       const w = readWorld(src, { slice });
       const woods = w.get(FAR);
       const trees = w.get(TREES);
-      // the stream named 'far', none other's; each row on the terrain of the slice it will be
+      // the stream named 'far', the back row's fresh trunks from 'far.fresh'; each row on the terrain of the slice it
+      // will be
       const terrainOf = (k: number) => readTerrain(mulberry32(hash(src) ^ saltOf('terrain', slice + k)));
-      expect(woods).toEqual(readFar(mulberry32(hash(src) ^ saltOf('far', slice)), trees, WORLD.x0, WORLD.x1, terrainOf));
+      const fresh = freshTrunks(mulberry32(hash(src) ^ saltOf('far.fresh', slice)), trees);
+      expect(woods).toEqual(readFar(mulberry32(hash(src) ^ saltOf('far', slice)), trees, WORLD.x0, WORLD.x1, terrainOf, fresh));
+      // trunks the forest doesn't stand, as many as the library has left
+      expect(fresh.length).toBe(Math.min(FAR_FRESH, TRUNKS.length - new Set(trees.map((t) => t.trunk)).size));
+      for (const k of fresh) expect(trees.some((t) => t.trunk === k)).toBe(false);
+      // the rows in front read as they would without them (the trunk picked takes one draw whatever the choice)
+      const plain = readFar(mulberry32(hash(src) ^ saltOf('far', slice)), trees, WORLD.x0, WORLD.x1, terrainOf);
+      expect(woods.rows.slice(1)).toEqual(plain.rows.slice(1));
+      // what is fetched before the woods show: every far tree's trunk
+      for (const row of woods.rows) for (const t of row.trees) expect(trunksOf({ trees, parts: w.parts })).toContain(t.trunk);
       // back to front, a step apart, the front one a step behind the forest
       expect(woods.rows.map((r) => r.depth)).toEqual([...FAR_ROWS]);
       FAR_ROWS.forEach((d, i) => i && expect(FAR_ROWS[i - 1]! - d).toBe(FAR_STEP));
@@ -284,13 +309,13 @@ test('the far woods: row by row from the back, each the forest of a slice still 
         expect(forest.length).toBeGreaterThanOrEqual(TREES_MIN);
         expect(forest.length).toBeLessThanOrEqual(TREES_MAX);
         // the same forest on either side, as far as the row shows even a step closer (the last tree within a forest's
-        // widest slot, jitter and all, of its end); only the trunks shown now
+        // widest slot, jitter and all, of its end); only the trunks shown now, at the back the fresh ones too
         const reach = farReach(row.depth);
         const slot = ((WORLD.x1 - WORLD.x0) / TREES_MIN) * 1.44;
         expect(row.trees[0]!.x).toBeLessThan(WORLD.x0 - reach + slot);
         expect(row.trees[row.trees.length - 1]!.x).toBeGreaterThan(WORLD.x1 + reach - slot);
         for (const t of row.trees) {
-          expect(trunks.has(t.trunk)).toBe(true);
+          expect(trunks.has(t.trunk) || (row.depth === FAR_BACK && fresh.includes(t.trunk))).toBe(true);
           expect(t.x).toBeGreaterThan(WORLD.x0 - reach);
           expect(t.x).toBeLessThan(WORLD.x1 + reach);
         }
@@ -314,6 +339,21 @@ test('the next slice stands on the front far row: its trees, where they stood, o
     expect(next.parts.get('roots')).not.toEqual(readGround(src).parts.get('roots'));
     // and it is what it is however often it is read
     expect(readGround(src, { slice: 1, stand })).toEqual(next);
+  }
+});
+
+test('journey after journey, fresh trunks come into the forests: the woods never narrow to a few trees', () => {
+  for (const src of ['', 'under the spruces\nneedles and moss', 'grove 3']) {
+    let woods = readWorld(src).get(FAR);
+    const stood = new Set<number>();
+    for (let slice = 1; slice <= 24; slice++) {
+      // the next slice stands on the front row and takes the woods over a step closer, its own back row behind
+      const w = readWorld(src, { slice, stand: frontOf(woods, WORLD.x0, WORLD.x1)! });
+      woods = settled(onward(woods, w.get(FAR)));
+      if (slice > 12) for (const t of w.get(TREES)) stood.add(t.trunk);
+    }
+    // the last twelve forests stood well over a forest’s worth of different trunks (without fresh ones 5 to 8, for good)
+    expect(stood.size).toBeGreaterThanOrEqual(10);
   }
 });
 

@@ -15,6 +15,7 @@ import { DEMOS } from '../../src/modes/mycelium/demos';
 import { fetchAssets, fetchTrunks } from '../../src/modes/mycelium/assets';
 import { readGround } from '../../src/modes/mycelium/ground';
 import { ForestRenderer } from '../../src/modes/mycelium/render';
+import { trunksOf } from '../../src/modes/mycelium/world';
 import { PASS } from '../../src/modes/mycelium/layers/buried';
 import { sources } from '../../src/modes/mycelium/shaders';
 import { PixelBudget } from '../../src/ui/budget';
@@ -423,7 +424,7 @@ async function bench(o: BenchOptions): Promise<BenchResult> {
   });
   for (const text of texts) {
     const g = readGround(text);
-    const trunks = await fetchTrunks(g.trees.map((t) => t.trunk));
+    const trunks = await fetchTrunks(trunksOf(g));
     main.r.addTrunks(trunks);
     main.r.setGround(g);
     main.r.home();

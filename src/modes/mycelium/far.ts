@@ -1,5 +1,6 @@
 // MYCELIUM_'s far woods (after mycelium/09-farwoods-v2): rows of trees standing further back than the forest, each one
-// of the forest's own trunks (their pictures are on the GPU anyway, so a far tree costs no download), each row on a
+// of the forest's own trunks (their pictures are on the GPU anyway, so a far tree costs no download; the back row
+// also FAR_FRESH others, fetched with the forest: readFar), each row on a
 // floor of its own that its trees stand in. Pure and DOM-free: what each row is, is read once per slice from the
 // world's own 'far' stream; how far it has faded into the air is drawn from the climate as it is then (layers/far.ts,
 // shaders/far.glsl).
@@ -18,7 +19,7 @@
 import { heightAt } from './ground';
 import type { Terrain } from './ground';
 import { frames } from './assets/manifest.json';
-import { TREE_SCALE, TRUNKS, readTrees } from './trees';
+import { ALL_TRUNKS, TREE_SCALE, TRUNKS, readTrees } from './trees';
 import type { Tree, TrunkFrame } from './trees';
 
 /** how far apart the rows stand, and the forest from the front one: what a journey flies */
@@ -40,6 +41,10 @@ export const FAR_SOFT = 24;
  * the floor; a row coming to depth 1 sinks to its terrain's floor, where the forest it becomes stands
  * (shaders/fardepth.glsl farLift) */
 export const FAR_LIFT = 50;
+/** how many trunks the back row stands that its forest doesn't. Every row is read from its forest's trunks and the
+ * next forest stands on the front row: without new ones each forest's trunks were some of the last one's, and after a
+ * few journeys the woods were the same handful of trees for good */
+export const FAR_FRESH = 2;
 
 /** a row: how deep it stands now, the terrain it stands on (its floor's line is that terrain's floor), its trees in x
  * order: those over the world's width the forest it will be, the rest the same forest on either side */
@@ -73,17 +78,36 @@ export function farBox(t: Tree): { left: number; right: number; height: number; 
 /** how far either side of the world a row at depth d reaches: all it shows, even a step closer */
 export const farReach = (d: number) => FAR_REACH * (d + FAR_STEP);
 
+/** FAR_FRESH trunks (TRUNKS indices) that the forest of `trees` doesn't stand, picked by `r` */
+export function freshTrunks(r: () => number, trees: readonly Tree[]): number[] {
+  const free = ALL_TRUNKS.filter((k) => !trees.some((t) => t.trunk === k));
+  const out: number[] = [];
+  while (out.length < FAR_FRESH && free.length) out.push(free.splice(Math.floor(r() * free.length), 1)[0]!);
+  return out;
+}
+
 /**
  * The far woods behind a forest of `trees` over x0 … x1, `r` its stream, `terrainOf(k)` the terrain of the slice k
  * on: row by row from the back, the forest it will be, its trees read as a forest's are, world-wide stretch by
- * stretch across all the row can show. Only trunks the forest stands: their pictures are here already.
+ * stretch across all the row can show. The trunks the forest stands, their pictures here already; the back row also
+ * the `fresh` ones (freshTrunks): it is the one row of a slice's own woods a journey keeps (onward), so new trunks
+ * come into the forests to come. Whoever shows the woods fetches those too (player.ts trunksOf).
  */
-export function readFar(r: () => number, trees: readonly Tree[], x0: number, x1: number, terrainOf: (k: number) => Terrain): FarWoods {
-  const trunks = [...new Set(trees.map((t) => t.trunk))].sort((a, b) => a - b);
+export function readFar(
+  r: () => number,
+  trees: readonly Tree[],
+  x0: number,
+  x1: number,
+  terrainOf: (k: number) => Terrain,
+  fresh: readonly number[] = [],
+): FarWoods {
+  const own = [...new Set(trees.map((t) => t.trunk))].sort((a, b) => a - b);
+  const back = [...new Set([...own, ...fresh])].sort((a, b) => a - b);
   const w = x1 - x0;
   return {
     rows: FAR_ROWS.map((depth) => {
       const terrain = terrainOf(Math.round((depth - 1) / FAR_STEP));
+      const trunks = depth === FAR_BACK ? back : own;
       if (!trunks.length) return { depth, terrain, trees: [] };
       const reach = farReach(depth);
       const n = Math.ceil(reach / w);

@@ -16,7 +16,7 @@ import { CALM, readClimate } from './climate';
 import type { Climate } from './climate';
 import { readCrown, readFlecks, treeSeason } from './crown';
 import type { Crown, Flecks } from './crown';
-import { readFar } from './far';
+import { freshTrunks, readFar } from './far';
 import type { FarWoods } from './far';
 import { heightAt, readTerrain, TREE_SINK, WORLD } from './ground';
 import type { Terrain } from './ground';
@@ -209,8 +209,18 @@ export const FAR: Feature<FarWoods> = {
   id: 'far',
   stage: 'flora',
   after: ['trees'],
-  read: (w) => readFar(w.stream('far'), w.get(TREES), WORLD.x0, WORLD.x1, (k) => w.terrainOf(w.slice + k)),
+  // the back row's fresh trunks from a stream of their own, so every row in front reads as it did without them
+  read: (w) => {
+    const trees = w.get(TREES);
+    const fresh = freshTrunks(w.stream('far.fresh'), trees);
+    return readFar(w.stream('far'), trees, WORLD.x0, WORLD.x1, (k) => w.terrainOf(w.slice + k), fresh);
+  },
 };
+
+/** the trunks ground g stands (TRUNKS indices), its far woods' too (their back row brings a few the forest doesn't:
+ * far.ts freshTrunks): what has to be fetched before it shows */
+export const trunksOf = (g: { trees: readonly Tree[]; parts: ReadonlyMap<string, unknown> }): number[] =>
+  [...g.trees, ...partOf(g, FAR).rows.flatMap((r) => r.trees)].map((t) => t.trunk);
 
 /** a climate of its own, so the world's isn't the one the session keeps changing (whole: the climate's state grows) */
 const copyClimate = (c: Climate): Climate => structuredClone(c);

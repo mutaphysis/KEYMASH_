@@ -69,7 +69,8 @@ The whole text seeds the ground. The same text always gives the same ground; any
   hang still.
 - **The far woods**: behind the hill, five rows of trees further and further back, each a forest still to come: the
   nearest is the next one the forest will move on to, the one behind the one after, and so on, each on the floor it
-  will stand on, its trees as dense as a forest's, of the trunks the forest stands. Each row pans slower than the
+  will stand on, its trees as dense as a forest's, of the trunks the forest stands (the back row also two it
+  doesn't, so new trees keep coming however far the forest moves on). Each row pans slower than the
   one before, blurred and fading into the sky; mist lies on their floors in the ground fog's banks and drifts with
   the wind. The air they fade into is the season's (summer green-gold, autumn amber to rust, winter a cool grey,
   spring a paler green), and the sky glows where the light comes from.
@@ -365,7 +366,9 @@ longer carry (`Layer.journey`, `drawJourney`: the rain, the snow), over everythi
 **The director** (`director.ts`, pure: the tests drive it with a fake forest and loader) moves the forest on. Every
 far row is a forest still to come (`far.ts`): the rows stand `FAR_STEP` apart (depths 6 … 2), the row at depth
 1 + k is slice k on, on that slice's terrain (`terrainOf`), its trees read by the forest's own rules (`readTrees`,
-world-wide stretch by stretch across all the row shows, of the trunks the forest stands). The next slice stands on
+world-wide stretch by stretch across all the row shows, of the trunks the forest stands; the back row, the one row
+of its own woods a journey keeps, also `FAR_FRESH` the forest doesn't, from a stream of their own: without them each
+forest stood some of the last one's trunks and the woods narrowed to 5–8 for good). The next slice stands on
 the front row: the player reads it with `readGround(src, { slice, ongoing, stand })`, `stand` the row's trees over
 the world and its terrain (`Stand` in `world.ts`), the text giving the rest. The director watches the current
 slice's `hyphae.coverage`, `growth.fruit` and age; past `PREFETCH` it asks for the next slice; whole, fruited for `FULL_DWELL` and shown
@@ -560,6 +563,7 @@ bundled and fetched (`assets.ts`: two ground strips, four moss carpets and four 
 buried, the plants' and the mushrooms' atlases, and the four kinds of leaves' canopy strips and leaf fills, about
 4.1 MB); the download starts when the mode's
 code loads and shows its byte count on the boot screen. Trees come one per page, each with a relief page beside it
-(normal, depth: see `scripts/forest/README.md`, step 15), so a forest fetches only its own trunks (about 0.3 MB each,
-1.5–2.4 MB for 5–8 different ones), at RUN with the rest's byte count, and an edit's new trunks before it eases in.
+(normal, depth: see `scripts/forest/README.md`, step 15), so a forest fetches only its own trunks and its far woods'
+(about 0.3 MB each, 1.5–2.4 MB for 5–8 different ones, at most two more for the back row's fresh ones: `trunksOf`),
+at RUN with the rest's byte count, and an edit's new trunks before it eases in.
 The leaf cover (step 16) keeps its photographed colour; the canopy replaces it by the season's.

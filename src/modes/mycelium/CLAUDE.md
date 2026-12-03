@@ -40,7 +40,9 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
 - `far.ts` — `readFar(r, trees, x0, x1, terrainOf)` → `FarWoods`: `FAR_ROWS` depths back to front (6 … 2,
   `FAR_STEP` apart), each row a forest still to come: the row at depth 1 + k on slice k on's terrain (`FarRow.terrain`,
   `farFloorAt` its floor), its trees `readTrees` world-wide stretch by stretch across `farReach(depth)` (at most
-  `FAR_MAX` in all), only the trunks the forest stands. `frontOf` the front row's forest over the world (what the
+  `FAR_MAX` in all), only the trunks the forest stands, the back row also `fresh` ones (`freshTrunks`: `FAR_FRESH` the
+  forest doesn't, on the 'far.fresh' stream; without them the woods narrowed journey by journey to 5–8 trunks for
+  good; `test/world.test.ts` chains 24 journeys). `frontOf` the front row's forest over the world (what the
   next slice stands on), `ahead` an edit's forest in front, `onward` the woods a step on (the next slice's back row
   behind), `settled` without the row that came to depth 1. `farBox` a far tree's picture span; `FAR_RAG`, `FAR_SOFT`
   the floor's moss top, `FAR_LIFT` how far a floor stands over its line while its row stands back (the trunks' cut
@@ -165,7 +167,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
 ## Assets
 
 - `assets.ts` — `fetchAssets()`: the textures and atlases the scene uses, byte progress, decoded premultiplied,
-  started when `mode.ts` loads; `fetchTrunks(ids)`: only the trunks a forest stands, each fetched once
+  started when `mode.ts` loads; `fetchTrunks(ids)`: only the trunks a forest and its far woods stand (world.ts
+  `trunksOf`; the player and the perf bench), each fetched once
   (`TREE_PAGES`, their reliefs); `CANOPY` / `LEAF_FILL` per kind of leaves, `s` per texel; `ATLASES` (buried),
   `GROWTH` (plants, mushrooms).
 - `assets/` — the forest library copied from `scripts/forest/samples/pack`, as pack.py wrote it and the plants' atlas cleaned by
