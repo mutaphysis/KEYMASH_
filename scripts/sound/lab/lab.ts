@@ -3,6 +3,7 @@ import { loadPicks, picks, save } from './picks';
 import { pianoSection } from './piano';
 import { natureSection } from './nature';
 import { windSection } from './wind';
+import { rainSection } from './rain';
 import { composerSection } from './composer';
 
 await loadPicks();
@@ -11,6 +12,7 @@ const sections: [string, (el: HTMLElement) => Promise<void>][] = [
   ['piano', pianoSection],
   ['composer', composerSection],
   ['wind', windSection],
+  ['rain', rainSection],
   ['nature', natureSection],
 ];
 const nav = document.getElementById('nav')!;

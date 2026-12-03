@@ -2,6 +2,7 @@
 import type { ModeCode } from '../types';
 import { fetchAssets } from './assets';
 import { PIANO_BYTES, loadPiano } from './sound/music';
+import { rainTextures } from './sound/rain';
 import { windTextures } from './sound/wind';
 import { ForestPlayer } from './player';
 import { Spores } from './backdrop';
@@ -31,9 +32,13 @@ void fetchAssets(count('pictures'))
   .catch(settle('pictures'))
   .then(() => loadPiano(count('piano')))
   .catch(settle('piano'));
-// the wind's textures are made, not fetched: in a quiet moment while the user types, not as the forest starts
+// the wind's and the rain's textures are made, not fetched: in a quiet moment while the user types, not as the forest
+// starts
 const idle = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200));
-idle(() => windTextures());
+idle(() => {
+  windTextures();
+  rainTextures();
+});
 
 export const mode: ModeCode = {
   emptyToast: t('emptyToast'),

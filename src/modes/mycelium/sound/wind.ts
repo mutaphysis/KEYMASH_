@@ -23,7 +23,7 @@ export interface WindNow {
 }
 
 /** a tiny seeded random, so the textures are the same every time (and tests can render them) */
-function rng(seed: number): () => number {
+export function rng(seed: number): () => number {
   let s = seed >>> 0 || 1;
   return () => {
     s ^= s << 13;
@@ -48,7 +48,7 @@ const STIR = 0.12;
 const STRONG = 0.5;
 
 /** the textures' rate: noise and leaf ticks, played at any context's rate (resampled) */
-const RATE = 44100;
+export const RATE = 44100;
 
 function noiseBuffer(sec: number, seed: number): AudioBuffer {
   const b = new AudioBuffer({ length: Math.floor(RATE * sec), sampleRate: RATE });
@@ -85,35 +85,40 @@ export function rustle(sec: number, density: number, tick: Tick, seed: number, r
   const n = Math.floor(rate * sec);
   const d = new Float32Array(n);
   const r = rng(seed);
-  const span = (a: [number, number]) => a[0] + r() * (a[1] - a[0]);
   // the density's slow wander: a few smooth swells over the loop
   const swells = Array.from({ length: 5 }, () => ({ f: (1 + Math.floor(r() * 4)) / sec, p: r() * Math.PI * 2, a: 0.3 + r() * 0.5 }));
   const at = (t: number) => Math.max(0.05, 1 + swells.reduce((s, w) => s + w.a * Math.sin(2 * Math.PI * w.f * t + w.p), 0));
   let t = 0;
   while (t < sec) {
     t += -Math.log(1 - r()) / (density * at(t));
-    const start = Math.floor(t * rate);
-    // one tick: decaying noise through a two-pole resonator at its own frequency
-    const len = Math.floor(rate * span(tick.len));
-    const f = span(tick.f);
-    const q = span(tick.q);
-    const w = (2 * Math.PI * f) / rate;
-    const rad = Math.exp(-w / (2 * q));
-    const c1 = 2 * rad * Math.cos(w),
-      c2 = -rad * rad;
-    const amp = Math.pow(r(), tick.skew) * tick.amp;
-    let y1 = 0,
-      y2 = 0;
-    for (let i = 0; i < len * 3; i++) {
-      const env = i < len ? Math.exp((-4 * i) / len) : 0;
-      const x = (r() * 2 - 1) * env * amp;
-      const y = x + c1 * y1 + c2 * y2;
-      y2 = y1;
-      y1 = y;
-      d[(start + i) % n]! += y * (1 - rad);
-    }
+    addTick(d, Math.floor(t * rate), tick, r, rate);
   }
   return d;
+}
+
+/** one tick into `d` from sample `start` (wrapping round its end): decaying noise through a two-pole resonator at a
+ * frequency of its own, its length, band, sharpness and loudness drawn from `tick` with `r` */
+export function addTick(d: Float32Array, start: number, tick: Tick, r: () => number, rate = RATE): void {
+  const span = (a: [number, number]) => a[0] + r() * (a[1] - a[0]);
+  const n = d.length;
+  const len = Math.floor(rate * span(tick.len));
+  const f = span(tick.f);
+  const q = span(tick.q);
+  const w = (2 * Math.PI * f) / rate;
+  const rad = Math.exp(-w / (2 * q));
+  const c1 = 2 * rad * Math.cos(w),
+    c2 = -rad * rad;
+  const amp = Math.pow(r(), tick.skew) * tick.amp;
+  let y1 = 0,
+    y2 = 0;
+  for (let i = 0; i < len * 3; i++) {
+    const env = i < len ? Math.exp((-4 * i) / len) : 0;
+    const x = (r() * 2 - 1) * env * amp;
+    const y = x + c1 * y1 + c2 * y2;
+    y2 = y1;
+    y1 = y;
+    d[(start + i) % n]! += y * (1 - rad);
+  }
 }
 
 function rustleBuffer(sec: number, density: number, tick: Tick, seed: number): AudioBuffer {

@@ -5,6 +5,7 @@ import type { ClimateNow } from '../climate';
 import type { Phase } from '../director';
 import { BREEZE, GUST, windAt } from '../wind';
 import type { Season } from './composer';
+import type { RainNow } from './rain';
 import type { WindNow } from './wind';
 
 /** what the sound reads of the forest, once a frame */
@@ -31,6 +32,7 @@ export interface SoundMood {
   /** the wind's (and what else is above ground) level: 1, more on a journey */
   nature: number;
   wind: WindNow;
+  rain: RainNow;
   /** 0 above ground … 1 deep in the soil: what is above comes through the earth, dull */
   muffle: number;
   /** 0 … 1: snow swallowing the highs of everything */
@@ -96,6 +98,7 @@ export function moodOf(l: Listening): SoundMood {
     season,
     night: clamp01(c.night),
     music: story * weather * (1 + LEAN * lean),
+    rain: { rain: c.rain, wet: c.wet, leafy: crowns.leafy, gust: (wind.left + wind.right) / 2 },
     nature: l.phase === 'growing' ? 1 : JOURNEY_WIND,
     wind,
     muffle: clamp01((l.floorY - l.cam.y) / MUFFLE_DEPTH),

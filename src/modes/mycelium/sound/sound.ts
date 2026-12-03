@@ -7,6 +7,7 @@ import type { PianoLight } from '../layer';
 import { moodOf } from './mood';
 import type { Listening } from './mood';
 import { Music, loadPiano } from './music';
+import { RainVoice } from './rain';
 import { WindVoice } from './wind';
 
 /** the music's and the wind's level at full mood (the lab's volume, 0.8; the piano 15% under it, user, 3 Dec) */
@@ -35,6 +36,7 @@ interface Chain {
   nature: GainNode;
   music: Music;
   wind: WindVoice | null;
+  rain: RainVoice | null;
 }
 
 export class ForestSound {
@@ -58,6 +60,7 @@ export class ForestSound {
     c.bus.gain.cancelScheduledValues(t);
     c.bus.gain.setTargetAtTime(this.audio.muted ? 0 : 1, t, 0.6);
     c.wind ??= new WindVoice(c.ctx, c.nature);
+    c.rain ??= new RainVoice(c.ctx, c.nature);
     if (!c.music.ready)
       loadPiano()
         .then((set) => c.music.use(set))
@@ -81,6 +84,7 @@ export class ForestSound {
     c.music.tick();
     c.music.level.gain.setTargetAtTime(MUSIC * m.music, t, FOLLOW);
     c.wind?.set(m.wind);
+    c.rain?.set(m.rain);
     c.muffle.frequency.setTargetAtTime(OPEN * Math.pow(BURIED / OPEN, m.muffle), t, FOLLOW / 2);
     c.nature.gain.setTargetAtTime(NATURE * m.nature * (1 - (1 - BURIED_LEVEL) * m.muffle), t, FOLLOW / 2);
     c.hush.frequency.setTargetAtTime(OPEN * Math.pow(SNOWED / OPEN, m.hush), t, FOLLOW * 2);
@@ -143,9 +147,12 @@ export class ForestSound {
     if (!c) return;
     c.bus.gain.setTargetAtTime(0, c.ctx.currentTime, 0.35);
     c.music.rest();
-    const wind = c.wind;
-    c.wind = null;
-    if (wind) setTimeout(() => wind.stop(), 2000);
+    const { wind, rain } = c;
+    c.wind = c.rain = null;
+    setTimeout(() => {
+      wind?.stop();
+      rain?.stop();
+    }, 2000);
   }
 
   /** the nodes, made once the engine has its context (RUN made it) */
@@ -168,7 +175,7 @@ export class ForestSound {
     const nature = ctx.createGain();
     nature.gain.value = NATURE;
     nature.connect(muffle);
-    this.c = { ctx, bus, hush, muffle, nature, music: new Music(ctx, hush), wind: null };
+    this.c = { ctx, bus, hush, muffle, nature, music: new Music(ctx, hush), wind: null, rain: null };
     return this.c;
   }
 }
