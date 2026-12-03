@@ -25,6 +25,8 @@ export interface SoundMood {
   night: number;
   /** the music's level, 0 … 1 */
   music: number;
+  /** the wind's (and what else is above ground) level: 1, more on a journey */
+  nature: number;
   wind: WindNow;
   /** 0 above ground … 1 deep in the soil: what is above comes through the earth, dull */
   muffle: number;
@@ -52,6 +54,8 @@ const CROWNS: Record<Season, { leafy: number; dry: number; whistle: number }> = 
  * comes in softly as it lands */
 const SHOT_LEVEL: Record<string, number> = { follow: 0.6, net: 0.75, bloom: 1, tour: 1, hand: 1, still: 1 };
 const PHASE_LEVEL: Record<Phase, number> = { growing: 1, rising: 1, flying: 1, landing: 0.7 };
+/** on a journey the wind comes up a little: the camera flies through it (user, 3 Dec) */
+const JOURNEY_WIND = 1.1;
 /** how far under the floor the camera's middle has to be for everything above to be muffled wholly (view units) */
 const MUFFLE_DEPTH = 220;
 
@@ -79,6 +83,7 @@ export function moodOf(l: Listening): SoundMood {
     season,
     night: clamp01(c.night),
     music: story * weather,
+    nature: l.phase === 'growing' ? 1 : JOURNEY_WIND,
     wind,
     muffle: clamp01((l.floorY - l.cam.y) / MUFFLE_DEPTH),
     hush: clamp01(0.6 * c.snow + 0.25 * c.pack),

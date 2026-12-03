@@ -70,7 +70,7 @@ export class ForestSound {
     c.music.level.gain.setTargetAtTime(MUSIC * m.music, t, FOLLOW);
     c.wind?.set(m.wind);
     c.muffle.frequency.setTargetAtTime(OPEN * Math.pow(BURIED / OPEN, m.muffle), t, FOLLOW / 2);
-    c.nature.gain.setTargetAtTime(NATURE * (1 - (1 - BURIED_LEVEL) * m.muffle), t, FOLLOW / 2);
+    c.nature.gain.setTargetAtTime(NATURE * m.nature * (1 - (1 - BURIED_LEVEL) * m.muffle), t, FOLLOW / 2);
     c.hush.frequency.setTargetAtTime(OPEN * Math.pow(SNOWED / OPEN, m.hush), t, FOLLOW * 2);
   }
 
