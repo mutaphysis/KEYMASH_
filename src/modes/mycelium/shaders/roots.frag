@@ -58,8 +58,6 @@ void main() {
     o = vec4(uEarth * 0.25 * alpha, alpha);
     return;
   }
-  if (a > 1.0) discard;
-  float aa = 1.0 - smoothstep(1.0 - 1.5 * fwidth(a), 1.0, a);
   // the bark: across the band as round a cylinder, along it mirrored; thin roots take it finer, not squeezed
   vec2 size = vec2(textureSize(uTree, 0));
   float across = asin(clamp(vSide, -1.0, 1.0)) / 1.5708;
@@ -68,7 +66,12 @@ void main() {
   float along = vAlong * scale / size.y;
   float v = uBark.y + uBark.w * abs(fract(along / uBark.w / 2.0) * 2.0 - 1.0);
   vec2 uv = vec2(uBark.x + across * half_, v);
+  // what needs the pixels around (the edge's width, the bark's mip) before the discard: past it they may be gone,
+  // and they are, just outside the edge being smoothed
+  float fw = fwidth(a);
   vec4 c = texture(uTree, uv);
+  if (a > 1.0) discard;
+  float aa = 1.0 - smoothstep(1.0 - 1.5 * fw, 1.0, a);
   vec4 blur = textureLod(uTree, uv, 5.0);
   vec3 rgb = c.a > 0.05 ? c.rgb / c.a : vec3(0.25, 0.2, 0.15);
   vec3 mean = blur.a > 0.05 ? blur.rgb / blur.a : rgb;

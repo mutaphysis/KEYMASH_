@@ -30,8 +30,8 @@ const float CARRY = 4.0;
 
 /** one layer: scale, how far apart its cells are on screen (view units), fall speed (view units/s on screen), flake
  * radius (view units on screen), how soft its edge is (share of the radius), how opaque, how many cells hold a flake
- * at full snow */
-vec4 layer(float s, float spacing, float fall, float r, float soft, float alpha, float density, float seed) {
+ * at full snow; px a pixel's width (view units), worked out in main(): not after a cell's early return */
+vec4 layer(float s, float spacing, float fall, float r, float soft, float alpha, float density, float seed, float px) {
   float cell = spacing / s;
   float speed = fall / s;
   vec2 d = vWorld - uCam.xy;
@@ -41,7 +41,6 @@ vec4 layer(float s, float spacing, float fall, float r, float soft, float alpha,
   vec3 h = vec3(hash22(id + seed), hash12(id * 1.37 + seed + 4.0));
   if (h.z > density * uSnow) return vec4(0.0);
   float size = r * (0.55 + 0.9 * h.x * h.x);
-  float px = 1.5 * fwidth(d.x);
   float edge = max(soft * size, px);
   // the flake keeps inside its cell however it wobbles: a pixel needs to look at its own cell only
   float room = max(0.0, 0.5 - (size + edge) / spacing - 0.02);
@@ -61,23 +60,24 @@ vec4 layer(float s, float spacing, float fall, float r, float soft, float alpha,
 
 void main() {
   vec4 c = vec4(0.0);
+  float px = 1.5 * fwidth(vWorld.x);
   // the key light as lit() has it: the moon's by night
   vec3 key = uTint * mix(vec3(1.0), uMoon, uNight);
 #ifdef FAR
-  c += layer(0.28, 7.0, 40.0, 0.9, 0.5, 0.55, 0.6, 1.0);
-  c += layer(0.42, 10.0, 60.0, 1.1, 0.4, 0.65, 0.55, 2.0);
-  c += layer(0.62, 14.0, 85.0, 1.4, 0.35, 0.75, 0.5, 3.0);
+  c += layer(0.28, 7.0, 40.0, 0.9, 0.5, 0.55, 0.6, 1.0, px);
+  c += layer(0.42, 10.0, 60.0, 1.1, 0.4, 0.65, 0.55, 2.0, px);
+  c += layer(0.62, 14.0, 85.0, 1.4, 0.35, 0.75, 0.5, 3.0, px);
   // far away they are lost in the air
   c.rgb = mix(c.rgb * key, airAt(vWorld.y) * c.a * 1.15, 0.45);
 #else
   if (uPart != 1) {
-    c += layer(0.9, 26.0, 110.0, 2.2, 0.3, 0.95, 0.45, 4.0);
-    c += layer(1.4, 44.0, 160.0, 3.2, 0.35, 0.95, 0.4, 5.0);
+    c += layer(0.9, 26.0, 110.0, 2.2, 0.3, 0.95, 0.45, 4.0, px);
+    c += layer(1.4, 44.0, 160.0, 3.2, 0.35, 0.95, 0.4, 5.0, px);
   }
   if (uPart != 0) {
-    c += layer(2.3, 80.0, 230.0, 5.5, 0.5, 0.8, 0.35, 6.0);
-    c += layer(3.8, 150.0, 320.0, 10.0, 0.9, 0.5, 0.3, 7.0);
-    c += layer(6.0, 260.0, 420.0, 18.0, 1.0, 0.3, 0.25, 8.0);
+    c += layer(2.3, 80.0, 230.0, 5.5, 0.5, 0.8, 0.35, 6.0, px);
+    c += layer(3.8, 150.0, 320.0, 10.0, 0.9, 0.5, 0.3, 7.0, px);
+    c += layer(6.0, 260.0, 420.0, 18.0, 1.0, 0.3, 0.25, 8.0, px);
   }
   c.rgb *= key * mix(floorShadeAt(vWorld).r, 1.0, 0.55);
   // none over the soil's cut face: they land on the floor (the journey's pass has no floor)
