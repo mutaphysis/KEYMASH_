@@ -245,6 +245,7 @@ function applyMode(m: ModeDef, c: ModeCode): void {
   $('idle-run').textContent = c.runHint;
   const draft = store.draft();
   editor.value = draft !== null ? draft : c.demos[0]!.src;
+  showLoading(c);
   const view = $<KmButton>('btn-view');
   view.button.hidden = !c.view;
   if (c.view) {
@@ -252,6 +253,22 @@ function applyMode(m: ModeDef, c: ModeCode): void {
     view.button.title = c.view.title;
     view.button.setAttribute('aria-label', c.view.title);
   }
+}
+/** the bar under the header: the mode's downloads (ModeCode.loading), shown until they are all here */
+let unlisten: (() => void) | null = null;
+function showLoading(c: ModeCode): void {
+  unlisten?.();
+  unlisten = null;
+  const bar = $('loadbar');
+  bar.classList.remove('on');
+  if (!c.loading) return;
+  const fill = bar.firstElementChild as HTMLElement;
+  unlisten = c.loading((loaded, total) => {
+    const k = total > 0 ? Math.min(1, loaded / total) : 1;
+    fill.style.transform = `scaleX(${k})`;
+    bar.classList.toggle('on', k < 1);
+    bar.setAttribute('aria-valuenow', String(Math.round(k * 100)));
+  });
 }
 let switching = 0;
 /** where the header icon goes next: the mode being loaded, else the current one */

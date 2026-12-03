@@ -119,6 +119,9 @@ export interface ModeCode {
   drawer?(ctx: DrawerContext): DrawerSection[];
   /** a second view the header opens (PETRI_'s lab) */
   view?: ModeView;
+  /** what the mode downloads as it opens (MYCELIUM_'s pictures and piano): `listen` hears the bytes so far and of all
+   * of it, now and as they come; the shell shows them as a bar under the header. Returns a function to stop listening */
+  loading?(listen: (loaded: number, total: number) => void): () => void;
 }
 
 /** a second view a mode opens from the header (PETRI_'s lab); it covers the whole app until it calls close() */

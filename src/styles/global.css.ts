@@ -86,6 +86,7 @@ globalStyle('.crt::before', {
 // ---------- header ----------
 // compact: logo + version on top, status underneath, the buttons (a mode's view, cheat sheet, mute) to the right of both
 globalStyle('header', {
+  position: 'relative',
   display: 'grid',
   gridTemplateColumns: 'auto auto minmax(0, 1fr) auto',
   gridTemplateAreas: '"icon logo ver btns" "icon status status btns"',
@@ -95,6 +96,27 @@ globalStyle('header', {
   padding: `calc(4px + ${layout.safeTop}) ${padR(12)} 4px ${padL(12)}`,
 });
 globalStyle('header .logo', { gridArea: 'logo' });
+// a mode's downloads (ModeCode.loading): a hairline along the header's bottom, gone once everything is here
+globalStyle('#loadbar', {
+  position: 'absolute',
+  left: 0,
+  right: 0,
+  bottom: 0,
+  height: 2,
+  background: rgba(fg, 0.08),
+  opacity: 0,
+  transition: 'opacity 0.6s',
+  pointerEvents: 'none',
+});
+globalStyle('#loadbar.on', { opacity: 1, transition: 'opacity 0.2s' });
+globalStyle('#loadbar i', {
+  display: 'block',
+  height: '100%',
+  background: rgba(fg, 0.6),
+  transformOrigin: 'left',
+  transform: 'scaleX(0)',
+  transition: 'transform 0.3s',
+});
 globalStyle('header .ver', {
   gridArea: 'ver',
   fontSize: 10,
