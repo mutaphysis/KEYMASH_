@@ -2,6 +2,7 @@
 // mesh). Its kind also owns what the others read about the floor (layer.ts, Shared): the strip, the soils, the soil's
 // colour and the moss carpets; each slice's layer the floor at any point (shaders/groundat.glsl).
 import { SOIL_TILE, STRIP_H, STRIP_LIFT, STRIP_MOSS, STRIP_TILE, WORLD, heightAt, mossAt } from '../ground';
+import { HORIZON } from '../space';
 import type { Ground } from '../ground';
 import type { Assets } from '../assets';
 import type { RGB } from '../climate';
@@ -19,6 +20,23 @@ const FADE: RGB = [0.6, 0.98, 0.5];
 /** floats per column of the floor's lookup (shaders/groundat.glsl): the curve's y, u, the strip's height, its moss */
 const AT_STRIDE = 4;
 const WIRE: Record<'strip' | 'soil', RGBA> = { strip: [0.55, 1, 0.35, 0.85], soil: [1, 0.62, 0.2, 0.85] };
+
+/**
+ * The hex vertices the floor's mesh can reach, as soil.glsl's hexGrid finds them from a pixel's uv (with a repeat
+ * to spare round the mesh's box): the first and how many either way. The bend is baked for these (soilbend.frag)
+ */
+const BEND = (() => {
+  const k = HORIZON.hexK / HORIZON.patch / SOIL_TILE;
+  let [i0, j0, i1, j1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const x of [WORLD.x0 - MARGIN - SOIL_TILE, WORLD.x1 + MARGIN + SOIL_TILE])
+    for (const y of [WORLD.bottom - SOIL_TILE, WORLD.top + SOIL_TILE]) {
+      const [sx, sy] = [x * k, -y * k];
+      const [i, j] = [sx - 0.57735027 * sy, 1.15470054 * sy];
+      [i0, j0, i1, j1] = [Math.min(i0, i), Math.min(j0, j), Math.max(i1, i), Math.max(j1, j)];
+    }
+  const at: [number, number] = [Math.floor(i0) - 1, Math.floor(j0) - 1];
+  return { at, w: Math.ceil(i1) + 2 - at[0], h: Math.ceil(j1) + 2 - at[1] };
+})();
 
 export class GroundKind implements LayerKind {
   readonly id = 'ground';
@@ -70,6 +88,11 @@ class GroundLayer implements Layer {
   private wireVao: WebGLVertexArrayObject | null = null;
   private wireStrip = 0;
   private wireSoil = 0;
+  /** the soil horizons' bend per hex vertex (BEND) and its framebuffer; the program it was baked with (none yet, or
+   * a relinked one: baked again at the next draw) */
+  private bend: WebGLTexture | null = null;
+  private bendFbo: WebGLFramebuffer | null = null;
+  private bakedWith: WebGLProgram | null = null;
 
   setup(gl: GL): void {
     // pos xy, uv, depth, where the moss ends; two quads per column pair: strip (rows 0–1) and soil below it (rows
@@ -88,11 +111,25 @@ class GroundLayer implements Layer {
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, COLS, 1);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    // the bend: four bytes a vertex, read exactly (texelFetch), baked at the first draw
+    this.bend = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.bend);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, BEND.w, BEND.h);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    this.bendFbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.bendFbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.bend, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.bakedWith = null;
   }
 
   dispose(gl: GL | null): void {
     freeMesh(gl, this.vbo, this.mesh, this.wireVao);
-    if (gl && !gl.isContextLost()) gl.deleteTexture(this.atTex);
+    if (!gl || gl.isContextLost()) return;
+    gl.deleteTexture(this.atTex);
+    gl.deleteTexture(this.bend);
+    gl.deleteFramebuffer(this.bendFbo);
   }
 
   bind(common: Shared): void {
@@ -142,9 +179,36 @@ class GroundLayer implements Layer {
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, COLS, 1, gl.RGBA, gl.FLOAT, this.at);
   }
 
+  /**
+   * The bend baked into its texture: once per ground, again after a relink. At the first draw rather than in
+   * prepare(), which a slice drawn only as a journey's forest never runs; so it puts back the framebuffer and the
+   * state the slice's pass had (once, the queries cost nothing that matters)
+   */
+  private bake(ctx: DrawCtx): void {
+    const gl = ctx.gl;
+    const p = ctx.p.soilBend;
+    const fbo = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+    const view = gl.getParameter(gl.VIEWPORT) as Int32Array;
+    const blend = gl.isEnabled(gl.BLEND);
+    const depth = gl.isEnabled(gl.DEPTH_TEST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.bendFbo);
+    gl.viewport(0, 0, BEND.w, BEND.h);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+    p.use(ctx.common, { uSoilBendAt: BEND.at });
+    gl.bindVertexArray(ctx.empty);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.viewport(view[0]!, view[1]!, view[2]!, view[3]!);
+    if (blend) gl.enable(gl.BLEND);
+    if (depth) gl.enable(gl.DEPTH_TEST);
+    this.bakedWith = p.prog;
+  }
+
   draw(_at: Anchor, ctx: DrawCtx): void {
     const gl = ctx.gl;
-    ctx.p.ground.use(ctx.common, { uFade: FADE, uMoss: STRIP_MOSS });
+    if (this.bakedWith !== ctx.p.soilBend.prog) this.bake(ctx);
+    ctx.p.ground.use(ctx.common, { uFade: FADE, uMoss: STRIP_MOSS, uSoilBend: this.bend, uSoilBendAt: BEND.at });
     gl.bindVertexArray(this.mesh);
     gl.drawElements(gl.TRIANGLES, this.count, gl.UNSIGNED_SHORT, 0);
   }

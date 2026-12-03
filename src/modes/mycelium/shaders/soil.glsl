@@ -14,6 +14,9 @@ uniform float uSoilTile; // view units one texture repeat covers (the strip's te
 uniform vec3 uBands;     // depths where leafy turns dark, dark plain, plain stony
 uniform vec2 uDrift;     // where the wandering noise is read: each program its own
 uniform vec3 uSoilGain;  // matches the soil's colour to the strip it meets
+// soilBend per hex vertex, baked once per ground (layers/ground.ts, soilbend.frag): each float's bits in RGBA8
+uniform highp sampler2D uSoilBend;
+uniform ivec2 uSoilBendAt; // the vertex at its texel 0, 0
 
 const float PATCH = 1.0;
 const float SWELL = 240.0;  // how far a border rises and dips over broad stretches (view units, peak to peak)
@@ -25,18 +28,36 @@ float horizon(float d) {
   return d < uBands.x ? 3.0 : d < uBands.y ? 2.0 : d < uBands.z ? 0.0 : 1.0;
 }
 
-vec3 soilTap(vec2 uv, vec2 world, float depth, vec2 v, vec2 dx, vec2 dy) {
-  // the vertex's place in the world (uv runs down as y runs up), and its depth: the pixel's, moved by how far
-  // the vertex lies above or below it, then bent
+/** hex vertex v's place in the world (uv runs down as y runs up) */
+vec2 soilVertex(vec2 v) {
   vec2 st = hexVertex(v) * PATCH / HEX_K * uSoilTile;
-  vec2 vw = vec2(st.x, -st.y);
-  float d = depth + world.y - vw.y;
-  d += (fbm(vw / vec2(620.0, 380.0) + uDrift) - 0.5) * SWELL;
-  d += (fbm(vw / vec2(150.0, 110.0) + uDrift + 17.0) - 0.5) * TONGUE;
-  d += (hash12(v + 91.0) - 0.5) * 40.0;
+  return vec2(st.x, -st.y);
+}
+
+/** how far the horizons' borders are bent at hex vertex v: broad swells, narrower tongues, its own jitter, and a
+ * pocket reaching up or down. Only the vertex and the ground's drift in it: baked once per ground (soilbend.frag)
+ * instead of worked out three times a pixel, where its eight value noises were half the floor's cost */
+float soilBend(vec2 v) {
+  vec2 vw = soilVertex(v);
+  float b = (fbm(vw / vec2(620.0, 380.0) + uDrift) - 0.5) * SWELL;
+  b += (fbm(vw / vec2(150.0, 110.0) + uDrift + 17.0) - 0.5) * TONGUE;
+  b += (hash12(v + 91.0) - 0.5) * 40.0;
   // pockets: blobs a few patches across, reaching up or down by their own sign
   vec2 pw = vw / 170.0 + uDrift * 1.3 + 40.0;
-  if (vnoise(pw) > POCKETS) d += (vnoise(pw * 0.37 + 9.0) < 0.5 ? -LENS : LENS);
+  if (vnoise(pw) > POCKETS) b += (vnoise(pw * 0.37 + 9.0) < 0.5 ? -LENS : LENS);
+  return b;
+}
+
+/** soilBend at hex vertex v as baked: its texel's four bytes put back into the float */
+float bakedBend(vec2 v) {
+  ivec2 t = clamp(ivec2(v) - uSoilBendAt, ivec2(0), textureSize(uSoilBend, 0) - 1);
+  uvec4 b = uvec4(texelFetch(uSoilBend, t, 0) * 255.0 + 0.5);
+  return uintBitsToFloat(b.r | (b.g << 8) | (b.b << 16) | (b.a << 24));
+}
+
+vec3 soilTap(vec2 uv, vec2 world, float depth, vec2 v, vec2 dx, vec2 dy) {
+  // the vertex's depth: the pixel's, moved by how far the vertex lies above or below it, then bent
+  float d = depth + world.y - soilVertex(v).y + bakedBend(v);
   vec2 h = hash22(v);
   vec2 u = uv + h;
   if (fract(h.x * 13.7) > 0.5) u.x = -u.x;

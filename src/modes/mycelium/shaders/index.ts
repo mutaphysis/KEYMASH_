@@ -88,6 +88,8 @@ const PROGRAMS = {
   firefly: ['firefly.vert', 'firefly.frag'],
   // slice.ts: bakes a layer of the shade map (full screen over the world)
   shade: ['screen.vert', 'shade.frag'],
+  // layers/ground.ts: bakes the soil horizons' bend per hex vertex, once per ground (soil.glsl soilBend)
+  soilBend: ['screen.vert', 'soilbend.frag'],
   // render.ts: a part of a slice laid over the picture with its opacity
   fade: ['screen.vert', 'fade.frag'],
   // render.ts

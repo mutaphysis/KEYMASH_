@@ -107,8 +107,12 @@ index (see Readers and world).
   of it would be dropped in that variant only. Nothing triggers it today. Make `stage()` refuse an include inside
   `#if`, or emit guards. `air.glsl` includes `env.glsl`, so the sky, rain and flakes declare all of lit()'s uniforms:
   a small `climate.glsl` would decouple them. The include regex `"(.+)"` is greedy.
-- **Cheaper:** `soilTap` (soil.glsl) does about 20 vnoise a pixel for values that depend only on the hex vertex: bake
-  them; mossfill likewise, smaller; tree.frag's four fbm a pixel on static trees could be baked per tree. The six
+- ~~**`soilTap`'s bend per pixel.**~~ Done: `soilBend` baked once per slice on the GPU (soilbend.frag, a float's bits
+  in RGBA8), read with one texelFetch a tap. Measured (perf.ts, M4, "under the spruces"): the ground draw 1.84 →
+  0.95 ns a fragment at home, 1.78 → 0.80 in the soil view; the frame 5.50 → 4.63 ms at home, 4.02 → 2.51 ms in the
+  soil view. The soil view's picture byte-identical; home off by at most 2 of 255 on one pixel (the bend summed before
+  it is added).
+- **Cheaper:** mossfill does the same as soilTap did, smaller: bake it too; tree.frag's four fbm a pixel on static trees could be baked per tree. The six
   `wire*` programs compile for every user: compile them on first debug use. The head forces `highp` everywhere.
 - Nits: `firefly.vert` uses a sin-based `rand`, against noise.glsl's own reason (use `hash12`); `tree.frag` detects
   mirroring per pixel with `dFdx(vUV.x)`, a per-tree uniform would do.

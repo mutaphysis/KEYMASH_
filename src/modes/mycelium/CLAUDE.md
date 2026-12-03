@@ -238,7 +238,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     from the back a draw per trunk group, then the row's floor, all opaque and fading into `uSky`; its trunks held
     in the trunks' kind; `wireFar` / `wireFarFloor` their edges.
   - `ridge.ts`; `ground.ts` (also owns the floor's shared uniforms: strip, soils, moss carpets; `uGroundAt` per
-    slice); `trunks.ts` (`TrunkKind`: the trunks' pictures, counted textures; `treeAt()`, `HAZE`); `buried.ts`
+    slice; per slice the soil horizons' bend baked per hex vertex, `BEND` the vertices the mesh reaches, at its first
+    draw (`soilBend`, soilbend.frag: a float's bits in RGBA8) and again after a relink); `trunks.ts` (`TrunkKind`: the trunks' pictures, counted textures; `treeAt()`, `HAZE`); `buried.ts`
     (`PASS`).
   - `fog.ts` — `FogKind`: the ground fog's three `VEILS` as thick as `climate.fog` (none without it), each a band
     across the view (fog.vert) at its anchor: `floor.back`, the first front tree's `tree.behind` (`FOG_BACK`; at
@@ -309,7 +310,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     over a row sinking in its `uMist`; `farSunk`, the last of the way gone evenly); `fardepth` (`farDepth`, a
     row's depth now, `uForward` closer; `farBlur`, `farFog` by depth, none at 1; `farLift`, `FAR_LIFT` from depth 2
     back, none at 1).
-  - `soil` (horizons), `mossfill` (hex-tiled moss carpets), `strip` (a ground strip in 1D Voronoi cells, no mirror
+  - `soil` (horizons; `soilBend` the borders' bend at a hex vertex, read baked by `bakedBend`: half the floor's cost
+    when worked out per pixel), `mossfill` (hex-tiled moss carpets), `strip` (a ground strip in 1D Voronoi cells, no mirror
     axes; `uCellSeed` per layer; `stripUp`: how much it faces up at a row, for snow), `floorat` (the forest floor's
     curve at any x, from the ground mesh's columns as a float texture; any stage), `groundat` (that and the strip's
     texel and row at any world point; fragment stages).
