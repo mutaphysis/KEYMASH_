@@ -281,7 +281,12 @@ export class ForestPlayer implements ModePlayer {
     const d = this.director;
     if (!climate || !g || !d) return;
     const cam = this.r.cam;
-    this.sound.frame({ climate, phase: d.phase, shot: d.shot, cam, viewW: this.r.viewW, floorY: heightAt(g, cam.x) }, d.src, d.slice);
+    this.sound.frame(
+      { climate, phase: d.phase, shot: d.shot, cam, viewW: this.r.viewW, floorY: heightAt(g, cam.x) },
+      d.src,
+      d.slice,
+      d.landsIn,
+    );
   }
 
   private loop(now: number): void {

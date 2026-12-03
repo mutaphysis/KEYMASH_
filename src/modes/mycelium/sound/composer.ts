@@ -407,6 +407,12 @@ export class Composer {
     return this.names()[r! % 12]! + q;
   }
 
+  /** the tempo it plays at (the phrase's, before the first: its season's middle) */
+  get tempo(): number {
+    const m = MOODS[this.season];
+    return this.live?.bpm ?? ((m.bpm[0] + m.bpm[1]) / 2) * (1 - (1 - NIGHT.bpm) * this.night);
+  }
+
   /** the next bar to play */
   next(): Bar {
     if (this.bar % 8 === 0 || !this.live) this.startPhrase();
@@ -528,4 +534,57 @@ export class Composer {
   get keyName(): string {
     return this.names()[this.key]!;
   }
+}
+
+/** a note of a bridge: seconds from its start */
+export interface TimedNote {
+  t: number;
+  midi: number;
+  dur: number;
+  vel: number;
+  hand: 'lh' | 'rh';
+}
+
+/** scale step s of a key in a scale as MIDI (0: the tonic in octave 4) */
+function pitch(key: number, scale: readonly number[], s: number): number {
+  return 60 + key + 12 * Math.floor(s / 7) + scale[((s % 7) + 7) % 7]!;
+}
+/** pitch class pc in the octave from `lo` up */
+function from(pc: number, lo: number): number {
+  return lo + ((((pc - lo) % 12) + 12) % 12);
+}
+
+/**
+ * What the piano plays while the forest moves on (`sec`: from the journey's start to its landing, where the next piece
+ * starts on its tonic): the old piece lets go on its own IV, its tones climbing slowly as the camera rises; then a
+ * chord floats, the new key's V with a fourth for its third (no major or minor: it fits any key and season) and a
+ * ninth, rolled up while the rows pass, two high notes falling a fifth over it; the new piece lands on I, the V resolving. Soft,
+ * like the end of a phrase (user, 3 Dec: the silent journey wanted a bridge).
+ */
+export function bridge(old: Composer, next: Composer, sec: number): TimedNote[] {
+  const night = Math.max(0, Math.min(1, old.night));
+  const low = Math.round(-5 * night);
+  const scale = MOODS[old.season].scale;
+  const beat = Math.min(60 / old.tempo, sec / 8);
+  const turn = sec * 0.45;
+  const notes: TimedNote[] = [];
+  const play = (t: number, midi: number, end: number, vel: number, hand: TimedNote['hand']) =>
+    notes.push({ t, midi, dur: Math.max(0.2, end - t), vel: vel * (1 - 0.2 * night), hand });
+  // the old key's IV: its root low, its root, third, fifth and ninth climbing a beat apart from G3
+  const iv = [0, 2, 4, 8].map((k) => pitch(old.key, scale, 3 + k));
+  play(0, from(iv[0]!, 34 + low), turn + 0.3, 0.34, 'lh');
+  let m = 55 + low;
+  iv.map((p) => (m = from(p, m + 1))).forEach((p, i) => play(beat * (i + 1) * 0.9, p, turn + 0.4, 0.3 - 0.02 * i, 'rh'));
+  // the new key's V sus4 add9: its root deep, rolled up from the octave above, two high notes ringing on
+  const v = next.key + 7;
+  play(turn, from(v, 31 + low), sec, 0.3, 'lh');
+  m = 54 + low;
+  [0, 7, 12, 14, 17].forEach((k, i) => {
+    m = from(v + k, m + 1);
+    play(turn + 0.17 * i, m, sec, 0.27 - 0.01 * i, 'rh');
+  });
+  const shimmer = turn + (sec - turn) * 0.55;
+  play(shimmer, from(v + 2, 81 + low), sec, 0.2, 'rh');
+  play(shimmer + beat * 0.5, from(v + 7, 72 + low), sec, 0.18, 'rh');
+  return notes;
 }

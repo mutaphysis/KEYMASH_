@@ -195,6 +195,13 @@ export class Director<S extends Shown> {
     if (this.phase === 'growing') this.asked = true;
   }
 
+  /** seconds until the journey lands (the next forest is shown, the sound's next piece starts); none on, 0 */
+  get landsIn(): number {
+    const left = (sec: number) => Math.max(0, sec - this.t);
+    if (this.phase === 'rising') return left(this.tempo.rise) + this.tempo.fly;
+    return this.phase === 'flying' ? left(this.tempo.fly) : 0;
+  }
+
   /** whether a journey is on: the camera and its zoom are the director's then */
   get travelling(): boolean {
     return this.phase !== 'growing';

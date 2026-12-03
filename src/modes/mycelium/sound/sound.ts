@@ -59,13 +59,13 @@ export class ForestSound {
   }
 
   /** once a frame: the voices eased toward what the forest is now */
-  frame(l: Listening, src: string, slice: number): void {
+  frame(l: Listening, src: string, slice: number, landsIn: number): void {
     const c = this.c;
     if (!c || !this.running) return;
     const m = moodOf(l);
     const t = c.ctx.currentTime;
-    // a piece per slice of a text: the next forest brings its own
-    c.music.play(hash(`${slice}\u0000${src}`), m.season, m.night);
+    // a piece per slice of a text: on a journey a bridge plays into the next forest's, which starts as it lands
+    c.music.play(hash(`${slice}\u0000${src}`), m.season, m.night, landsIn);
     c.music.tick();
     c.music.level.gain.setTargetAtTime(MUSIC * m.music, t, FOLLOW);
     c.wind?.set(m.wind);
@@ -81,7 +81,7 @@ export class ForestSound {
     const c = this.c;
     if (!c) return;
     c.bus.gain.setTargetAtTime(0, c.ctx.currentTime, 0.35);
-    c.music.stop();
+    c.music.rest();
     const wind = c.wind;
     c.wind = null;
     if (wind) setTimeout(() => wind.stop(), 2000);

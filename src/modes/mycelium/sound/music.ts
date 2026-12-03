@@ -5,7 +5,7 @@
 import { Sampler, SOFT_PIANO, loadSampleSet } from '../../../engine/sampler';
 import type { SampleSet } from '../../../engine/sampler';
 import { roomImpulse } from '../../../engine/room';
-import { Composer } from './composer';
+import { Composer, bridge } from './composer';
 import type { Season } from './composer';
 import piano from './piano/piano.json';
 
@@ -16,8 +16,10 @@ const URLS = import.meta.glob<string>('./piano/*.m4a', { eager: true, query: '?u
 const TONE = { felt: 3200, room: 0.32, dark: 700, attack: 0.006, release: 0.35 };
 /** seconds of music scheduled ahead of the audio clock: frames may stall (or a hidden tab slow them) that long */
 const AHEAD = 2;
-/** seconds an old piece takes to fade when the next one starts */
-const FADE = 3;
+/** a journey shorter than this (seconds left to its landing) gets no bridge: the next piece just starts */
+const MIN_BRIDGE = 2.5;
+/** seconds the last notes of a piece take to ring out when it ends */
+const RING = 2.5;
 
 /** the rate the piano is decoded at: everything it plays passes the felt (TONE.felt) and nothing above half of this
  * is heard, and at half of 44.1 kHz its eight minutes of stereo take 85 MB of memory instead of 170 */
@@ -123,8 +125,9 @@ export class Music {
   }
 
   /** plays the piece of `seed` in `season` at `night`: the one playing if it is that one (taking the season and the
-   * time of day at its next phrase), else a new one, the old fading out */
-  play(seed: number, season: Season, night: number): void {
+   * time of day at its next phrase), else a new one, the old one ending. `lead`: seconds until the new one should
+   * start (the director's journey lands then): a bridge from the old one into it fills them */
+  play(seed: number, season: Season, night: number, lead = 0): void {
     if (!this.set) return;
     const p = this.piece;
     if (p && p.seed === seed) {
@@ -132,12 +135,20 @@ export class Music {
       p.composer.night = night;
       return;
     }
-    if (p) this.fade(p);
+    if (p) this.end(p);
     const out = this.ctx.createGain();
     out.connect(this.level);
     const sampler = new Sampler(this.ctx, out, { ...SOFT_PIANO, dark: TONE.dark, attack: TONE.attack, release: TONE.release });
     sampler.use(this.set);
-    this.piece = { seed, composer: new Composer(seed, season, night), sampler, out, next: this.ctx.currentTime + 0.3 };
+    const composer = new Composer(seed, season, night);
+    const now = this.ctx.currentTime + 0.05;
+    const bridged = p && lead >= MIN_BRIDGE;
+    if (bridged) for (const n of bridge(p.composer, composer, lead)) this.note(sampler, now + n.t, n.midi, n.dur, n.vel, n.hand);
+    this.piece = { seed, composer, sampler, out, next: bridged ? now + lead : now + 0.25 };
+  }
+
+  private note(s: Sampler, t: number, midi: number, dur: number, vel: number, hand: 'lh' | 'rh'): void {
+    s.noteOn(midi, vel, t, hand === 'lh' ? -0.2 : 0.15).release(t + dur);
   }
 
   /** schedules every bar that starts within AHEAD seconds; call often (each frame, and a timer for hidden tabs) */
@@ -151,22 +162,24 @@ export class Music {
       const bar = p.composer.next();
       const spb = (60 / bar.bpm) * bar.stretch;
       const t = p.next;
-      for (const n of bar.notes)
-        p.sampler.noteOn(n.midi, n.vel, t + n.beat * spb, n.hand === 'lh' ? -0.2 : 0.15).release(t + (n.beat + n.dur) * spb);
+      for (const n of bar.notes) this.note(p.sampler, t + n.beat * spb, n.midi, n.dur * spb, n.vel, n.hand);
       for (const e of bar.pedal) p.sampler.pedal(e.down, t + e.beat * spb);
       p.next = t + bar.beats * spb;
     }
   }
 
-  /** the piece playing fades out; nothing new until play() */
-  stop(): void {
-    if (this.piece) this.fade(this.piece);
+  /** the piece playing ends: the pianist stops, what sounds rings out; nothing new until play() */
+  rest(): void {
+    if (this.piece) this.end(this.piece);
     this.piece = null;
   }
 
-  private fade(p: Piece): void {
+  /** a piece ends: the notes scheduled ahead never sound (two pieces in two keys overlapped, user, 3 Dec), the ones
+   * sounding ring out */
+  private end(p: Piece): void {
     const t = this.ctx.currentTime;
-    p.out.gain.setTargetAtTime(0, t, FADE / 4);
-    setTimeout(() => p.out.disconnect(), (FADE + AHEAD + 1) * 1000);
+    p.sampler.cancel(t);
+    p.sampler.hush(t, RING);
+    setTimeout(() => p.out.disconnect(), (RING + 1) * 1000);
   }
 }

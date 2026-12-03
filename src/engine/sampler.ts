@@ -151,6 +151,21 @@ export class Sampler {
     for (const p of this.playing) this.fade(p, t, sec);
   }
 
+  /** the notes scheduled to start after `t` never sound (what was scheduled ahead of a piece that ends) */
+  cancel(t: number): void {
+    this.playing = this.playing.filter((p) => {
+      if (p.start <= t) return true;
+      p.src.onended = null;
+      try {
+        p.src.stop();
+      } catch {
+        /* never started */
+      }
+      p.amp.disconnect();
+      return false;
+    });
+  }
+
   private up(p: Playing, t: number): void {
     p.up = true;
     if (!this.pedalDown) this.fade(p, t, this.tone.release);
