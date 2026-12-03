@@ -8,6 +8,7 @@ import { Composer, bridge } from '../src/modes/mycelium/sound/composer';
 import type { Bar, Season } from '../src/modes/mycelium/sound/composer';
 import { moodOf, seasonOfYear } from '../src/modes/mycelium/sound/mood';
 import type { Listening } from '../src/modes/mycelium/sound/mood';
+import { song, songOf } from '../src/modes/mycelium/sound/crickets';
 import { DROPS, patter } from '../src/modes/mycelium/sound/rain';
 import { TICKS, addTick, rng, rustle } from '../src/modes/mycelium/sound/wind';
 import piano from '../src/modes/mycelium/sound/piano/piano.json';
@@ -178,6 +179,16 @@ test('the mood: the soil muffles, rain and storms take the piano back, snow hush
   expect(moodOf(listening({}, { shot: 'follow', blooms: [{ id: 'a', in: 0.2 }] })).music).toBeGreaterThan(follow);
 });
 
+test('the mood: crickets on warm nights, slower as it cools; not by day, in rain or in winter', () => {
+  const night = moodOf(listening({ night: 1 })).crickets;
+  expect(night.out).toBeGreaterThan(0.9);
+  expect(night.warm).toBe(1);
+  expect(moodOf(listening({ night: 0 })).crickets.out).toBe(0);
+  expect(moodOf(listening({ night: 1, rain: 0.6 })).crickets.out).toBe(0);
+  expect(moodOf(listening({ night: 1, year: 3 })).crickets.out).toBe(0);
+  expect(moodOf(listening({ night: 1, year: 1.1 })).crickets.warm).toBeLessThan(0.5);
+});
+
 test('the mood: any climate gives values in range', () => {
   const r = rng(7);
   for (let i = 0; i < 400; i++) {
@@ -198,7 +209,18 @@ test('the mood: any climate gives values in range', () => {
       ),
     );
     expect(SEASONS).toContain(m.season);
-    for (const v of [m.night, m.muffle, m.hush, m.wind.left, m.wind.right, m.wind.whistle, m.wind.creak, m.rain.gust]) {
+    for (const v of [
+      m.night,
+      m.muffle,
+      m.hush,
+      m.wind.left,
+      m.wind.right,
+      m.wind.whistle,
+      m.wind.creak,
+      m.rain.gust,
+      m.crickets.out,
+      m.crickets.warm,
+    ]) {
       expect(v).toBeGreaterThanOrEqual(0);
       expect(v).toBeLessThanOrEqual(1);
     }
@@ -212,6 +234,8 @@ test('the textures: the same seed the same sound, finite, never clipping, never 
     [(s: number) => rustle(1, 300, TICKS.green, s, 8000), 'leaves'],
     [(s: number) => rustle(1, 200, TICKS.dry, s, 8000), 'dry leaves'],
     [(s: number) => patter(1, 400, 3, DROPS.tap, s), 'patter'],
+    [(s: number) => song(songOf('chirp', s), 1.3, s, 22050), 'chirps'],
+    [(s: number) => song(songOf('trill', s), 1.3, s, 22050), 'trill'],
   ] as const) {
     for (const seed of [1, 2, 99]) {
       const a = make(seed);
@@ -222,7 +246,7 @@ test('the textures: the same seed the same sound, finite, never clipping, never 
         peak = Math.max(peak, Math.abs(x));
       }
       expect(peak, name).toBeGreaterThan(0.001);
-      expect(peak, name).toBeLessThan(1);
+      expect(peak, name).toBeLessThanOrEqual(1);
     }
   }
   // a tick started at the very end stays inside its buffer

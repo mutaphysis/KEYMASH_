@@ -373,7 +373,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   notes), `swell(heard, out)` the notes as light per band, `answer(t)` a mushroom's chord rolled up high, `tempo`.
 - `sound/mood.ts` — `moodOf(Listening)` → `SoundMood`: the season (`seasonOfYear`), night, the music's level (per
   shot, per phase, rain and storm, leaning in to a mushroom), the wind per side of the view (`windAt` at its edges),
-  the rain, `muffle` (the camera under the floor: y points up), `hush` (snow). Pure.
+  the rain, the crickets, `muffle` (the camera under the floor: y points up), `hush` (snow). Pure.
 - `sound/sound.ts` — `ForestSound`: the chain (a bus registered with the engine; above-ground sound crossfaded
   between open and through the earth; snow's lowpass over everything), `start` / `frame(l, src, slice, landsIn)` /
   `stop`, `light(PianoLight)` (layer.ts: what the hyphae read), `beadRate()`. The player owns it (`listen()`: also
@@ -382,6 +382,9 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   user types: mode.ts), `rustle` / `addTick` (textures of short resonant ticks, pure), `TICKS`, `rng`, `RATE`.
 - `sound/rain.ts` — `RainVoice` (banded hiss on random walks, patter sparse/dense/far with clusters, thuds, drips,
   a lowpass ceiling and early reflections), `rainTextures()`, `patter`, `DROPS`, `RainNow`.
+- `sound/crickets.ts` — `CricketVoice` (a field of `FIELD` crickets, each a loop of its own `song`, singing in bouts,
+  slower and lower as `warm` falls, hushed by wind, an open-air room), `cricketTextures()`, `song` / `songOf` (pure),
+  `CricketsNow` (mood.ts: `fliesOut`, the fireflies' nights, and the year's warmth).
 - `sound/piano/` — the packed samples (`scripts/sound/pack.ts`), `piano.json`, `CREDITS.md` (CC-BY: keep it).
 - Shared: `src/engine/sampler.ts` (`Sampler`: velocity layers, pitch by rate, the pedal as a timeline, `cancel`,
   `hush`), `src/engine/room.ts` (`roomImpulse`).

@@ -1,4 +1,5 @@
-// The forest's sound: the piano (music.ts) and the wind (wind.ts), set once a frame from what the forest is (mood.ts).
+// The forest's sound: the piano (music.ts), the wind (wind.ts), the rain (rain.ts) and the crickets (crickets.ts),
+// set once a frame from what the forest is (mood.ts).
 // One bus for all of it, registered with the engine so mute and stop reach it; the wind (and what else is above
 // ground) is heard two ways, open and through the earth (dull), crossfaded as the camera goes into the soil; snow
 // takes the highs of everything.
@@ -8,6 +9,7 @@ import type { PianoLight } from '../layer';
 import { moodOf } from './mood';
 import type { Listening } from './mood';
 import { Music, loadPiano } from './music';
+import { CricketVoice } from './crickets';
 import { RainVoice } from './rain';
 import { WindVoice } from './wind';
 
@@ -46,6 +48,7 @@ interface Chain {
   music: Music;
   wind: WindVoice | null;
   rain: RainVoice | null;
+  crickets: CricketVoice | null;
 }
 
 export class ForestSound {
@@ -70,6 +73,7 @@ export class ForestSound {
     c.bus.gain.setTargetAtTime(this.audio.muted ? 0 : 1, t, 0.6);
     c.wind ??= new WindVoice(c.ctx, c.nature);
     c.rain ??= new RainVoice(c.ctx, c.nature);
+    c.crickets ??= new CricketVoice(c.ctx, c.nature);
     if (!c.music.ready)
       loadPiano()
         .then((set) => c.music.use(set))
@@ -94,6 +98,7 @@ export class ForestSound {
     c.music.level.gain.setTargetAtTime(MUSIC * m.music, t, FOLLOW);
     c.wind?.set(m.wind);
     c.rain?.set(m.rain);
+    c.crickets?.set(m.crickets);
     // the open sound only near the surface: eased, so its highs come in over the last stretch up, not at once
     const u = 1 - m.muffle;
     const open = u * u * u;
@@ -162,11 +167,12 @@ export class ForestSound {
     if (!c) return;
     c.bus.gain.setTargetAtTime(0, c.ctx.currentTime, 0.35);
     c.music.rest();
-    const { wind, rain } = c;
-    c.wind = c.rain = null;
+    const { wind, rain, crickets } = c;
+    c.wind = c.rain = c.crickets = null;
     setTimeout(() => {
       wind?.stop();
       rain?.stop();
+      crickets?.stop();
     }, 2000);
   }
 
@@ -198,7 +204,7 @@ export class ForestSound {
       earth = earth.connect(lp);
     }
     earth.connect(buried).connect(hush);
-    this.c = { ctx, bus, hush, open, buried, nature, music: new Music(ctx, hush), wind: null, rain: null };
+    this.c = { ctx, bus, hush, open, buried, nature, music: new Music(ctx, hush), wind: null, rain: null, crickets: null };
     return this.c;
   }
 }

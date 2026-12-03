@@ -33,6 +33,8 @@ const PRESETS: Record<string, Partial<State>> = {
   'summer storm': { season: 'summer', night: 0.4, breeze: 0.9, gust: 1, rain: 1, storm: 1, snow: 0, wet: 1 },
   'after the rain': { season: 'summer', night: 0, breeze: 0.3, gust: 0.6, rain: 0, storm: 0, snow: 0, wet: 0.85 },
   'autumn dusk': { season: 'autumn', night: 0.55, breeze: 0.55, gust: 0.7, rain: 0, storm: 0, snow: 0, wet: 0.2 },
+  'summer night': { season: 'summer', night: 1, breeze: 0.25, gust: 0.4, rain: 0, storm: 0, snow: 0, wet: 0 },
+  'spring dusk': { season: 'spring', night: 0.6, breeze: 0.3, gust: 0.5, rain: 0, storm: 0, snow: 0, wet: 0 },
   'winter snow night': { season: 'winter', night: 1, breeze: 0.45, gust: 0.6, rain: 0, storm: 0, snow: 0.7, wet: 0 },
 };
 const SHOTS = ['follow', 'net', 'bloom', 'tour'];

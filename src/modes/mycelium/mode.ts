@@ -2,6 +2,7 @@
 import type { ModeCode } from '../types';
 import { fetchAssets } from './assets';
 import { PIANO_BYTES, loadPiano } from './sound/music';
+import { cricketTextures } from './sound/crickets';
 import { rainTextures } from './sound/rain';
 import { windTextures } from './sound/wind';
 import { ForestPlayer } from './player';
@@ -32,12 +33,13 @@ void fetchAssets(count('pictures'))
   .catch(settle('pictures'))
   .then(() => loadPiano(count('piano')))
   .catch(settle('piano'));
-// the wind's and the rain's textures are made, not fetched: in a quiet moment while the user types, not as the forest
-// starts
+// the wind's, the rain's and the crickets' textures are made, not fetched: in a quiet moment while the user types,
+// not as the forest starts
 const idle = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200));
 idle(() => {
   windTextures();
   rainTextures();
+  cricketTextures();
 });
 
 export const mode: ModeCode = {

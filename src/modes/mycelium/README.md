@@ -576,7 +576,10 @@ doing, so they never loop.
   drops (in four bands, each wandering on its own), drops tapping the leaves near by and further off, bursts of
   drops off a leaf, thuds on the litter (more under bare crowns), and after the rain, while it is wet, single drips
   from the crowns, more in a gust. A downpour is more drops, not more noise. Rain and storms take the piano back.
-- **Where you are**: in the soil the wind and the rain come through the earth, dull and quieter (a crossfade, not a
+- **Crickets** sing on warm nights, when the fireflies are out: from dusk, late spring through summer, none in rain,
+  snow or a strong wind. Made too: field crickets chirping each on its own pitch and beat, tree crickets trilling
+  lower, each singing in bouts and pauses, near and far, left and right; slower and lower as the season cools.
+- **Where you are**: in the soil the wind, the rain and the crickets come through the earth, dull and quieter (a crossfade, not a
   filter swept over the noise); snow takes the highs of everything.
 - Mute and stop reach all of it; reduced motion keeps the mushrooms' answers out.
 

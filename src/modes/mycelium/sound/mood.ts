@@ -3,8 +3,11 @@
 // soil, everything above is muffled). Pure and DOM-free: the sound module (sound.ts) eases its voices toward it.
 import type { ClimateNow } from '../climate';
 import type { Phase } from '../director';
+import { smoothstep } from '../ease';
+import { fliesOut } from '../layers/fireflies';
 import { BREEZE, GUST, windAt } from '../wind';
 import type { Season } from './composer';
+import type { CricketsNow } from './crickets';
 import type { RainNow } from './rain';
 import type { WindNow } from './wind';
 
@@ -33,6 +36,7 @@ export interface SoundMood {
   nature: number;
   wind: WindNow;
   rain: RainNow;
+  crickets: CricketsNow;
   /** 0 above ground … 1 deep in the soil: what is above comes through the earth, dull */
   muffle: number;
   /** 0 … 1: snow swallowing the highs of everything */
@@ -65,6 +69,9 @@ const LEAN_BEFORE = 3.5;
 const LEAN_AFTER = 1.5;
 /** on a journey the wind comes up a little: the camera flies through it (user, 3 Dec) */
 const JOURNEY_WIND = 1.1;
+/** how warm a night is by the year (0 the season's cool edge … 1 summer): the crickets sing slower as it cools */
+const WARM_SPRING = [3.4, 3.9] as const;
+const WARM_TURN = [0.5, 1.3] as const;
 /** how far under the floor the camera's middle has to be for everything above to be muffled wholly (view units) */
 const MUFFLE_DEPTH = 220;
 
@@ -99,6 +106,12 @@ export function moodOf(l: Listening): SoundMood {
     night: clamp01(c.night),
     music: story * weather * (1 + LEAN * lean),
     rain: { rain: c.rain, wet: c.wet, leafy: crowns.leafy, gust: (wind.left + wind.right) / 2 },
+    // the crickets sing when the fireflies are out
+    crickets: {
+      out: fliesOut(c),
+      warm: c.year >= 3 ? smoothstep(WARM_SPRING[0], WARM_SPRING[1], c.year) : 1 - smoothstep(WARM_TURN[0], WARM_TURN[1], c.year),
+      wind: (wind.left + wind.right) / 2,
+    },
     nature: l.phase === 'growing' ? 1 : JOURNEY_WIND,
     wind,
     muffle: clamp01((l.floorY - l.cam.y) / MUFFLE_DEPTH),
