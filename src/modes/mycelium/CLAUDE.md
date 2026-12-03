@@ -1,7 +1,8 @@
 # MYCELIUM_ — notes for working on the mode
 
 Under construction: the whole text → a photographic forest floor seen from the side. How it reads and draws:
-`README.md` here; the plan for porting the feature branches and its working queue: `INTEGRATION.md`. Shared
+`README.md` here; the plan for porting the feature branches and its working queue: `INTEGRATION.md`; what a review
+found still to fix or simplify (bugs, render engine, shaders, animation, layers, readers): `improvements.md`. Shared
 conventions: the root `CLAUDE.md`.
 
 No language and no cheat-sheet cards yet. A slice shows one ground all its life: another text, or the forest moving
