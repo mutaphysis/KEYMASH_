@@ -29,8 +29,10 @@ picked and why).
   time of day, weather, the camera's shot and depth, a journey to the next piece). For the mix. The music read out
   under it (`ForestSound.musicInfo()`): the piece playing and its bars scheduled, and the last bridges, each with
   where the old piece handed over (bar line or beat) and on what chord, its pivot, its dominant and the new piece's
-  first chord (peeked), the chord sounding lit.
+  first chord (peeked), the chord sounding lit. "🎄 carols" is a text naming Christmas (carols while the season is
+  winter: it turns winter on, and flies to the next forest so a new piece starts as one); the "christmas eve"
+  preset sets it too.
 - **Piano**: the sets side by side, and the tone (felt, darkness, attack, damper, room) the mode took over.
-- **Composer**: the composer per season and time of day, endless, with its key and chords read out.
+- **Composer**: the composer per season (and Christmas) and time of day, endless, with its key, chords, meter and carol read out.
 - **Wind** and **Rain**: the synthesized ones on their own sliders and presets.
 - **Nature**: the Freesound recordings, to compare with (none of them made it into the mode so far).

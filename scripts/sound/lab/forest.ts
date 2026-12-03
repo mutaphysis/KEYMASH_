@@ -24,6 +24,8 @@ interface State {
   shot: string;
   depth: number;
   volume: number;
+  /** the text names Christmas: carols while the season is winter */
+  christmas: boolean;
 }
 
 const PRESETS: Record<string, Partial<State>> = {
@@ -37,6 +39,7 @@ const PRESETS: Record<string, Partial<State>> = {
   'summer night': { season: 'summer', night: 1, breeze: 0.25, gust: 0.4, rain: 0, storm: 0, snow: 0, wet: 0 },
   'spring dusk': { season: 'spring', night: 0.6, breeze: 0.3, gust: 0.5, rain: 0, storm: 0, snow: 0, wet: 0 },
   'winter snow night': { season: 'winter', night: 1, breeze: 0.45, gust: 0.6, rain: 0, storm: 0, snow: 0.7, wet: 0 },
+  'christmas eve': { season: 'winter', night: 0.6, breeze: 0.2, gust: 0.35, rain: 0, storm: 0, snow: 0.3, wet: 0, christmas: true },
 };
 const SHOTS = ['follow', 'net', 'bloom', 'tour'];
 /** where the floor is, and how deep the camera goes at most (mood.ts muffles fully at 220 view units under it) */
@@ -60,7 +63,7 @@ export async function forestSection(root: HTMLElement): Promise<void> {
   );
   const panel = h('div', '', 'panel');
   root.append(panel);
-  const state: State = { ...(PRESETS['summer noon'] as State), shot: 'tour', depth: 0, volume: 0.8 };
+  const state: State = { ...(PRESETS['summer noon'] as State), shot: 'tour', depth: 0, volume: 0.8, christmas: false };
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let sound: ForestSound | null = null;
@@ -79,9 +82,10 @@ export async function forestSection(root: HTMLElement): Promise<void> {
     const chip = (text: string, on: boolean, gone = false) => h('span', text, `chip${on ? ' on' : ''}${gone ? ' gone' : ''}`);
     const head = h('div');
     const p = m.piece;
+    const now = m.bars.find((b) => b.t0 <= m.now && m.now < b.t1);
     head.append(
       p
-        ? `playing ${p.key} ${p.season}${p.night > 0.05 ? ` (night ${p.night.toFixed(2)})` : ''} · ${p.bpm.toFixed(0)} bpm · bars: `
+        ? `playing ${p.key} ${p.season}${now?.carol ? ` · ${now.carol}` : ''}${now ? ` · ${now.beats}/4` : ''}${p.night > 0.05 ? ` (night ${p.night.toFixed(2)})` : ''} · ${p.bpm.toFixed(0)} bpm · bars: `
         : 'no piece playing',
     );
     for (const b of m.bars.filter((b) => b.t1 > m.now - 0.5))
@@ -139,6 +143,7 @@ export async function forestSection(root: HTMLElement): Promise<void> {
       cam: { x: 0, y: FLOOR - state.depth * DEEP },
       viewW: 900,
       floorY: FLOOR,
+      christmas: state.christmas,
     };
     sound!.frame(l, 'lab forest', slice, landsIn);
     status.textContent = `piece ${slice + 1}${flying ? ` · flying, lands in ${landsIn.toFixed(1)} s` : ''}`;
@@ -180,9 +185,29 @@ export async function forestSection(root: HTMLElement): Promise<void> {
   row.append(play, next);
 
   const inputs: Partial<Record<keyof State, HTMLInputElement | HTMLSelectElement>> = {};
+  // Christmas: the text naming it, carols while the season is winter (a button that stays down)
+  const carols = h('button', '🎄 carols');
+  const showCarols = () => {
+    carols.textContent = state.christmas ? '🎄 carols: on (in winter)' : '🎄 carols: off';
+    carols.style.borderColor = state.christmas ? 'var(--acc)' : '';
+  };
+  // on to the next forest (a bridge, then a new piece): the piece playing would keep its song's meter and carol
+  // until the song ends, minutes away
+  carols.onclick = () => {
+    state.christmas = !state.christmas;
+    if (state.christmas && state.season !== 'winter') state.season = 'winter';
+    sync();
+    if (sound) {
+      slice++;
+      landsIn = 7;
+    }
+  };
+  row.append(carols);
   const sync = () => {
     for (const [k, el] of Object.entries(inputs)) el.value = String(state[k as keyof State]);
+    showCarols();
   };
+  showCarols();
   const presets = h('div', '', 'row');
   presets.style.marginTop = '8px';
   for (const [name, p] of Object.entries(PRESETS)) {
