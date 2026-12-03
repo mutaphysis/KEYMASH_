@@ -19,7 +19,10 @@
       "vote": "no"
     },
     "wind-synth": {
-      "vote": "maybe"
+      "vote": "pick"
+    },
+    "rain-synth": {
+      "vote": "pick"
     }
   },
   "nature": {
@@ -506,13 +509,43 @@
       "vote": "no"
     }
   },
-  "music": {},
+  "music": {
+    "story": {
+      "note": "a bit too little change, background notes stay the same for too long - i think that is mostly a summer texture problem",
+      "vote": "maybe"
+    },
+    "tune": {
+      "vote": "pick"
+    },
+    "texture": {
+      "vote": "no"
+    },
+    "sparse": {
+      "vote": "no"
+    },
+    "v2-spring": {
+      "note": "more optimistic, growth, rebirth, feels a bit sad still",
+      "vote": "pick"
+    },
+    "v2-summer": {
+      "vote": "pick"
+    },
+    "v2-autumn": {
+      "vote": "pick"
+    },
+    "v2-winter": {
+      "vote": "pick"
+    },
+    "v2-night": {
+      "vote": "pick"
+    }
+  },
   "notes": {
-    "wind": "base breeze is fine, gusts sound good, but leaves on the tree noise is a bit too uniform, not really a rustling, I can't hear twig whistle, also calm summer is already very strong ",
+    "wind": "tree creaks or leaves sometimes sound like water, e.g. beinning of calm summer, when one channel is rising, very weird sound. loud in storm it sounds okay, but the reduced one is very weird",
     "general": "The creaking of noises in trees & leave sounds are nicer in the wind samples, but otherwise generated wind is fine. Also typing plays the piano in this input field :D"
   },
   "tone": {
-    "set": "salamander-v5",
+    "set": "salamander-v2",
     "mech": 0.05,
     "noise": 0.0015,
     "volume": 0.63
