@@ -362,14 +362,17 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
 ## Sound (`sound/`; README "Sound")
 
 - `sound/composer.ts` — `Composer(seed, season, night, key?)`: `next()` → `Bar` (beats, bpm, stretch, notes in beats
-  with hand and velocity, pedal events, `tones`: the chord's root, third, fifth, seventh, ninth). `MOODS` per season
-  (scale, progressions, left-hand families, bpm, register, loudness, `energy`, `climb`), `NIGHT` over any season; a
-  new season or night is taken at the next phrase (8 bars). `bridge(old, next, sec)` → `TimedNote[]`: a journey's
-  notes, the old key's IV into the new key's V sus4 add9, landing on its I. Pure, total.
+  with hand and velocity, pedal events, `tones`: the chord's root, third, fifth, seventh, ninth), `peek()` (the next
+  bar, worked out ahead). `MOODS` per season (scale, progressions, left-hand families, bpm, register, loudness,
+  `energy`, `climb`), `NIGHT` over any season; a new season or night is taken at the next phrase (8 bars).
+  `bridge(old, next, sec, handover)` → `TimedNote[]`: a journey's notes from the `Handover` (the old piece's beat, the
+  chord it stopped on): a pivot (`pivot`: an old-key triad, not the one sounding, in both keys if it can, leading to
+  the dominant) into the dominant sus4 add9 of the new piece's first chord (`next.peek()`), voices led (`led`). Pure,
+  total.
 - `sound/music.ts` — `loadPiano(onProgress)` (fetched and decoded once, on an OfflineAudioContext at 22.05 kHz, no
   context needed; `PIANO_BYTES` from piano.json for the loading bar), `Music`: a piece per seed (`play`: the same seed
   takes season and night, a new one ends the old (`end`: its scheduled notes cancelled, the sounding ones ring out)
-  and bridges when the journey leaves time), `tick()` schedules bars `AHEAD` of the audio clock (the pedal before the
+  and bridges when the journey leaves time, handing over on the old piece's bar line or next beat: `handover`), `tick()` schedules bars `AHEAD` of the audio clock (the pedal before the
   notes), `swell(heard, out)` the notes as light per band, `answer(t)` a mushroom's chord rolled up high, `tempo`.
 - `sound/mood.ts` — `moodOf(Listening)` → `SoundMood`: the season (`seasonOfYear`), night, the music's level (per
   shot, per phase, rain and storm, leaning in to a mushroom), the wind per side of the view (`windAt` at its edges),

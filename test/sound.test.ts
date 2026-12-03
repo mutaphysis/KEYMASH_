@@ -111,14 +111,14 @@ test('the composer: a new season or time of day waits for the next phrase, a phr
   }
 });
 
-test('the bridge: fits its journey, lets go of the old key, lands on the new key’s V', () => {
+test('the bridge: fits its journey, leaves the chord it stopped on, lands on the dominant of the new piece’s first chord', () => {
   for (const seed of SEEDS.slice(0, 20))
-    for (const sec of [2.5, 6, 16.6]) {
+    for (const sec of [1, 2.5, 6, 16.6]) {
       const old = new Composer(seed, SEASONS[seed % 4]!, seed % 2);
-      const next = new Composer(seed + 1, 'summer', 0);
-      bars(old, 5);
-      const notes = bridge(old, next, sec);
-      expect(notes.length).toBeGreaterThan(5);
+      const next = new Composer(seed + 1, SEASONS[(seed >>> 3) % 4]!, (seed >>> 5) % 2);
+      const stopped = bars(old, 5)[4]!;
+      const notes = bridge(old, next, sec, { beat: 60 / stopped.bpm, tones: seed % 3 ? stopped.tones : null });
+      expect(notes.length).toBeGreaterThan(4);
       for (const n of notes) {
         expect(n.t).toBeGreaterThanOrEqual(0);
         expect(n.t + n.dur).toBeLessThanOrEqual(sec + 1e-9);
@@ -127,11 +127,26 @@ test('the bridge: fits its journey, lets go of the old key, lands on the new key
         expect(n.vel).toBeGreaterThan(0);
         expect(n.vel).toBeLessThan(0.5);
       }
-      // what still sounds as it lands: the new key's V sus4 add9 (its root, second, fourth, fifth)
-      const v = next.key + 7;
-      const ringing = new Set([0, 2, 5, 7].map((k) => (v + k) % 12));
+      // it starts on the beat the old piece stopped on, with another chord than the one it stopped on
+      const first = notes.find((n) => n.hand === 'lh')!;
+      expect(first.t).toBe(0);
+      if (seed % 3 && sec > 6) expect(first.midi % 12).not.toBe(stopped.tones[0]! % 12);
+      // what still sounds as it lands: the dominant (sus4, add9) of the new piece's first chord, which it starts with
+      const land = next.peek().tones[0]! % 12;
+      const ringing = new Set([7, 0, 2, 9].map((k) => (land + k) % 12));
       for (const n of notes.filter((n) => n.t + n.dur >= sec - 1e-9)) expect(ringing.has(n.midi % 12)).toBe(true);
+      expect(next.next().tones[0]! % 12).toBe(land);
     }
+});
+
+test('peek: the next bar without playing it, the piece the same', () => {
+  for (const seed of SEEDS.slice(0, 10)) {
+    const a = new Composer(seed, 'autumn', 0.5);
+    const b = new Composer(seed, 'autumn', 0.5);
+    const peeked = b.peek();
+    expect(b.peek()).toBe(peeked);
+    expect(JSON.stringify([b.next(), ...bars(b, 9)])).toBe(JSON.stringify(bars(a, 10)));
+  }
 });
 
 /** a forest to listen to: calm, over ground (y points up: the soil is under floorY), growing, the tour shot */

@@ -259,6 +259,8 @@ export class Composer {
   private figure = 0;
   /** the tune's notes for the two bars of a pair (velocity relative), worked out at its first */
   private pending: Note[][] = [[], []];
+  /** a bar worked out before its turn (peek: a bridge into this piece needs its first chord) */
+  private ahead: Bar | null = null;
 
   constructor(seed: number, season: Season = 'summer', night = 0, key?: number) {
     this.r = mulberry32(seed >>> 0);
@@ -417,6 +419,17 @@ export class Composer {
 
   /** the next bar to play */
   next(): Bar {
+    const bar = this.ahead ?? this.compose();
+    this.ahead = null;
+    return bar;
+  }
+
+  /** the next bar, without playing it: next() gives the same one */
+  peek(): Bar {
+    return (this.ahead ??= this.compose());
+  }
+
+  private compose(): Bar {
     if (this.bar % 8 === 0 || !this.live) this.startPhrase();
     const L = this.live!;
     const index = this.bar % 8;
@@ -556,38 +569,126 @@ function pitch(key: number, scale: readonly number[], s: number): number {
 function from(pc: number, lo: number): number {
   return lo + ((((pc - lo) % 12) + 12) % 12);
 }
+const pc = (m: number) => ((m % 12) + 12) % 12;
+
+/** the MIDI note of a pitch class in `pcs` nearest to m (below when between) */
+function nearest(m: number, pcs: readonly number[]): number {
+  for (let d = 0; d < 12; d++) {
+    if (pcs.includes(pc(m - d))) return m - d;
+    if (pcs.includes(pc(m + d + 1)) && !pcs.includes(pc(m - d - 1))) return m + d + 1;
+  }
+  return m;
+}
+
+/** voices led to the chord `pcs` (its most needed tones first): each to its nearest tone of the chord, then a tone
+ * no voice took by the doubled voice it costs least to move */
+function led(voices: readonly number[], pcs: readonly number[]): number[] {
+  const out = voices.map((v) => nearest(v, pcs));
+  for (const want of pcs) {
+    if (out.some((m) => pc(m) === want)) continue;
+    let best = -1,
+      cost = 1e9;
+    out.forEach((m, i) => {
+      if (out.filter((x) => pc(x) === pc(m)).length < 2) return;
+      const c = Math.abs(nearest(voices[i]!, [want]) - voices[i]!);
+      if (c < cost) {
+        cost = c;
+        best = i;
+      }
+    });
+    if (best >= 0) out[best] = nearest(voices[best]!, [want]);
+  }
+  return out.sort((a, b) => a - b);
+}
 
 /**
- * What the piano plays while the forest moves on (`sec`: from the journey's start to its landing, where the next piece
- * starts on its tonic): the old piece lets go on its own IV, its tones climbing slowly as the camera rises; then a
- * chord floats, the new key's V with a fourth for its third (no major or minor: it fits any key and season) and a
- * ninth, rolled up while the rows pass, two high notes falling a fifth over it; the new piece lands on I, the V resolving. Soft,
- * like the end of a phrase (user, 3 Dec: the silent journey wanted a bridge).
+ * The chord a bridge turns on, between the chord sounding as the old piece stops (`sounding`: its root's pitch class,
+ * or null) and the dominant `dom` (its tones' pitch classes, root first) of where the new piece starts (`land`): one of
+ * the old key's triads, not the one sounding nor the dominant nor the landing (a chord struck again sounded stuck),
+ * none diminished; the one in both keys if it can (a pivot), sharing tones with the dominant, its root a fourth or a
+ * step below the dominant's (ii – V, IV – V), else the old key's IV. Its tones: root, third, fifth, and the ninth when
+ * it is a whole step up.
  */
-export function bridge(old: Composer, next: Composer, sec: number): TimedNote[] {
+function pivot(old: Composer, next: Composer, sounding: number | null, dom: readonly number[], land: number): number[] {
+  const scale = MOODS[old.season].scale;
+  const inNew = MOODS[next.season].scale.map((s) => pc(next.key + s));
+  let best: number[] = [],
+    score = -1e9;
+  for (const d of [3, 1, 5, 0, 2, 4, 6]) {
+    const [r, third, fifth, ninth] = [0, 2, 4, 8].map((k) => pitch(old.key, scale, d + k));
+    if (fifth! - r! === 6) continue;
+    const root = pc(r!);
+    if (root === sounding || root === dom[0] || root === land) continue;
+    const triad = [r!, third!, fifth!].map(pc);
+    const up = pc(dom[0]! - root);
+    const s =
+      triad.filter((x) => inNew.includes(x)).length +
+      triad.filter((x) => dom.includes(x)).length +
+      (up === 5 ? 2 : up === 2 ? 1.5 : up === 7 ? 0.5 : 0) +
+      (d === 3 ? 0.25 : 0);
+    if (s > score) {
+      score = s;
+      best = ninth! - r! === 14 ? [...triad, pc(ninth!)] : triad;
+    }
+  }
+  return best;
+}
+
+/** where a bridge sets out from: the old piece's beat (seconds; it stopped on one) and the chord it stopped on */
+export interface Handover {
+  beat: number;
+  /** its chord's root, third, fifth, seventh, ninth (a bar's tones), or null if no bar was sounding */
+  tones: readonly number[] | null;
+}
+
+/**
+ * What the piano plays while the forest moves on (`sec`: from where the old piece stopped, on its beat, to the landing,
+ * where the next piece starts with its first bar): a chord between the two keys (pivot) on the old piece's beat, its
+ * root low and its tones climbing a beat apart as the camera rises; then the dominant of the new piece's first chord
+ * with a fourth for its third (no major or minor: it fits any key and season) and a ninth when the new key has it,
+ * rolled up while the rows pass, a high note falling onto the landing chord's root over it; the new piece's first bar
+ * resolves it. Each chord's voices move to the next chord's nearest tones, from the chord the old piece stopped on.
+ * Soft, like the end of a phrase (user, 3 Dec: the silent journey wanted a bridge; the turn at any moment onto the old
+ * key's IV sounded wrong, and its V into a piece starting on IV or vi landed wrong).
+ */
+export function bridge(old: Composer, next: Composer, sec: number, handover: Handover): TimedNote[] {
   const night = Math.max(0, Math.min(1, old.night));
   const low = Math.round(-5 * night);
-  const scale = MOODS[old.season].scale;
-  const beat = Math.min(60 / old.tempo, sec / 8);
-  const turn = sec * 0.45;
+  const beat = Math.min(handover.beat, sec / 6);
   const notes: TimedNote[] = [];
   const play = (t: number, midi: number, end: number, vel: number, hand: TimedNote['hand']) =>
-    notes.push({ t, midi, dur: Math.max(0.2, end - t), vel: vel * (1 - 0.2 * night), hand });
-  // the old key's IV: its root low, its root, third, fifth and ninth climbing a beat apart from G3
-  const iv = [0, 2, 4, 8].map((k) => pitch(old.key, scale, 3 + k));
-  play(0, from(iv[0]!, 34 + low), turn + 0.3, 0.34, 'lh');
-  let m = 55 + low;
-  iv.map((p) => (m = from(p, m + 1))).forEach((p, i) => play(beat * (i + 1) * 0.9, p, turn + 0.4, 0.3 - 0.02 * i, 'rh'));
-  // the new key's V sus4 add9: its root deep, rolled up from the octave above, two high notes ringing on
-  const v = next.key + 7;
-  play(turn, from(v, 31 + low), sec, 0.3, 'lh');
-  m = 54 + low;
-  [0, 7, 12, 14, 17].forEach((k, i) => {
-    m = from(v + k, m + 1);
-    play(turn + 0.17 * i, m, sec, 0.27 - 0.01 * i, 'rh');
-  });
-  const shimmer = turn + (sec - turn) * 0.55;
-  play(shimmer, from(v + 2, 81 + low), sec, 0.2, 'rh');
-  play(shimmer + beat * 0.5, from(v + 7, 72 + low), sec, 0.18, 'rh');
+    notes.push({ t, midi, dur: Math.max(0.2, Math.min(sec, end) - t), vel: vel * (1 - 0.2 * night), hand });
+  // where it lands: the new piece's first chord; its dominant sus4 add9, the tones the new key lacks left out
+  const land = pc(next.peek().tones[0]!);
+  const inNew = MOODS[next.season].scale.map((s) => pc(next.key + s));
+  const dom = [7, 0, 2, 9].map((k) => pc(land + k)).filter((x, i) => i === 0 || inNew.includes(x));
+  // the voices: the chord the old piece stopped on, climbing from G3 (or the old key's tonic chord)
+  const was = handover.tones
+    ? [0, 1, 2, 4].map((k) => handover.tones![k]!)
+    : [0, 2, 4, 8].map((k) => pitch(old.key, MOODS[old.season].scale, k));
+  let m = 54 + low;
+  let voices = was.map((p) => (m = from(pc(p), m + 1)));
+  // the pivot, if the journey has the beats for it: its root on the beat the old piece stopped on, its tones climbing
+  const beats = Math.floor(sec / beat + 1e-6);
+  const turn = beats >= 5 ? beat * Math.min(beats - 2, Math.max(3, Math.round((sec * 0.45) / beat))) : 0;
+  if (turn > 0) {
+    const chord = pivot(old, next, handover.tones ? pc(handover.tones[0]!) : null, dom, land);
+    play(0, from(chord[0]!, 34 + low), turn + 0.3, 0.34, 'lh');
+    voices = led(voices, chord);
+    const step = turn >= beat * 5 ? beat : beat / 2;
+    voices.forEach((p, i) => play(step * (i + 1), p, turn + 0.4, 0.3 - 0.02 * i, 'rh'));
+  }
+  // the dominant: its root deep, its voices rolled up, ringing into the landing
+  play(turn, from(dom[0]!, 31 + low), sec, 0.3, 'lh');
+  voices = led(voices, dom);
+  const roll = Math.min(0.17, (sec - turn) / 10);
+  voices.forEach((p, i) => play(turn + roll * i, p, sec, 0.27 - 0.01 * i, 'rh'));
+  // a high note on a beat, falling onto the landing chord's root (the dominant's fourth) a beat later
+  const shimmer = beat * Math.round((turn + (sec - turn) * 0.55) / beat);
+  if (shimmer > turn && shimmer + beat < sec - 0.3) {
+    const high = from(dom.includes(pc(land + 9)) ? land + 9 : land + 2, 79 + low);
+    play(shimmer, high, sec, 0.2, 'rh');
+    play(shimmer + beat, high - (pc(high - land) || 12), sec, 0.18, 'rh');
+  }
   return notes;
 }

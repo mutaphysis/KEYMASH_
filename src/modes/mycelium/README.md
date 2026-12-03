@@ -564,8 +564,9 @@ doing, so they never loop.
   phrase.
 - **The story**: close to the hyphae underground the piano plays softly, it opens up above ground. A mushroom
   coming up in view is heard: the music leans in over the seconds before, and the piano answers as it comes up,
-  the chord sounding then rolled up high. On a journey the piece lets go and a bridge carries it into the next
-  forest's key, where the next piece starts as the camera lands.
+  the chord sounding then rolled up high. On a journey the piece plays on to its bar line (or its next beat) and a
+  bridge carries it from the chord it stopped on, over a chord between the two keys, to the dominant of the next
+  piece's first chord, each voice moving to the next chord's nearest tone; the next piece starts as the camera lands.
 - **The light**: the hyphae's beads swell with the notes as they are heard, most on strands of their own register
   (the bass on the thick cords, the tune on the fine threads), and move one bead a bar; the growing tips glow and
   push on with the notes.

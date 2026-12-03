@@ -6,7 +6,7 @@ import { Sampler, SOFT_PIANO, loadSampleSet } from '../../../engine/sampler';
 import type { SampleSet } from '../../../engine/sampler';
 import { roomImpulse } from '../../../engine/room';
 import { Composer, bridge } from './composer';
-import type { Season } from './composer';
+import type { Handover, Season } from './composer';
 import piano from './piano/piano.json';
 
 const URLS = import.meta.glob<string>('./piano/*.m4a', { eager: true, query: '?url', import: 'default' });
@@ -20,6 +20,13 @@ const AHEAD = 2;
 const MIN_BRIDGE = 2.5;
 /** seconds the last notes of a piece take to ring out when it ends */
 const RING = 2.5;
+/** a piece handing over to a bridge plays to its bar line if that comes within this many seconds, else to its next
+ * beat (stopping at any moment, off the beat, sounded wrong: user, 3 Dec) */
+const TO_BAR = 1.5;
+/** seconds its last notes take to fade under the bridge: a pedal let up slowly, so its chord doesn't blur the next */
+const HAND_RING = 0.9;
+/** notes are placed a little loose (composer.ts): one meant for the handover's beat may start this early */
+const LOOSE = 0.03;
 
 /** the rate the piano is decoded at: everything it plays passes the felt (TONE.felt) and nothing above half of this
  * is heard, and at half of 44.1 kHz its eight minutes of stereo take 85 MB of memory instead of 170 */
@@ -109,8 +116,9 @@ export class Music {
   /** the notes scheduled, for the light (swell): when each starts on the audio clock, how loud, its band (0 bass,
    * 1 middle, 2 high) */
   private onsets: { t: number; vel: number; band: number }[] = [];
-  /** the bars scheduled: when each starts and ends on the audio clock, its chord's tones (a mushroom's answer) */
-  private bars: { t0: number; t1: number; tones: number[] }[] = [];
+  /** the bars scheduled: when each starts and ends on the audio clock, its beat (seconds), its chord's tones (a
+   * mushroom's answer, a bridge's start) */
+  private bars: { t0: number; t1: number; spb: number; tones: number[] }[] = [];
   private set: SampleSet | null = null;
   private piece: Piece | null = null;
 
@@ -146,7 +154,8 @@ export class Music {
 
   /** plays the piece of `seed` in `season` at `night`: the one playing if it is that one (taking the season and the
    * time of day at its next phrase), else a new one, the old one ending. `lead`: seconds until the new one should
-   * start (the director's journey lands then): a bridge from the old one into it fills them */
+   * start (the director's journey lands then): the old one plays on to its bar line or its next beat, a bridge from
+   * there into the new one fills the rest */
   play(seed: number, season: Season, night: number, lead = 0): void {
     if (!this.set) return;
     const p = this.piece;
@@ -155,16 +164,28 @@ export class Music {
       p.composer.night = night;
       return;
     }
-    if (p) this.end(p);
+    const now = this.ctx.currentTime + 0.05;
+    const bridged = p && lead >= MIN_BRIDGE;
+    const hand = bridged ? this.handover(p, now) : null;
+    if (p) this.end(p, hand ? hand.t : this.ctx.currentTime, hand ? HAND_RING : RING);
     const out = this.ctx.createGain();
     out.connect(this.level);
     const sampler = new Sampler(this.ctx, out, { ...SOFT_PIANO, dark: TONE.dark, attack: TONE.attack, release: TONE.release });
     sampler.use(this.set);
     const composer = new Composer(seed, season, night);
-    const now = this.ctx.currentTime + 0.05;
-    const bridged = p && lead >= MIN_BRIDGE;
-    if (bridged) for (const n of bridge(p.composer, composer, lead)) this.note(sampler, now + n.t, n.midi, n.dur, n.vel, n.hand);
+    if (p && hand)
+      for (const n of bridge(p.composer, composer, now + lead - hand.t, hand))
+        this.note(sampler, hand.t + n.t, n.midi, n.dur, n.vel, n.hand);
     this.piece = { seed, composer, sampler, out, next: bridged ? now + lead : now + 0.25 };
+  }
+
+  /** where piece p hands over to a bridge, from audio time `now` on: the bar line of the bar sounding if it comes
+   * within TO_BAR, else its next beat; with that bar's beat and chord (none sounding: now, its tempo's beat) */
+  private handover(p: Piece, now: number): Handover & { t: number } {
+    const bar = this.bars.find((b) => b.t0 <= now && now < b.t1);
+    if (!bar) return { t: now, beat: 60 / p.composer.tempo, tones: null };
+    const t = bar.t1 - now <= TO_BAR ? bar.t1 : bar.t0 + Math.ceil((now - bar.t0) / bar.spb - 1e-6) * bar.spb;
+    return { t, beat: bar.spb, tones: bar.tones };
   }
 
   private note(s: Sampler, t: number, midi: number, dur: number, vel: number, hand: 'lh' | 'rh'): void {
@@ -226,26 +247,26 @@ export class Music {
       for (const e of bar.pedal) p.sampler.pedal(e.down, t + e.beat * spb);
       for (const n of bar.notes) this.note(p.sampler, t + n.beat * spb, n.midi, n.dur * spb, n.vel, n.hand);
       p.next = t + bar.beats * spb;
-      this.bars.push({ t0: t, t1: p.next, tones: bar.tones });
+      this.bars.push({ t0: t, t1: p.next, spb, tones: bar.tones });
       while (this.bars.length && this.bars[0]!.t1 < now - 1) this.bars.shift();
     }
   }
 
   /** the piece playing ends: the pianist stops, what sounds rings out; nothing new until play() */
   rest(): void {
-    if (this.piece) this.end(this.piece);
+    if (this.piece) this.end(this.piece, this.ctx.currentTime, RING);
     this.piece = null;
   }
 
-  /** a piece ends: the notes scheduled ahead never sound (two pieces in two keys overlapped, user, 3 Dec), the ones
-   * sounding ring out */
-  private end(p: Piece): void {
-    const t = this.ctx.currentTime;
+  /** a piece ends at audio time `at` (now, or where it hands over to a bridge): the notes scheduled after it never
+   * sound (two pieces in two keys overlapped, user, 3 Dec), the ones sounding ring out over `ring` seconds */
+  private end(p: Piece, at: number, ring: number): void {
+    const t = Math.max(this.ctx.currentTime, at - LOOSE);
     p.sampler.cancel(t);
     // the cancelled notes never sound: no light for them either, and no answer in a bar that won't come
     this.onsets = this.onsets.filter((n) => n.t <= t);
     this.bars = this.bars.filter((b) => b.t0 <= t);
-    p.sampler.hush(t, RING);
-    setTimeout(() => p.out.disconnect(), (RING + 1) * 1000);
+    p.sampler.hush(at, ring);
+    setTimeout(() => p.out.disconnect(), (at - this.ctx.currentTime + ring + 1) * 1000);
   }
 }
