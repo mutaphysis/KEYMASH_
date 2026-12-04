@@ -9,6 +9,13 @@ Fixed since (cbf403f, c450310, 5202969): the far woods narrowing to 5–8 trunks
 at rest, where none of it shows; derivatives after a discard in `roots.frag` and `flakes.frag`. Then the soil's
 index (see Readers and world).
 
+A second review (4 Dec) read what came after, up to a96c247: the sound (composer, music, sampler, wind, rain,
+crickets), the far trees on the forest's mesh, the soil bend, the space grid, the hyphae on the piano. Fixed then
+(d44707d, bc583f2, 916608f, 6279266, f867420, f1459e5): a note scheduled ahead choked by one struck before it; the old
+piece's bar listed as sounding over a bridge; a new season kept the old song for three phrases; the answer's grating
+ninth; the loading bar waiting on a manifest's exact size; the far trees' foot blend on every far pixel. What it found
+still open is under Sound, and added to Bugs and Shaders.
+
 ## Where to start
 
 1. The open bugs below: the far leaves' clock, times that grow without bound, an edit reverted after its preview.
@@ -26,13 +33,16 @@ index (see Readers and world).
 - **Times grow without bound.** `clock.time` and `windTime` reach the shaders as float32. Rain's `speed * uRainTime`
   (`rain.frag`, about 3000 view units/s) stair-steps after an hour or so; flakes, `fallfar` and `env.glsl`'s
   `uWindTime * 45` later. Only the post seed wraps (`% 1000`, render.ts). Wrap each on the CPU at a period its shader
-  tolerates (rain is chaotic: any period hides the jump).
+  tolerates (rain is chaotic: any period hides the jump). `piano.run` (render.ts, the beads' periods, `uRun` in
+  hyphae.frag) too, slowly: about 1 a second.
 - **An edit reverted after its preview keeps its forest in front.** *(plausible, not traced end to end)* Typed back
   after `preview` put the edit's forest in the front row but before departure: `wanted` goes back to null, nothing
   undoes the preview, and the text's next slice is read standing on the edit's trees (director.ts `grow`, render.ts
   `preview` / `stand`). Remember which `Next` was previewed; mist the row back when it no longer matches.
 - **`lifeAt` can hang.** `undergrowth.ts` `lifeAt`'s `for (;;)` never ends on a NaN or infinite `t` or `delay`, and
   walks every past life each frame, so it slows as a slice ages. Return null on a non-finite step; jump whole cycles.
+  `lifeStarts` (added for the piano's answers) walks them the same way, for every mushroom every frame (player.ts
+  `blooms()`, which also makes an array, objects and id strings each frame).
 - **No sheath, every rise at 0.** If no root qualifies for a sheath, `spread([])` is all Infinity, `last` 0, and
   every mushroom comes at once (hyphae.ts). "Can't happen", but nothing guards or tests it.
 - **The trunks' textures could leak.** `LayerKind` has no `dispose`, and each kind's `upload()` overwrites its
@@ -45,7 +55,9 @@ index (see Readers and world).
   `draw` skipped (mist ≥ 1).
 - Small: rain's slant eases only while it rains, so rain comes back on a stale one; the debug wind scale is applied
   after `stepWind`, so the wind's clock ignores it; the leaf prewarm runs `windTime` at 1× even in a storm;
-  `Story.follow` tracks frame-rate dependent; `depart()` sets `src`/`slice` before `addSlice` can fail.
+  `Story.follow` tracks frame-rate dependent; `depart()` sets `src`/`slice` before `addSlice` can fail. Two doc
+  comments lost their place: DrawCtx's sits over the `GROW_*` constants (layer.ts), `lifeAt`'s over `lifeStarts`
+  (undergrowth.ts).
 
 ## Render engine
 
@@ -89,15 +101,15 @@ index (see Readers and world).
   `if (vWorld.y < floorY + uLift)`. Its weight is 0 at that edge, so nothing shows; hoisting costs a texture lookup on
   every veil pixel. Left as is on purpose.
 - **Written several times, one helper each:**
-  - the night's key light `uTint`/`uLight * mix(vec3(1.0), uMoon, uNight)` six times (fallfar, farfloor, flakes, fog,
-    sky.glsl, env): a CPU uniform, as lit() has it by construction;
+  - the night's key light `uTint`/`uLight * mix(vec3(1.0), uMoon, uNight)` six times (fallfar, far.glsl `farFloor`,
+    flakes, fog, sky.glsl, env): a CPU uniform, as lit() has it by construction;
   - the strip over a fill (`k = under * heightMix(…)`, `c = s + (1 - s.a) * under * f`, mix) in ground, ridge, crown:
     `stripOver()` in blend.glsl;
   - the hex taps (hash offset, mirror, dFdx, `hexGrid`, `hexBlend`) in mossfill, leaves, soil: `hexUV()` in hex.glsl;
   - `luma(c.rgb / max(c.a, 1e-4))` about ten times: `lumaOf(vec4)`;
   - roots.frag and hyphae.frag re-implement `ribbonDist`;
-  - far.frag and farfloor.frag share `airAt(y + 900) * 1.5`, `smoothstep(1.0, 1.7, d)` and the mist / sunk /
-    `skyBehind` tail: `farFinish()` in far.glsl;
+  - the floor's look is shared now (`farFloor` in far.glsl), but far.frag still writes its own fog / mist / sunk
+    chain beside it, the same as farFloor's but for `vDown`;
   - tree.vert and ridge.vert are the same but for comments: one `mesh.vert`.
 - **Names:** `fall.ts` passes `uTime: c.windTime` where `uWindTime` is declared; rain calls the clock `uRainTime`,
   the others `uTime`. `uPart` 0/1/2 are literals in rain.ts, snow.ts, rain.frag, flakes.frag; buried's `PASS` lives
@@ -155,7 +167,7 @@ climate from `ctx.climate`, and only sky's `prepare` changes GL state, which the
 
 - **One mesh helper.** "vbo + triangle vao + wire vao over the same buffer, `freeMesh(gl, vbo, mesh, wireVao)`" in
   ridge, ground, trunks, far (twice), buried, fall, snow, growth; the quad indices (`a, a+2, a+1, a+1, a+2, a+3`)
-  copied into far, buried, fall; two vertices a row into snow, growth; ridge and ground's `setup()` and their
+  copied into buried, fall (far now lays its trees with trunks.ts `treeIndices`); two vertices a row into snow, growth; ridge and ground's `setup()` and their
   arc / u0 / `inward` / `STRIP_TILE` loop nearly the same. A `Mesh` (`mesh(gl, …)`, `freeMesh(gl, m)`),
   `quadIndices(n)`, `stripIndices(n, rows)` and a `stripAlong()` in curve.ts: about 150 lines.
 - **Optional lifecycles.** 9 of 15 kinds have empty `setup()` and `upload()` (sky, rays, rain, fireflies, fog, hyphae,
@@ -211,10 +223,41 @@ readers are deterministic (no `Math.random`, Maps and Sets in insertion order).
 - **A worker** is blocked today: `Ground` holds class instances (`Soil`, `Floor`) and `Floor.raised` closures, which
   `structuredClone` can't copy. Do the grid and the allocations first; if still too slow, readers returning plain data.
 
+## Sound
+
+The second review's (4 Dec). Shared code imports nothing of the mode's, the composer is deterministic per seed, no NaN
+reaches an AudioParam, and reduced motion stops the hyphae's beat.
+
+- **`heard()` can run ahead of the audio clock** *(plausible)*: sound.ts takes `getOutputTimestamp()`, which is
+  `{0, 0}` before the first rendered block and stands still while the context is suspended (an iOS interruption),
+  plus `performance.now()` since. `lastAnswer` is then set in a future the audio clock reaches only as late as the
+  suspension lasted: no answers till then, and `swell()` reads the wrong time. Use it only while `running` and
+  `performanceTime > 0`, or clamp it to `currentTime`.
+- **`onsets` grows while muted**: only `swell()` trims it, and `ForestSound.light()` returns before calling it when
+  muted, while `tick()` goes on scheduling (10–20 a second). Trim in `tick()` or `note()`.
+- **The voices are never disconnected** *(plausible)*: wind, rain and crickets' `stop()` stop their sources only;
+  panners, filters, twelve delays and the crickets' convolver (its `roomImpulse` made again) stay connected, a new set
+  each RUN. Their gains never reach 0 either (`setTargetAtTime` each frame), so Chrome's silence optimisation never
+  applies: about 40 nodes run on a phone on a calm, dry day. `disconnect()` in `stop()`; set a gain to 0 outright
+  under a threshold.
+- **A bridge into winter's vi°** gets a bare dominant: its root lies outside the new key and is kept, its fifth and
+  ninth are filtered out, leaving root and fourth, still logged as "sus4" (composer.ts `bridge`; "C♯sus4 > F♯°").
+- The loading bar keeps `role="progressbar"` at opacity 0: screen readers announce it after loading and in modes that
+  load nothing. Toggle `hidden` with `.on`.
+- In `loadPiano` and `fetchAssets`, a failed fetch sets `loaded = 0` while its siblings in the same `Promise.all` keep
+  adding: a retry counts too much (clamped to the total).
+- **The far trees' mesh**: since 7b18d33 a far tree is the forest's 17 × 3 mesh (64 triangles, 2 before). With the
+  foot blend branched (f1459e5) home is still 0.39 ms over before (perf.ts, M4: far 0.29 → 0.43 ms); wide is as
+  before. Fewer columns for rows at rest (they never bend much at that size) if it matters.
+- Tests worth adding: a bridge with Christmas on either side, a beat handover with a stretch, a vi° landing.
+  `test/fakeaudio.ts` drives `Music` and the `Sampler` on a clock the test moves.
+
 ## Tests missing
 
 - Soil readers fuzzed: the 200 random texts check only the terrain; roots and hyphae see 15 fixed texts, no lone
   surrogates or NUL, no check that `births`, `rises[].birth` or the hyphae's `pts` stay finite, no slice above 1.
 - A net with no sheath or no spore.
 - `lifeAt` with a huge or non-finite `t`.
+- "the season decides how much fruits" (test/undergrowth.test.ts) takes about 6 s under load, over bun's 5 s default: it
+  failed once in a full run (4 Dec). Fewer texts, or a timeout of its own.
 - Journey chains beyond the trunks (`test/world.test.ts` chains 24 for them): timing, finite births.
