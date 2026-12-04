@@ -17,7 +17,7 @@ import type { Ground } from '../ground';
 import type { GL, Values } from '../../../engine/gl';
 import { vao, vertexBuffer } from '../gl';
 import { edges, freeMesh } from '../layer';
-import type { Anchor, DrawCtx, FrameCtx, Layer, LayerKind, RGBA, WireMaterial } from '../layer';
+import type { Anchor, Clock, DrawCtx, FrameCtx, Layer, LayerKind, RGBA, WireMaterial } from '../layer';
 import { placePieces } from '../slice';
 import { LEAVES } from '../trees';
 import type { BuriedKind } from './buried';
@@ -86,9 +86,10 @@ export class FallKind implements LayerKind {
     });
   }
 
-  /** what fallfar.frag reads of the climate: how many fall, each kind's season (its lag, no tree's own pace) */
-  air(c: FallAir, gentle: boolean): Values | null {
-    const share = gentle ? 0 : fallShare(c);
+  /** what fallfar.frag reads of the climate: how many fall, each kind's season (its lag, no tree's own pace); they
+   * fall on the slice's clock, as the near ones do, and swing on the wind's (uWindTime) */
+  air(c: FallAir, clock: Clock): Values | null {
+    const share = clock.gentle ? 0 : fallShare(c);
     if (share <= 0) return null;
     return {
       uAtlas: this.buried.atlasTex[GROUND_ATLAS]!,
@@ -96,7 +97,7 @@ export class FallKind implements LayerKind {
       uLook: this.looks,
       uSeasons: LEAVES.map((_, k) => treeSeason(c.season, { leaves: k, pace: 0 })),
       uFallShare: share,
-      uTime: c.windTime,
+      uTime: clock.time,
     };
   }
 
@@ -222,7 +223,7 @@ class FallLayer implements Layer {
   draw(at: Anchor, ctx: DrawCtx): void {
     const gl = ctx.gl;
     if (at === 'far') {
-      const air = this.kind.air(ctx.climate, ctx.clock.gentle);
+      const air = this.kind.air(ctx.climate, ctx.clock);
       if (!air) return;
       ctx.p.fallFar.use(ctx.common, air);
       gl.bindVertexArray(ctx.empty);
@@ -245,7 +246,7 @@ class FallLayer implements Layer {
   /** while a journey shows no forest whole: `share` of the leaves a forest's air would hold, over everything, so the
    * leaves of the forest left behind carry on into the next one's */
   journey(ctx: DrawCtx, share: number): void {
-    const air = share > 0 ? this.kind.air(ctx.climate, ctx.clock.gentle) : null;
+    const air = share > 0 ? this.kind.air(ctx.climate, ctx.clock) : null;
     if (!air) return;
     ctx.p.fallJourney.use(ctx.common, { ...air, uShare: share });
     ctx.gl.bindVertexArray(ctx.empty);

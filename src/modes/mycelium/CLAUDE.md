@@ -259,7 +259,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     pieces of layer `SHEDDING` on, stepped in `frame()` with each tree's season now (`treeSeason`), its quads refilled
     and uploaded at the first draw; `fall.frag` lit as `LEAVES`, eased into lying by `aLie`. At `far` too (`fallFar`) and
     in `journey()` (`fallJourney`): `fallfar.frag`'s cell grids of leaves with no forest under them (`FallKind.air()`:
-    the sprites, each kind's season, `fallShare`), so leaves fall on through a journey.
+    the sprites, each kind's season, `fallShare`; dropping on the slice's clock as the near ones do, swinging on the
+    wind's), so leaves fall on through a journey.
   - `fireflies.ts` — `FireflyKind` at `air.front`: `fliesOut(climate)` (the night from `DUSK`, the season by the
     year, a few in a drizzle, none from `RAIN_DOWN` of rain or in snow); `FLIES` quads from `gl_VertexID` (firefly.vert: homes across the world from the
     forest's seed, wandering over `floorAt`, flashing on their own beats), nothing drawn while none are out;

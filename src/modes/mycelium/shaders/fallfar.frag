@@ -1,7 +1,8 @@
 // Falling leaves without a forest under them (layers/fall.ts): the far woods' and the journey's. Like the far snow
 // (flakes.frag), layers of cells falling at a depth of their own, one leaf (or none) per cell, swinging and turning
 // inside it, so a pixel looks at one cell per layer; a layer at scale s pans s times as fast as the forest. Carried by
-// the breeze (uWindDrift), on the wind's clock. Each leaf one of the four kinds' photographs (the ground atlas'
+// the breeze (uWindDrift); they drop in real time as the near leaves do (uTime), and swing on the wind's clock
+// (uWindTime: quicker in a storm). Each leaf one of the four kinds' photographs (the ground atlas'
 // litter), recoloured in its kind's season now (season.glsl), lit by the key light (the moon's by night), into the air
 // by its depth. How many: the climate's (uFallShare: the season, the gusts, a storm's flurry: fall.ts fallShare).
 //   FAR, at the far anchor over the far rows: two layers just behind the forest, faded into the sky behind as the far
@@ -26,7 +27,7 @@ uniform vec4 uSprites[4];  // per kind of leaves its leaf in the atlas: uv x, y,
 uniform vec4 uLook[4];     // and its half width, half height (view units, as near leaves are), mean brightness, texels high
 uniform vec4 uSeasons;     // each kind's season now
 uniform float uFallShare;  // how many fall, 0 … 1
-uniform float uTime;       // seconds
+uniform float uTime;       // seconds: how far they have dropped
 #ifndef FAR
 uniform float uShare;      // the journey's: how much of the forest's air no forest shows
 #endif
@@ -52,7 +53,7 @@ vec4 leaves(float s, float spacing, float fall, float size, float haze, float de
   float r = length(half_);
   // swinging inside its cell as a pendulum, dropping through the middle of each swing; it may not leave the cell
   float room = max(0.0, 0.5 - r / spacing - 0.02);
-  float phase = uTime * (1.3 + 1.2 * h.y) + h.x * 40.0;
+  float phase = uWindTime * (1.3 + 1.2 * h.y) + h.x * 40.0;
   vec2 c = 0.5 + (h.xy - 0.5) * room * vec2(0.8, 0.5) + vec2(sin(phase), -0.35 * cos(2.0 * phase)) * room * vec2(0.7, 0.4);
   vec2 v = (f - c) * spacing;
   // tipped into each swing, turning about its long axis (its back showing past edge-on)
