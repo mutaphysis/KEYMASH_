@@ -372,7 +372,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
 - `ease.ts` — the one easing the mode's animations share: `smooth(k)`, `smoothstep(a, b, x)`, `ramp(t, start, dur)`
   (eased, clamped). The director's journey, a mushroom's frames (`lifeAt`) and a tree's season use it; a new
   animation does too, with its timings named, not inline.
-- `player.ts` — drag pans, the wheel and pinch zoom (a sideways scroll pans) (not while the director travels; one that moves the camera
+- `player.ts` — drag pans, the wheel and pinch zoom (a sideways scroll pans), a run opens at `JOURNEY_ZOOM` (not while the director travels; one that moves the camera
   hands it over: `director.hand()`); starts the first slice
   once its trunks are here, then steps the director each frame and loads slices for it (`readGround` with the
   climate going on and the `stand`, `fetchTrunks`); in dev builds the debug menu (`debug.ts`, loaded by a dynamic import there only).

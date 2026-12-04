@@ -9,7 +9,7 @@ import { VERSION_LABEL } from '../../version';
 import { fetchAssets, fetchTrunks } from './assets';
 import type { Assets, Trunk } from './assets';
 import { JOURNEY_SEASON } from './climate';
-import { Director } from './director';
+import { Director, JOURNEY_ZOOM } from './director';
 import { heightAt, readGround, WORLD } from './ground';
 import type { Ground } from './ground';
 import { ForestRenderer } from './render';
@@ -173,6 +173,9 @@ export class ForestPlayer implements ModePlayer {
     this.r.addTrunks(trunks);
     this.r.setGround(g);
     this.director = new Director<Slice>(this.r, (s, n, stand) => this.load(s, n, stand), src, this.r.gentle);
+    // at the zoom a journey lands at, so the first forest opens as every next one does (the renderer outlives a run:
+    // a second one started at the zoom the last forest ended on)
+    this.r.zoom = JOURNEY_ZOOM;
     this.r.home();
     this.vx = this.vy = 0;
     this.r.frame(0); // the shaders compile behind the boot text

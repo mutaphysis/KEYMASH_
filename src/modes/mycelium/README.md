@@ -221,7 +221,7 @@ its own, and lets the seasons run on a clock of their own too (three minutes a s
 legend, a journey now, and the live climate read out (with the frame rate).
 
 Drag to look around, the camera moves left, right, up and down; the wheel or a pinch zooms about the pointer, between
-twice as far and four times as close (a sideways scroll pans).
+twice as far and four times as close (a sideways scroll pans). A forest opens at the zoom a journey lands at.
 
 ## World and space
 
