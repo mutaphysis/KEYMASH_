@@ -121,7 +121,9 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   → `Shroom[]`: per rise (by `FRUITS` of the season) a troop of one `SHROOMS` kind (weighed by its seasons; a made-up one, `rare`, `RARE` as likely; the library's
   frames that step back as it grows left out: `SKIP`), its
   first `FRUIT_LAG` after the rise's birth, clear of trunk feet and (its widest picture, `reach`, wandered `WANDER` aside) `SHROOM_EDGE` inside the world's sides, each claiming its foot ('mushroom'); `lifeAt(m, t,
-  still)` its life on its slice's clock (`GROW`, hold, `DECAY`, gone, again `WANDER` aside); `fruited` the share
+  still)` its life on its slice's clock (`GROW`, hold, `DECAY`, gone, again `WANDER` aside), `lifeStarts(m, from, to)`
+  when and where its lives come up (the piano answers them); lives differ in length, so each mushroom's starts are
+  summed once and found by bisection (`lifeBy`), at most `LIVES` of them, none on a time that isn't finite; `fruited` the share
   whose first one is up. `PLANTS_MAX`, `SHROOMS_MAX` size the layer's buffer.
 - `ribbon.ts` — `Ribbons`, the one builder for floor-relative polylines (roots, hyphae, tunnels, burrows).
   - Points x, depth, radius + the consumer's `extra` floats → a vertex pair per point at radius · `widen` + `pad`

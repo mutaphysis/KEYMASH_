@@ -335,14 +335,48 @@ function hashed(seed: number, n: number): number {
   return (h >>> 0) / 2 ** 32;
 }
 
+/** at most this many lives a mushroom has (13 hours of its slice at the shortest), so a huge time walks no further */
+const LIVES = 1000;
+
+/** how long life n lasts, until the next comes up: each waits its own while before the next */
+const lasts = (m: Shroom, n: number) => GROW + m.hold + DECAY + GONE[0] + (GONE[1] - GONE[0]) * hashed(m.seed, n);
+
+/** where life n comes up: the first where the net did, each after it a little to the side */
+const wandered = (m: Shroom, n: number) => (n === 0 ? m.x : m.x + (hashed(m.seed, n + 1000) * 2 - 1) * WANDER);
+
+/** per mushroom when its lives start, summed as far as asked so far: lives differ in length (each its own wait), so
+ * no sum jumps to one; but each start is summed once, and a time is found by bisection, forward or back */
+const starts = new WeakMap<Shroom, number[]>();
+
+/** the latest life of m started by `t` (its number and when), at most the last (LIVES); null before its delay or on a
+ * time that isn't finite. Starts summed as lifeStarts sums them, so the two agree to the bit */
+function lifeBy(m: Shroom, t: number): { n: number; t: number } | null {
+  if (!Number.isFinite(t) || !Number.isFinite(m.delay) || !Number.isFinite(m.hold) || t < m.delay) return null;
+  let s = starts.get(m);
+  if (!s) starts.set(m, (s = [m.delay]));
+  while (s.length < LIVES && s[s.length - 1]! <= t) s.push(s[s.length - 1]! + lasts(m, s.length - 1));
+  let lo = 0;
+  let hi = s.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (s[mid]! <= t) lo = mid;
+    else hi = mid - 1;
+  }
+  return { n: lo, t: s[lo]! };
+}
+
 /** when a mushroom's lives start between `from` and `to` (seconds of its slice's life), and where: the moments it
  * comes up (the sound answers them) */
 export function lifeStarts(m: Shroom, from: number, to: number): { n: number; t: number; x: number }[] {
   const out: { n: number; t: number; x: number }[] = [];
-  let t = m.delay;
-  for (let n = 0; t < to && n < 1000; n++) {
-    if (t >= from) out.push({ n, t, x: n === 0 ? m.x : m.x + (hashed(m.seed, n + 1000) * 2 - 1) * WANDER });
-    t += GROW + m.hold + DECAY + GONE[0] + (GONE[1] - GONE[0]) * hashed(m.seed, n);
+  if (!(from < to)) return out;
+  const first = from > m.delay ? lifeBy(m, from) : null;
+  let n = first?.n ?? 0;
+  let t = first?.t ?? m.delay;
+  if (!Number.isFinite(t) || !Number.isFinite(m.hold)) return out;
+  for (; t < to && n < LIVES; n++) {
+    if (t >= from) out.push({ n, t, x: wandered(m, n) });
+    t += lasts(m, n);
   }
   return out;
 }
@@ -355,18 +389,10 @@ export function lifeAt(m: Shroom, t: number, still: boolean): Life | null {
   const k = SHROOMS[m.kind]!;
   const grown = k.grow[k.grow.length - 1]!;
   if (still) return { a: grown, b: grown, k: 0, x: m.x, sink: 0 };
-  let s = t - m.delay;
-  if (s < 0) return null;
-  // each life its own length: how long it waits before the next comes up
-  let n = 0;
-  for (;;) {
-    const gone = GONE[0] + (GONE[1] - GONE[0]) * hashed(m.seed, n);
-    const life = GROW + m.hold + DECAY + gone;
-    if (s < life) break;
-    s -= life;
-    n++;
-  }
-  const x = n === 0 ? m.x : m.x + (hashed(m.seed, n + 1000) * 2 - 1) * WANDER;
+  const life = lifeBy(m, t);
+  if (!life) return null;
+  const x = wandered(m, life.n);
+  let s = t - life.t;
   const play = (seq: GrowthFrame[], u: number) => {
     const f = Math.min(seq.length - 1, Math.max(0, u * (seq.length - 1)));
     const i = Math.min(seq.length - 2, Math.floor(f));

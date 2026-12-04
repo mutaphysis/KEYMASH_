@@ -9,8 +9,11 @@ import {
   SHROOMS_MAX,
   fruited,
   lifeAt,
+  lifeStarts,
   readShrooms,
 } from '../src/modes/mycelium/undergrowth';
+import type { GrowthFrame, Life, Shroom } from '../src/modes/mycelium/undergrowth';
+import { ramp } from '../src/modes/mycelium/ease';
 import { RISE_EDGE } from '../src/modes/mycelium/hyphae';
 import { createSurface } from '../src/modes/mycelium/space';
 import { mulberry32 } from '../src/lang/rng';
@@ -129,4 +132,106 @@ test('a mushroom’s lives play out: nothing before its delay, grows, stands, ro
     expect(fruited(shrooms, 0)).toBe(shrooms.length ? 0 : 1);
     expect(fruited(shrooms, last)).toBe(1);
   }
+});
+
+// lifeAt and lifeStarts as they were before they walked on from the life last found: every past life from the first,
+// each ask (the reference the new ones must match; GONE, CROSS, ROT, WANDER copied)
+function hashedBefore(seed: number, n: number): number {
+  let h = Math.imul(seed ^ Math.imul(n + 1, 0x9e3779b1), 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return (h >>> 0) / 2 ** 32;
+}
+function lifeStartsBefore(m: Shroom, from: number, to: number): { n: number; t: number; x: number }[] {
+  const out: { n: number; t: number; x: number }[] = [];
+  let t = m.delay;
+  for (let n = 0; t < to && n < 1000; n++) {
+    if (t >= from) out.push({ n, t, x: n === 0 ? m.x : m.x + (hashedBefore(m.seed, n + 1000) * 2 - 1) * 70 });
+    t += GROW + m.hold + DECAY + 6 + 10 * hashedBefore(m.seed, n);
+  }
+  return out;
+}
+function lifeAtBefore(m: Shroom, t: number): Life | null {
+  const k = SHROOMS[m.kind]!;
+  const grown = k.grow[k.grow.length - 1]!;
+  let s = t - m.delay;
+  if (s < 0) return null;
+  let n = 0;
+  for (;;) {
+    const life = GROW + m.hold + DECAY + 6 + 10 * hashedBefore(m.seed, n);
+    if (s < life) break;
+    s -= life;
+    n++;
+  }
+  const x = n === 0 ? m.x : m.x + (hashedBefore(m.seed, n + 1000) * 2 - 1) * 70;
+  const play = (seq: GrowthFrame[], u: number) => {
+    const f = Math.min(seq.length - 1, Math.max(0, u * (seq.length - 1)));
+    const i = Math.min(seq.length - 2, Math.floor(f));
+    return { a: seq[i]!, b: seq[i + 1]!, k: ramp(f - i, 0.6, 0.4) };
+  };
+  if (s < GROW) return { ...play(k.grow, s / GROW), x, sink: 0 };
+  s -= GROW;
+  if (s < m.hold) return { a: grown, b: grown, k: 0, x, sink: 0 };
+  s -= m.hold;
+  if (s < DECAY) {
+    const u = s / DECAY;
+    return { ...play(k.decay, Math.min(1, u / 0.75)), x, sink: Math.max(0, (u - 0.75) / 0.25) };
+  }
+  return null;
+}
+
+test('lifeAt and lifeStarts as before: frame by frame, jumping back and ahead, over hundreds of lives', () => {
+  const r = mulberry32(7);
+  let asked = 0;
+  for (const src of TEXTS)
+    for (const m of readWorld(src).get(MUSHROOMS)) {
+      // the clock running on (a frame or a few seconds at a time), then asks anywhere in its first 600 lives
+      const times: number[] = [];
+      for (let t = 0; t < m.delay + 600; t += r() < 0.8 ? 1 / 60 + r() * 0.1 : r() * 5) times.push(t);
+      for (let i = 0; i < 200; i++) times.push(m.delay + (r() - 0.1) * 30000);
+      for (const t of times) {
+        const now = lifeAt(m, t, false);
+        const was = lifeAtBefore(m, t);
+        asked++;
+        // the start is summed now, the old loop took each life off t: the same to the last bits, so k and sink are
+        // compared close, never which frames, where or whether
+        expect(now === null).toBe(was === null);
+        if (!now || !was) continue;
+        expect([now.a, now.b, now.x]).toEqual([was.a, was.b, was.x]);
+        expect(now.k).toBeCloseTo(was.k, 9);
+        expect(now.sink).toBeCloseTo(was.sink, 9);
+      }
+      for (let i = 0; i < 40; i++) {
+        const from = m.delay + (r() - 0.1) * 30000;
+        const to = from + r() * (i % 4 ? 10 : 3000);
+        expect(lifeStarts(m, from, to)).toEqual(lifeStartsBefore(m, from, to));
+      }
+      expect(lifeStarts(m, 0, 400)).toEqual(lifeStartsBefore(m, 0, 400));
+      expect(lifeStarts(m, -Infinity, 400)).toEqual(lifeStartsBefore(m, -Infinity, 400));
+    }
+  expect(asked).toBeGreaterThan(30000);
+});
+
+test('lifeAt and lifeStarts on a time that isn’t finite, or a huge one: nothing, at once', () => {
+  const m = readWorld('moss 3').get(MUSHROOMS)[0]!;
+  const started = performance.now();
+  for (const t of [NaN, Infinity, -Infinity, 1e12, 1e300, Number.MAX_VALUE]) {
+    expect(lifeAt(m, t, false)).toBeNull();
+    expect(lifeAt(m, t, true)).not.toBeNull();
+    expect(lifeStarts(m, t, t + 10)).toEqual([]);
+    expect(lifeStarts(m, NaN, t)).toEqual([]);
+  }
+  // no more than its lives (a thousand, past half a day): an endless window ends there
+  const all = lifeStarts(m, 0, Infinity);
+  expect(all.length).toBe(1000);
+  expect(lifeAt(m, all.at(-1)!.t + 1, false)).not.toBeNull();
+  expect(lifeAt(m, all.at(-1)!.t + 200, false)).toBeNull();
+  // a mushroom read wrong (a delay or a hold that isn't finite) has no lives
+  for (const bad of [{ delay: NaN }, { delay: Infinity }, { hold: NaN }, { hold: -Infinity }]) {
+    const b = { ...m, ...bad };
+    expect(lifeAt(b, 50, false)).toBeNull();
+    expect(lifeStarts(b, 0, 400)).toEqual([]);
+  }
+  expect(performance.now() - started).toBeLessThan(200);
 });
