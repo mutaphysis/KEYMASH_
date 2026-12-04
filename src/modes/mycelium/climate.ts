@@ -717,13 +717,14 @@ export function passYear(now: ClimateNow, seasons: number): void {
 /** an edit's journey (director.ts): the climate `share` of the way from where it was as the journey set out (`from`, a
  * copy) to where the edited text starts (`to`: settled, what its weather leaves lying already), so the journey lands in
  * the text's own time, season and weather, as a first forest of it starts (user, 4 Dec: it went on in the session's).
- * Time only runs forward, the day and the year going round to it; the weather and what it left in between, a fall of
- * the other kind stopping by halfway before the new one starts. It aims at `to` all the way: nothing re-targets, and at
+ * The day and the year take the shorter way round to it (user, 4 Dec: forward only, noon to the morning ran through
+ * a whole night, summer to spring through autumn and winter); the weather and what it left in between, a fall of the
+ * other kind stopping by halfway before the new one starts. It aims at `to` all the way: nothing re-targets, and at
  * 1 nothing is left to ease. The wind's clocks run on (stepClimate) */
 export function travelClimate(now: ClimateNow, from: ClimateNow, to: ClimateNow, share: number): void {
   const k = Math.max(0, Math.min(1, share));
-  now.day = wrap(from.day + wrap(to.day - from.day, 1) * k, 1);
-  now.year = wrap(from.year + wrap(to.year - from.year, 4) * k, 4);
+  now.day = wrap(from.day + shortest(to.day - from.day, 1) * k, 1);
+  now.year = wrap(from.year + shortest(to.year - from.year, 4) * k, 4);
   now.cold = lerp(from.cold, to.cold, k);
   const w = now.weather;
   const [a, b] = [from.weather, to.weather];
@@ -934,6 +935,11 @@ function lerp(a: number, b: number, f: number): number {
 /** x into 0 … period */
 function wrap(x: number, period: number): number {
   return x - Math.floor(x / period) * period;
+}
+
+/** the shorter way round from one point of a cycle to another, signed: within half a period either way */
+function shortest(d: number, period: number): number {
+  return wrap(d + period / 2, period) - period / 2;
 }
 
 /** the day's air between two keys; scratch */

@@ -285,9 +285,10 @@ hold it (`HOLD`), so it is out of sight within half a minute of winter's end at 
 winter only: a text's chill (cold, frost …) brings winter, it doesn't snow in summer. Each part moves at its rate in
 `ClimateRates`; `RATES`, every rate 0, is a forest standing still (the perf harness). The
 surfaces answer the climate already (**Light** below): a text naming night, rain or snow starts the forest moonlit,
-wet or snowed on. An edit whose words read a different climate eases there in a few seconds (forward in time: from
-noon to the night goes through dusk; at once with reduced motion, which also stops the clocks); an edit that names
-the same climate leaves it running. A new slice of forest carries the climate over, wetness and snow included
+wet or snowed on. An edit's journey takes the climate to where its text starts, landing there (`travelClimate`: the
+day and the year the shorter way round, so from noon to the night goes through dusk); a new goal that comes without
+a journey (the debug menu's) eases there in a few seconds, forward in time (at once with reduced motion, which also
+stops the clocks); an edit that names the same climate still lands in its text's start. A new slice of forest carries the climate over, wetness and snow included
 (`enterSlice`, `climateOf`, read half a season on: the season it arrives in), and a push (`ClimatePush`) can bend the weather for a while over the sky's own (nothing
 pushes yet).
 
@@ -387,7 +388,7 @@ unseen and not growing, taking the far woods over a row on: `onward`; the forest
 the camera, fading over the tempo's `pass`; the far woods come z closer, `forward` → `uForward`; the year moves on `JOURNEY_SEASON` with the rows flown,
 `passYear`; an edit's journey instead travels the climate, with the rows flown, to where the edited text starts:
 its own time of day, season and weather, and what that weather leaves lying, as a first forest of it starts
-(`travel`, climate.ts `travelClimate`: time only forward, the rain stopping before the snow starts); at `HANDOVER` the next slice is
+(`travel`, climate.ts `travelClimate`: the day and the year the shorter way round, the rain stopping before the snow starts); at `HANDOVER` the next slice is
 `current`, the old dropped, `forward` z − 1, and its forest fades in at 1 / (2 − z) over `handFade`, on into the
 landing, so its trunks come in with the ground) → `landing` (the camera comes down; once the forest is wholly in, the
 row it came as sinks into the mist and goes, `settle`; the new back row comes out of the mist; its clock

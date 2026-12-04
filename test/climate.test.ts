@@ -668,7 +668,7 @@ test('the year moves on with the journeys only: eight make a year, rain falling 
   expect(now.year).toBeCloseTo(start, 6);
 });
 
-test("travelClimate: an edit's journey goes from where the climate was to where the text starts, forward in time, landing there exactly", () => {
+test("travelClimate: an edit's journey goes from where the climate was to where the text starts, the shorter way round, landing there exactly", () => {
   const from = settled(read('rain at noon in summer'));
   const to = settled(read('snow at night in winter'));
   const now = structuredClone(from);
@@ -676,19 +676,23 @@ test("travelClimate: an edit's journey goes from where the climate was to where 
   let lastYear = from.year;
   let day = 0;
   let year = 0;
+  // the signed step round a cycle, the shorter way
+  const step = (d: number, p: number) => ((((d + p / 2) % p) + p) % p) - p / 2;
   for (let i = 0; i <= 100; i++) {
     travelClimate(now, from, to, i / 100);
     sane(now);
-    // time only runs forward (round the clock, round the year)
-    day += (now.day - lastDay + 1) % 1;
-    year += (now.year - lastYear + 4) % 4;
+    // round the clock and the year, every step the same way
+    day += step(now.day - lastDay, 1);
+    year += step(now.year - lastYear, 4);
     [lastDay, lastYear] = [now.day, now.year];
     // rain and snow never fall together: the rain stops before the snow starts
     if (now.weather.fall > 0 && i < 50) expect(now.weather.snows).toBe(false);
     if (now.weather.fall > 0 && i > 50) expect(now.weather.snows).toBe(true);
   }
-  expect(day).toBeCloseTo((to.day - from.day + 1) % 1, 9);
-  expect(year).toBeCloseTo((to.year - from.year + 4) % 4, 9);
+  // the shorter way: noon to midnight half a day, summer (0) to winter (3) back through spring, a season
+  expect(Math.abs(day)).toBeLessThanOrEqual(0.5 + 1e-9);
+  expect(day).toBeCloseTo(step(to.day - from.day, 1), 9);
+  expect(year).toBeCloseTo(-1, 9);
   // there: the text's own start, what its weather leaves lying too, and nothing left to ease or re-target
   for (const k of ['day', 'year', 'cold', 'wet', 'soak', 'pack', 'night', 'snow', 'rain'] as const) expect(now[k]).toBeCloseTo(to[k], 9);
   expect(now.weather).toEqual(to.weather);
