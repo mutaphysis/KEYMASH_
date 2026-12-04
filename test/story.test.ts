@@ -94,3 +94,19 @@ test.each(TEXTS)('%s: the tour keeps off the world sides and goes back and forth
   const gap = Math.max(0, ...stops.slice(1).map((x, i) => x - stops[i]!));
   for (let i = 1; i < tour.length; i++) expect(Math.abs(tour[i]! - tour[i - 1]!)).toBeLessThanOrEqual(gap + 1e-6);
 });
+
+test('the story starts at the spore with the best dig, not always the leftmost', () => {
+  const texts = [...TEXTS, 'fern', 'rain on the hill', 'Pilze im Herbst', '🍄🍄', 'a', 'b', 'c', 'd'];
+  const firsts = texts.map((src) => {
+    const g = readGround(src);
+    const h = partOf(g, HYPHAE);
+    const start = new Story(sightsOf(g)).at(0).x;
+    let earliest = Infinity;
+    for (let i = 0; i < h.pts.length; i += HYPHA_STRIDE) earliest = Math.min(earliest, h.pts[i + 3]!);
+    return { start, earliest };
+  });
+  // the spore the story starts from lands first everywhere, and lies in either half of the world across the texts
+  for (const f of firsts) expect(f.earliest).toBeLessThan(1);
+  expect(firsts.some((f) => f.start > 0)).toBe(true);
+  expect(firsts.some((f) => f.start < 0)).toBe(true);
+});

@@ -395,8 +395,11 @@ export function readHyphae(
   // Of a few spots there, off the trunks and where nothing lies buried, the one whose nearest sheath lies nearest
   // SPORE_DIG away (the sheaths reach up under the moss: one landing on a root would join it at once, nothing to see
   // dig). Each digs a strand down to that sheath, and sends a loose one or two out down and aside. The spread starts
-  // at them: a spore's point and the second it lands
-  const seeds: number[] = [];
+  // at them: a spore's point and the second it lands. They land best dig first (nearest SPORE_DIG from its sheath),
+  // as the camera's story starts at the first: left to right, that was always the world's leftmost, and in a forest
+  // whose roots reach up everywhere it could be one landing on a root, nothing to see dig (user, 4 Dec)
+  const landed: { spore: number; miss: number }[] = [];
+  const landings: number[] = [];
   const spores = SPORES[0] + Math.floor(r() * (SPORES[1] - SPORES[0] + 1));
   const stretch = (x1 - x0 - 2 * SIDE) / spores;
   let lands = SPORE_FIRST;
@@ -432,7 +435,8 @@ export function readHyphae(
     );
     if (!dig) break;
     const spore = X.length - 1;
-    seeds.push(spore, lands * PACE);
+    landed.push({ spore, miss });
+    landings.push(lands * PACE);
     const loose = Math.round(span(...SPORE_LOOSE));
     for (let k = 0; k < loose; k++)
       sprout([spore], x, d, -Math.PI / 2 + (k % 2 ? 1 : -1) * span(0.6, 1.2), 0, THICK * span(0.6, 0.8), 2, {
@@ -441,6 +445,7 @@ export function readHyphae(
       });
     lands += span(...SPORE_GAP);
   }
+  const seeds = landed.sort((a, b) => a.miss - b.miss).flatMap((l, i) => [l.spore, landings[i]!]);
   // how many loose strands this net sends deeper
   const divers = DIVERS[0] + Math.floor(r() * (DIVERS[1] - DIVERS[0] + 1));
   let dived = 0;

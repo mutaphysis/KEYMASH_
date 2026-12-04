@@ -94,7 +94,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   of ground.ts at the top level (ground → world → roots cycle).
 - `hyphae.ts` — `readHyphae(r, trees, roots, soil, x0, x1)` → `Hyphae`: 08's net (sheath threads on each tree's
   longest fine roots, none whose tip lies within `SIDE` of the world's sides, strands from their tips that wander, fork and fuse, a link of two cords between neighbouring
-  trees, `SPORES` just under the moss (one per stretch of the world, from `SPORE_FIRST` every `SPORE_GAP`, each
+  trees, `SPORES` just under the moss (one per stretch of the world, from `SPORE_FIRST` every `SPORE_GAP`, best dig first, each
   `SPORE_DIG` from its nearest sheath: a strand guided down to it (`onto`) and `SPORE_LOOSE` loose ones, all at
   `SPORE_SPEED`), strands rising under the moss: `rises`, where F2's mushrooms go; 3–6 loose `deep` strands from the
   net's lower part down to `HYPHAE_DEEPEST`, steered down, never fusing, rarely forking; a free strand within `SIDE` of a side bends back in).
