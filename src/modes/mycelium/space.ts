@@ -191,10 +191,26 @@ function distance(s: Shape, seg: number, x: number, d: number, n: number[]): num
 
 const cellOf = (v: number) => Math.max(-CELL_LIM, Math.min(CELL_LIM, Math.floor(v / CELL)));
 
+/** whether the direction (ux, ud) heads into none of the first `end` floats of steer's walls */
+function clear(walls: Float64Array, end: number, ux: number, ud: number): boolean {
+  for (let i = 0; i < end; i += 3) if (walls[i]! * ux + walls[i + 1]! * ud < -1e-9) return false;
+  return true;
+}
+
 class Soil implements SoilSpace {
   readonly claims: SoilClaim[] = [];
   /** the way out of the piece measured last: distance() writes it, its callers copy it right away */
   readonly #n = [0, 0];
+  /** per claim, where its pieces start in #seen; how many pieces there are */
+  readonly #first: number[] = [];
+  #pieces = 0;
+  /** per piece, the last around() that found it (#stamp) */
+  #seen = new Uint32Array(0);
+  #stamp = 0;
+  /** what around() found: claim id, piece, … */
+  #found = new Int32Array(64);
+  /** steer's walls: way out x, depth, the room left, … */
+  #walls = new Float64Array(48);
   /** a grid per set of kinds asked for (Index): by the query's own array (weakly: one made anew for each query
    * mustn't pile up), or every kind's; by the set's name, so two arrays of the same kinds share one */
   private readonly byArray = new WeakMap<readonly SoilKind[], Index>();
@@ -218,6 +234,8 @@ class Soil implements SoilSpace {
   claim(kind: SoilKind, owner: string, shape: Shape): number {
     const id = this.claims.length;
     this.claims.push({ id, kind, owner, shape });
+    this.#first.push(this.#pieces);
+    this.#pieces += pieces(shape);
     return id;
   }
 
@@ -254,52 +272,83 @@ class Soil implements SoilSpace {
     return ix;
   }
 
-  /** every piece of a claim of `kinds` that may reach into the box, to `visit` (a piece reaching into several of
-   * its cells comes more than once) until it returns true; returns whether it did. A box of more cells than there
-   * are pieces looks at every piece instead */
-  private around(
-    x0: number,
-    d0: number,
-    x1: number,
-    d1: number,
-    kinds: readonly SoilKind[] | undefined,
-    visit: (c: SoilClaim, seg: number) => boolean | void,
-  ): boolean {
+  /** every piece of a claim of `kinds` that may reach into the box, each once, in the order the cells hold them, into
+   * #found (claim id, piece, …); returns how many. A box of more cells than there are pieces looks at every piece
+   * instead. The roots and the mycelium ask this every step: nothing allocated here */
+  private around(x0: number, d0: number, x1: number, d1: number, kinds: readonly SoilKind[] | undefined): number {
     const i0 = cellOf(x0);
     const i1 = cellOf(x1);
     const j0 = cellOf(d0);
     const j1 = cellOf(d1);
+    let n = 0;
     if ((i1 - i0 + 1) * (j1 - j0 + 1) > this.claims.length * 4) {
       for (const c of this.claims) {
         if (kinds && !kinds.includes(c.kind)) continue;
-        for (let seg = 0, n = pieces(c.shape); seg < n; seg++) if (visit(c, seg)) return true;
+        for (let seg = 0, m = pieces(c.shape); seg < m; seg++) n = this.found(n, c.id, seg);
       }
-      return false;
+      return n;
     }
     const { grid, occupied } = this.index(kinds);
+    // a piece reaching into several of the box's cells is in each: the stamp hands it over once
+    if (this.#seen.length < this.#pieces) {
+      const seen = new Uint32Array(Math.max(this.#pieces, this.#seen.length * 2));
+      seen.set(this.#seen);
+      this.#seen = seen;
+    }
+    const stamp = ++this.#stamp;
     for (let i = i0; i <= i1; i++)
       for (let j = j0; j <= j1; j++) {
         const bit = bitOf(i, j);
         if (!(occupied[bit >>> 5]! & (1 << (bit & 31)))) continue;
-        for (const ref of grid.get(keyOf(i, j))!) if (visit(this.claims[ref % PIECE]!, Math.floor(ref / PIECE))) return true;
+        for (const ref of grid.get(keyOf(i, j))!) {
+          const id = ref % PIECE;
+          const seg = Math.floor(ref / PIECE);
+          const at = this.#first[id]! + seg;
+          if (this.#seen[at] === stamp) continue;
+          this.#seen[at] = stamp;
+          n = this.found(n, id, seg);
+        }
       }
-    return false;
+    return n;
+  }
+
+  /** found piece n is claim id's piece seg; returns n + 1 */
+  private found(n: number, id: number, seg: number): number {
+    if (2 * n + 2 > this.#found.length) {
+      const more = new Int32Array(this.#found.length * 2);
+      more.set(this.#found);
+      this.#found = more;
+    }
+    this.#found[2 * n] = id;
+    this.#found[2 * n + 1] = seg;
+    return n + 1;
   }
 
   nearest(x: number, depth: number, reach: number, kinds?: readonly SoilKind[]): Hit | null {
-    let hit: Hit | null = null;
+    const n = this.around(x - reach, depth - reach, x + reach, depth + reach, kinds);
+    const f = this.#found;
+    let hit = -1;
     let best = reach;
-    this.around(x - reach, depth - reach, x + reach, depth + reach, kinds, (c, seg) => {
-      const dist = distance(c.shape, seg, x, depth, this.#n);
-      if (dist > best || (hit && dist === best)) return;
+    let nx = 0;
+    let nd = 0;
+    for (let k = 0; k < n; k++) {
+      const dist = distance(this.claims[f[2 * k]!]!.shape, f[2 * k + 1]!, x, depth, this.#n);
+      if (dist > best || (hit >= 0 && dist === best)) continue;
       best = dist;
-      hit = { dist, nx: this.#n[0]!, nd: this.#n[1]!, kind: c.kind, owner: c.owner, id: c.id };
-    });
-    return hit;
+      hit = f[2 * k]!;
+      nx = this.#n[0]!;
+      nd = this.#n[1]!;
+    }
+    if (hit < 0) return null;
+    const c = this.claims[hit]!;
+    return { dist: best, nx, nd, kind: c.kind, owner: c.owner, id: c.id };
   }
 
   free(x: number, depth: number, r: number, kinds?: readonly SoilKind[]): boolean {
-    return !this.around(x - r, depth - r, x + r, depth + r, kinds, (c, seg) => distance(c.shape, seg, x, depth, this.#n) <= r);
+    const n = this.around(x - r, depth - r, x + r, depth + r, kinds);
+    const f = this.#found;
+    for (let k = 0; k < n; k++) if (distance(this.claims[f[2 * k]!]!.shape, f[2 * k + 1]!, x, depth, this.#n) <= r) return false;
+    return true;
   }
 
   /**
@@ -313,35 +362,43 @@ class Soil implements SoilSpace {
   steer(x: number, depth: number, heading: number, r: number, kinds?: readonly SoilKind[]): number {
     const ahead = Math.max(r, STEER_AHEAD);
     const reach = r + ahead;
-    const walls: number[] = [];
-    this.around(x - reach, depth - reach, x + reach, depth + reach, kinds, (c, seg) => {
-      const dist = distance(c.shape, seg, x, depth, this.#n);
-      if (dist < reach) walls.push(this.#n[0]!, this.#n[1]!, dist - r);
-    });
-    if (!walls.length) return heading;
-    const clear = (ux: number, ud: number) => {
-      for (let i = 0; i < walls.length; i += 3) if (walls[i]! * ux + walls[i + 1]! * ud < -1e-9) return false;
-      return true;
-    };
+    const n = this.around(x - reach, depth - reach, x + reach, depth + reach, kinds);
+    const f = this.#found;
+    // the walls: per wall its way out (x, depth) and the room left to it, in a buffer kept from call to call
+    let walls = this.#walls;
+    let end = 0;
+    for (let k = 0; k < n; k++) {
+      const dist = distance(this.claims[f[2 * k]!]!.shape, f[2 * k + 1]!, x, depth, this.#n);
+      if (dist >= reach) continue;
+      if (end + 3 > walls.length) {
+        walls = new Float64Array(walls.length * 2);
+        walls.set(this.#walls);
+        this.#walls = walls;
+      }
+      walls[end++] = this.#n[0]!;
+      walls[end++] = this.#n[1]!;
+      walls[end++] = dist - r;
+    }
+    if (!end) return heading;
     const hx = Math.cos(heading);
     const hd = Math.sin(heading);
     let ux = hx;
     let ud = hd;
     let deepest = 0;
     let out = -1;
-    for (let i = 0; i < walls.length; i += 3)
+    for (let i = 0; i < end; i += 3)
       if (walls[i + 2]! < deepest) {
         deepest = walls[i + 2]!;
         out = i;
       }
-    if (!clear(hx, hd)) {
+    if (!clear(walls, end, hx, hd)) {
       let best = -Infinity;
-      for (let i = 0; i < walls.length; i += 3)
-        for (const s of [1, -1]) {
+      for (let i = 0; i < end; i += 3)
+        for (let s = 1; s >= -1; s -= 2) {
           const tx = -walls[i + 1]! * s;
           const td = walls[i]! * s;
           const dot = tx * hx + td * hd;
-          if (dot > best && clear(tx, td)) {
+          if (dot > best && clear(walls, end, tx, td)) {
             best = dot;
             ux = tx;
             ud = td;
@@ -350,17 +407,18 @@ class Soil implements SoilSpace {
       if (best === -Infinity) {
         // a pocket: the direction that leaves the most room after a step of `ahead`, among the walls' ways out and
         // a ring of others
+        // (rare: a closure here costs nothing on the common way)
         let room = -Infinity;
         const tryDir = (tx: number, td: number) => {
           let worst = Infinity;
-          for (let i = 0; i < walls.length; i += 3) worst = Math.min(worst, walls[i + 2]! + ahead * (walls[i]! * tx + walls[i + 1]! * td));
+          for (let i = 0; i < end; i += 3) worst = Math.min(worst, walls[i + 2]! + ahead * (walls[i]! * tx + walls[i + 1]! * td));
           if (worst > room) {
             room = worst;
             ux = tx;
             ud = td;
           }
         };
-        for (let i = 0; i < walls.length; i += 3) tryDir(walls[i]!, walls[i + 1]!);
+        for (let i = 0; i < end; i += 3) tryDir(walls[i]!, walls[i + 1]!);
         for (let k = 0; k < 32; k++) tryDir(Math.cos((k * Math.PI) / 16), Math.sin((k * Math.PI) / 16));
       }
     }
