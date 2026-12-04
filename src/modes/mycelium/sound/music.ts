@@ -9,8 +9,6 @@ import { Composer, bridge } from './composer';
 import type { Handover, Style } from './composer';
 import piano from './piano/piano.json';
 
-const URLS = import.meta.glob<string>('./piano/*.m4a', { eager: true, query: '?url', import: 'default' });
-
 /** the tone set in the lab (scripts/sound/picks.json): the felt's cutoff, the room's share, soft notes' darkness,
  * the hammer's softening and the damper */
 const TONE = { felt: 3200, room: 0.32, dark: 700, attack: 0.006, release: 0.35 };
@@ -59,6 +57,8 @@ export function loadPiano(onProgress?: Progress): Promise<SampleSet> {
 }
 
 function download(): Promise<SampleSet> {
+  // here, not at the top: the tests load this module under bun, which has no import.meta.glob
+  const urls = import.meta.glob<string>('./piano/*.m4a', { eager: true, query: '?url', import: 'default' });
   const decoder = new OfflineAudioContext(2, 1, DECODE_RATE);
   const bytes = async (url: string): Promise<ArrayBuffer> => {
     const res = await fetch(url);
@@ -79,7 +79,7 @@ function download(): Promise<SampleSet> {
     decoder,
     piano.layers.map((l) => ({
       upTo: l.upTo,
-      notes: Object.fromEntries(Object.entries(l.notes).map(([m, f]) => [m, URLS[`./piano/${f}`]!])),
+      notes: Object.fromEntries(Object.entries(l.notes).map(([m, f]) => [m, urls[`./piano/${f}`]!])),
     })),
     piano.gain,
     bytes,
@@ -333,6 +333,9 @@ export class Music {
     // the cancelled notes never sound: no light for them either, and no answer in a bar that won't come
     this.onsets = this.onsets.filter((n) => n.t <= t);
     this.bars = this.bars.filter((b) => b.t0 <= t);
+    // the bar it stops in ends there: a bridge on a beat came while it was still listed as sounding, and an answer
+    // then rolled the old key's chord over the pivot
+    for (const b of this.bars) b.t1 = Math.min(b.t1, at);
     p.sampler.hush(at, ring);
     setTimeout(() => p.out.disconnect(), (at - this.ctx.currentTime + ring + 1) * 1000);
   }
