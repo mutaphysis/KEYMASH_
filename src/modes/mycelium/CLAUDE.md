@@ -302,7 +302,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     from wind.ts, and pairs the stages in `PROGRAMS` (a new program: one entry; one whose stage calls `lit()` goes
     into `LIT`, which also makes its `<name>Weather` variant with `WEATHER` defined: `withWeather(p)` swaps those in,
     and slice.ts draws with them while `weathered(climate)` (night, wet or snow), so a calm forest runs no weather
-    code and its pictures stay byte-identical); `sources()` (the perf harness names draws by them),
+    code and its pictures stay byte-identical; the snow's packs, drawn only while a pack lies, have only the `WEATHER`
+    one); `sources()` (the perf harness names draws by them),
     `await programs(gl, onSwap)`.
   - Pieces: `noise`, `camera`, `blend` (height blend), `hex` (hex tiling); `wind` (the wind's uniforms, filled once
     a frame by `windOf`, and `gustAt(x)`, `windAt(x)`, `swayAt(x, phase)`, `slantAt(x, fall)`: plain floats, any

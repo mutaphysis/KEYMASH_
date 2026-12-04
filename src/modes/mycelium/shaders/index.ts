@@ -25,7 +25,7 @@ const HEAD = [
   ...WIND_DEFINES,
 ];
 
-/** the programs that light surfaces: their fragment stage builds a Surface and calls lit() (env.glsl) */
+/** the programs that light surfaces, calm or not: their fragment stage builds a Surface and calls lit() (env.glsl) */
 const LIT = {
   // layers; the far trunks light their bark as the forest does once their row comes close (far.frag)
   far: ['far.vert', 'far.frag'],
@@ -42,9 +42,6 @@ const LIT = {
   crownFringe: ['crown.vert', 'crown.frag', 'CUTOUT'],
   // falling leaves, one instance each, its quad built in fall.vert (layers/fall.ts)
   fall: ['fall.vert', 'fall.frag'],
-  // the snow lying on the floor, and on the hill (layers/snow.ts)
-  snowpack: ['snowpack.vert', 'snowpack.frag'],
-  snowHill: ['snowpack.vert', 'snowpack.frag', 'HILL'],
 } satisfies ProgramTable;
 type Lit = keyof typeof LIT;
 
@@ -68,6 +65,10 @@ const PROGRAMS = {
   farFloor: ['farfloor.vert', 'farfloor.frag'],
   ...LIT,
   ...WEATHER,
+  // the snow lying on the floor, and on the hill (layers/snow.ts): lit, but only ever with the weather, since it lies
+  // only while there is a pack, and a pack makes the frame weathered (climate.ts)
+  snowpack: ['snowpack.vert', 'snowpack.frag', 'WEATHER'],
+  snowHill: ['snowpack.vert', 'snowpack.frag', 'HILL', 'WEATHER'],
   // the ground fog: a band of the view per veil, at its depth (layers/fog.ts VEILS)
   fog: ['fog.vert', 'fog.frag'],
   // rain: far streaks behind everything; the rest at air.back, air.front and through a journey (layers/rain.ts)

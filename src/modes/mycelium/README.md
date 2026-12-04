@@ -448,7 +448,8 @@ later light takes (the shade map, rays, flecks, glints), and `uFog`. What `lit()
 
 Calm (no night, dry, no snow: `weathered` false) a lit program is the plain product it always was, compiled without
 the weather: each lit program has a `<name>Weather` twin with `WEATHER` defined (`LIT` in `shaders/index.ts`), and a
-slice draws with the twins (`withWeather`) only while the climate brings any. So a calm forest costs nothing more, and
+slice draws with the twins (`withWeather`) only while the climate brings any (the snow's packs lie only then, so they
+are compiled with the weather alone). So a calm forest costs nothing more, and
 its pictures stay byte-identical: the weather's code, even behind a branch never taken, changed how the compiler fused
 the products beside it, and moved a last bit at a pixel here and there.
 
