@@ -16,9 +16,15 @@ piece's bar listed as sounding over a bridge; a new season kept the old song for
 ninth; the loading bar waiting on a manifest's exact size; the far trees' foot blend on every far pixel. What it found
 still open is under Sound, and added to Bugs and Shaders.
 
+Fixed after it (4 Dec): the far leaves on the wind's clock (81adc4a), rain's clock wrapped (d8f52e9), `lifeAt` and
+`lifeStarts` bounded and no longer walking every past life (740fb4d, a5d1fdd, fefe9aa), `heard()` ahead of the audio
+clock (1d7cb82), `onsets` while muted (aaca524), the voices disconnected (4bd4a57), the loading bar's role (36a9cc3).
+"An edit reverted after its preview keeps its forest in front" was traced: it is the design, tested in
+test/director.test.ts ("an edit back to the text shown is no edit"): the next forest is whatever the front row shows.
+
 ## Where to start
 
-1. The open bugs below: the far leaves' clock, times that grow without bound, an edit reverted after its preview.
+1. The leaf prewarm at a journey's start (Animation and time): measure it, it may stall every journey.
 2. Measure the two big unknowns: dropping the `WEATHER` program variants, and a uniform buffer (or a frame stamp) for
    `Shared`.
 3. Split `Canopy` and `ShadeMap` out of `slice.ts`; collapse the depth slots to back / per step / front.
@@ -26,23 +32,11 @@ still open is under Sound, and added to Bugs and Shaders.
 
 ## Bugs
 
-- **Far leaves fall on the wind's clock.** *(checked)* `layers/fall.ts` passes `uTime: c.windTime`, and
-  `fallfar.frag` (`leaves()`) scales the fall by it: far leaves, and those falling through a journey, drop up to about
-  3× faster in a storm, while the near ones (fall.ts) fall in real time. Fall on real time, swing on `uWindTime`
-  (already declared there through air → env → wind).
-- **Times grow without bound.** `clock.time` and `windTime` reach the shaders as float32. Rain's `speed * uRainTime`
-  (`rain.frag`, about 3000 view units/s) stair-steps after an hour or so; flakes, `fallfar` and `env.glsl`'s
-  `uWindTime * 45` later. Only the post seed wraps (`% 1000`, render.ts). Wrap each on the CPU at a period its shader
-  tolerates (rain is chaotic: any period hides the jump). `piano.run` (render.ts, the beads' periods, `uRun` in
-  hyphae.frag) too, slowly: about 1 a second.
-- **An edit reverted after its preview keeps its forest in front.** *(plausible, not traced end to end)* Typed back
-  after `preview` put the edit's forest in the front row but before departure: `wanted` goes back to null, nothing
-  undoes the preview, and the text's next slice is read standing on the edit's trees (director.ts `grow`, render.ts
-  `preview` / `stand`). Remember which `Next` was previewed; mist the row back when it no longer matches.
-- **`lifeAt` can hang.** `undergrowth.ts` `lifeAt`'s `for (;;)` never ends on a NaN or infinite `t` or `delay`, and
-  walks every past life each frame, so it slows as a slice ages. Return null on a non-finite step; jump whole cycles.
-  `lifeStarts` (added for the piano's answers) walks them the same way, for every mushroom every frame (player.ts
-  `blooms()`, which also makes an array, objects and id strings each frame).
+- **Times grow without bound**, past rain's (wrapped, d8f52e9). The rest has no period a wrap would hide (noise in
+  time, hashed cells, per-item frequencies) and float32 holds them for hours; what shows first, by the step float32
+  rounds to at 12 h: the near flakes (1.5 view units), `env.glsl`'s flow on `uWindTime * 45` in a storm (0.5), the
+  beads' `uRun` (0.5), the far leaves (0.2). A fix would be a time per layer restarted where nothing shows it, or
+  the shaders taking a time relative to a slowly moved origin.
 - **No sheath, every rise at 0.** If no root qualifies for a sheath, `spread([])` is all Infinity, `last` 0, and
   every mushroom comes at once (hyphae.ts). "Can't happen", but nothing guards or tests it.
 - **The trunks' textures could leak.** `LayerKind` has no `dispose`, and each kind's `upload()` overwrites its
@@ -55,9 +49,8 @@ still open is under Sound, and added to Bugs and Shaders.
   `draw` skipped (mist ≥ 1).
 - Small: rain's slant eases only while it rains, so rain comes back on a stale one; the debug wind scale is applied
   after `stepWind`, so the wind's clock ignores it; the leaf prewarm runs `windTime` at 1× even in a storm;
-  `Story.follow` tracks frame-rate dependent; `depart()` sets `src`/`slice` before `addSlice` can fail. Two doc
-  comments lost their place: DrawCtx's sits over the `GROW_*` constants (layer.ts), `lifeAt`'s over `lifeStarts`
-  (undergrowth.ts).
+  `Story.follow` tracks frame-rate dependent; `depart()` sets `src`/`slice` before `addSlice` can fail. DrawCtx's doc
+  comment sits over the `GROW_*` constants (layer.ts).
 
 ## Render engine
 
@@ -228,22 +221,11 @@ readers are deterministic (no `Math.random`, Maps and Sets in insertion order).
 The second review's (4 Dec). Shared code imports nothing of the mode's, the composer is deterministic per seed, no NaN
 reaches an AudioParam, and reduced motion stops the hyphae's beat.
 
-- **`heard()` can run ahead of the audio clock** *(plausible)*: sound.ts takes `getOutputTimestamp()`, which is
-  `{0, 0}` before the first rendered block and stands still while the context is suspended (an iOS interruption),
-  plus `performance.now()` since. `lastAnswer` is then set in a future the audio clock reaches only as late as the
-  suspension lasted: no answers till then, and `swell()` reads the wrong time. Use it only while `running` and
-  `performanceTime > 0`, or clamp it to `currentTime`.
-- **`onsets` grows while muted**: only `swell()` trims it, and `ForestSound.light()` returns before calling it when
-  muted, while `tick()` goes on scheduling (10–20 a second). Trim in `tick()` or `note()`.
-- **The voices are never disconnected** *(plausible)*: wind, rain and crickets' `stop()` stop their sources only;
-  panners, filters, twelve delays and the crickets' convolver (its `roomImpulse` made again) stay connected, a new set
-  each RUN. Their gains never reach 0 either (`setTargetAtTime` each frame), so Chrome's silence optimisation never
-  applies: about 40 nodes run on a phone on a calm, dry day. `disconnect()` in `stop()`; set a gain to 0 outright
-  under a threshold.
 - **A bridge into winter's vi°** gets a bare dominant: its root lies outside the new key and is kept, its fifth and
   ninth are filtered out, leaving root and fourth, still logged as "sus4" (composer.ts `bridge`; "C♯sus4 > F♯°").
-- The loading bar keeps `role="progressbar"` at opacity 0: screen readers announce it after loading and in modes that
-  load nothing. Toggle `hidden` with `.on`.
+- The wind's, rain's and crickets' gains never reach 0 (`setTargetAtTime` each frame), so Chrome's silence
+  optimisation never applies: about 40 nodes run on a phone on a calm, dry day. Set a gain to 0 outright under a
+  threshold, if it shows in a profile.
 - In `loadPiano` and `fetchAssets`, a failed fetch sets `loaded = 0` while its siblings in the same `Promise.all` keep
   adding: a retry counts too much (clamped to the total).
 - **The far trees' mesh**: since 7b18d33 a far tree is the forest's 17 × 3 mesh (64 triangles, 2 before). With the
@@ -257,7 +239,6 @@ reaches an AudioParam, and reduced motion stops the hyphae's beat.
 - Soil readers fuzzed: the 200 random texts check only the terrain; roots and hyphae see 15 fixed texts, no lone
   surrogates or NUL, no check that `births`, `rises[].birth` or the hyphae's `pts` stay finite, no slice above 1.
 - A net with no sheath or no spore.
-- `lifeAt` with a huge or non-finite `t`.
 - "the season decides how much fruits" (test/undergrowth.test.ts) takes about 6 s under load, over bun's 5 s default: it
   failed once in a full run (4 Dec). Fewer texts, or a timeout of its own.
 - Journey chains beyond the trunks (`test/world.test.ts` chains 24 for them): timing, finite births.
