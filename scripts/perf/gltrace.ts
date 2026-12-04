@@ -90,6 +90,8 @@ export class GLTrace {
     | 'blendFunc'
     | 'drawArrays'
     | 'drawElements'
+    | 'drawArraysInstanced'
+    | 'drawElementsInstanced'
   >;
   private rawUniform = new Map<string, UniformCall>();
   private shaderType = new WeakMap<WebGLShader, number>();
@@ -127,6 +129,8 @@ export class GLTrace {
       blendFunc: gl.blendFunc.bind(gl),
       drawArrays: gl.drawArrays.bind(gl),
       drawElements: gl.drawElements.bind(gl),
+      drawArraysInstanced: gl.drawArraysInstanced.bind(gl),
+      drawElementsInstanced: gl.drawElementsInstanced.bind(gl),
     });
     const viewport = gl.viewport.bind(gl);
     const g = gl as unknown as Record<string, UniformCall>;
@@ -201,6 +205,10 @@ export class GLTrace {
     };
     gl.drawArrays = (mode, first, count) => this.draw(mode, count, () => raw.drawArrays(mode, first, count));
     gl.drawElements = (mode, count, type, offset) => this.draw(mode, count, () => raw.drawElements(mode, count, type, offset));
+    // an instanced draw counts every instance's vertices (the falling leaves: one instance per leaf)
+    gl.drawArraysInstanced = (mode, first, count, n) => this.draw(mode, count * n, () => raw.drawArraysInstanced(mode, first, count, n));
+    gl.drawElementsInstanced = (mode, count, type, offset, n) =>
+      this.draw(mode, count * n, () => raw.drawElementsInstanced(mode, count, type, offset, n));
   }
 
   /** a new frame: forget the last one's draws */

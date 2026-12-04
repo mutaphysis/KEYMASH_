@@ -40,7 +40,7 @@ const LIT = {
   // slice.ts: a canopy piece's body, and its fringe of hanging leaves cut out at their edges
   crown: ['crown.vert', 'crown.frag'],
   crownFringe: ['crown.vert', 'crown.frag', 'CUTOUT'],
-  // falling leaves, a quad each refilled every frame (layers/fall.ts)
+  // falling leaves, one instance each, its quad built in fall.vert (layers/fall.ts)
   fall: ['fall.vert', 'fall.frag'],
   // the snow lying on the floor, and on the hill (layers/snow.ts)
   snowpack: ['snowpack.vert', 'snowpack.frag'],
@@ -94,12 +94,13 @@ const PROGRAMS = {
   // render.ts
   post: ['screen.vert', 'post.frag'],
   // debug: mesh edges, the far trees' and floors' edges (placed by their rows' depth), the fog veils' bands, the
-  // fireflies' quads, and the full-screen triangle's edges, flat colour
+  // fireflies' quads, the falling leaves' quads, and the full-screen triangle's edges, flat colour
   wire: ['wire.vert', 'wire.frag'],
   wireFar: ['far.vert', 'wire.frag'],
   wireFarFloor: ['farfloor.vert', 'wire.frag'],
   wireFog: ['fog.vert', 'wire.frag'],
   wireFly: ['firefly.vert', 'wire.frag'],
+  wireFall: ['fall.vert', 'wire.frag'],
   wireScreen: ['screen.vert', 'wire.frag'],
 } satisfies ProgramTable;
 

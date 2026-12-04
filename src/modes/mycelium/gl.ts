@@ -13,23 +13,33 @@ export function vertexBuffer(gl: GL, bytes: number): WebGLBuffer {
 /**
  * A vertex array over `vbo`, interleaved floats: attribute i (the shaders' `layout(location = i)`) takes `sizes[i]`
  * of them, one after the other, so a vertex is their sum. `indices` become its element buffer. A wireframe is a second
- * one over the same buffer with line indices (its shader reads location 0 only).
+ * one over the same buffer with line indices (its shader reads location 0 only). `instanced`: the floats are per
+ * instance, and `indices` one instance's corners (its vertex shader builds them from gl_VertexID).
  */
-export function vao(gl: GL, vbo: WebGLBuffer, sizes: readonly number[], indices: Uint16Array): WebGLVertexArrayObject {
+export function vao(gl: GL, vbo: WebGLBuffer, sizes: readonly number[], indices: Uint16Array, instanced = false): WebGLVertexArrayObject {
   const v = gl.createVertexArray()!;
   gl.bindVertexArray(v);
-  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
-  const stride = sizes.reduce((s, n) => s + n, 0) * 4;
-  let at = 0;
-  sizes.forEach((n, i) => {
+  sizes.forEach((_, i) => {
     gl.enableVertexAttribArray(i);
-    gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride, at);
-    at += n * 4;
+    if (instanced) gl.vertexAttribDivisor(i, 1);
   });
+  pointAt(gl, vbo, sizes, 0);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
   gl.bindVertexArray(null);
   return v;
+}
+
+/** points the bound vertex array's attributes (laid out as vao() does) at vertex or instance `first` of `vbo`: WebGL2
+ * has no base instance, so an instanced draw of a later range starts there */
+export function pointAt(gl: GL, vbo: WebGLBuffer, sizes: readonly number[], first: number): void {
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  const stride = sizes.reduce((s, n) => s + n, 0) * 4;
+  let at = first * stride;
+  sizes.forEach((n, i) => {
+    gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride, at);
+    at += n * 4;
+  });
 }
 
 /** a Ribbons' GL side (ribbon.ts): its vertex buffer, a vertex array over it for its triangles and one for its edges

@@ -183,8 +183,9 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
 ## The picture
 
 - `gl.ts` — meshes, target, textures; programs come from `src/engine/gl.ts`. `vertexBuffer()` +
-  `vao(gl, vbo, sizes, indices)`: a mesh's interleaved float layout stated once (a wireframe is a second vao over the
-  same buffer); `ribbonMesh(gl, ribbons, extra)` / `uploadRibbons` a `Ribbons`' buffer, triangle and edge vaos and
+  `vao(gl, vbo, sizes, indices, instanced)`: a mesh's interleaved float layout stated once (a wireframe is a second vao over the
+  same buffer; `instanced`: the floats per instance, `indices` one instance's corners), `pointAt` its attributes at a
+  later vertex or instance; `ribbonMesh(gl, ribbons, extra)` / `uploadRibbons` a `Ribbons`' buffer, triangle and edge vaos and
   what changed of them; the scene target carries a depth buffer.
 - `render.ts` — `ForestRenderer`: what every slice shares.
   - 2D camera `cam` + `zoom`, `pan`, `zoomAt`, `homeY(x)`; the budget-sized scene target (and `aside`, for a forest
@@ -257,8 +258,11 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   - `fall.ts` — `FallKind` (given the buried kind: the ground atlas is its texture; `luma` each sprite's mean
     brightness) at `air.back` (leaves behind the trunks) and `air.front` (the rest): per slice a `Fall` from the
     pieces of layer `SHEDDING` on, its prewarm run `WARM_MS` a frame while the slice is unseen and the rest at its first
-    draw (a journey's next forest: no stall as the flight begins), then stepped in `frame()` with each tree's season now (`treeSeason`), its quads refilled
-    and uploaded at the first draw; `fall.frag` lit as `LEAVES`, eased into lying by `aLie`. At `far` too (`fallFar`) and
+    draw (a journey's next forest: no stall as the flight begins), then stepped in `frame()` with each tree's season now (`treeSeason`); one instance
+    per leaf (`STRIDE` floats: its middle, its two half axes turned, its sprite's corners, its look), refilled after a
+    reset, a warm or a step (nothing while still with reduced motion) and uploaded at the next draw; fall.vert builds
+    the quad's corners from `gl_VertexID`, the front draw's attributes pointed past the back's (`pointAt`: WebGL2 has
+    no base instance); `wireFall` their quads; `fall.frag` lit as `LEAVES`, eased into lying by `aLie`. At `far` too (`fallFar`) and
     in `journey()` (`fallJourney`): `fallfar.frag`'s cell grids of leaves with no forest under them (`FallKind.air()`:
     the sprites, each kind's season, `fallShare`; dropping on the slice's clock as the near ones do, swinging on the
     wind's), so leaves fall on through a journey.
@@ -425,7 +429,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   (gitignored: report.md, result.json, scene + overdraw pictures, `--trace` a Chrome trace).
 - `scripts/perf/gltrace.ts` (`traced()`, `GLTrace`) patches the WebGL2 context the renderer gets: draws grouped by
   program (its name in `PROGRAMS` of `shaders/index.ts`, snake_case: `crown_fringe`; found by the fragment stage's
-  source from `sources()`; buried by `PASS`), `skip`/`only` per group or `group#n`, uniform `overrides` (the `--set`
+  source from `sources()`; buried by `PASS`; an instanced draw counts every instance's vertices), `skip`/`only` per group or `group#n`, uniform `overrides` (the `--set`
   variants), timer queries, and `counting` (each program's vertex shader with a counting fragment shader, additive:
   overdraw).
 - On Apple GPUs timer queries split the render pass (their sum is many times the frame): trust ablate (`skip`) there.

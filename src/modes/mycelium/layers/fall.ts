@@ -1,10 +1,10 @@
-// Falling leaves (fall.ts, mycelium/02-falling-leaves): a quad each, refilled every frame from the simulation, drawn
-// with fall.frag (lit as the crowns' leaves). Those behind the trunks at air.back (behind every tree and canopy piece),
-// the rest at air.front, in front of everything: a near one may pass before the canopy too. They let go of the lower
-// canopy pieces' undersides (slice.ts placePieces), in their tree's kind and its season now (crown.ts treeSeason), on
-// the climate's wind and rain. Leaves with no forest under them (fallfar.frag) fall at `far`, over the far rows, the
-// slice's background, and nearer through a journey (journey()), so they fall on from one forest into the next. With
-// reduced motion they only lie on the floor.
+// Falling leaves (fall.ts, mycelium/02-falling-leaves): one instance each, refilled from the simulation when it moves,
+// its quad built in fall.vert and drawn with fall.frag (lit as the crowns' leaves). Those behind the trunks at air.back
+// (behind every tree and canopy piece), the rest at air.front, in front of everything: a near one may pass before the
+// canopy too. They let go of the lower canopy pieces' undersides (slice.ts placePieces), in their tree's kind and its
+// season now (crown.ts treeSeason), on the climate's wind and rain. Leaves with no forest under them (fallfar.frag)
+// fall at `far`, over the far rows, the slice's background, and nearer through a journey (journey()), so they fall on
+// from one forest into the next. With reduced motion they only lie on the floor.
 import { atlases, frames } from '../assets/manifest.json';
 import { ATLASES } from '../assets';
 import type { Assets } from '../assets';
@@ -15,17 +15,21 @@ import type { FallAir, Leaf, Spawn } from '../fall';
 import { heightAt } from '../ground';
 import type { Ground } from '../ground';
 import type { GL, Values } from '../../../engine/gl';
-import { vao, vertexBuffer } from '../gl';
-import { edges, freeMesh } from '../layer';
+import { pointAt, vao, vertexBuffer } from '../gl';
+import { freeMesh } from '../layer';
 import type { Anchor, Clock, DrawCtx, FrameCtx, Layer, LayerKind, RGBA, WireMaterial } from '../layer';
 import { placePieces } from '../slice';
 import { LEAVES } from '../trees';
 import type { BuriedKind } from './buried';
 
-/** floats per vertex: position, uv, kind, season, alpha, side, haze, sink, brightness, blur, how far it has settled
- * into lying */
-const STRIDE = 13;
-const SIZES = [2, 2, 4, 4, 1];
+/** floats per leaf (an instance): its middle, its half width and half height turned, its sprite's corners in the
+ * atlas, kind, season, alpha, side, haze, sink, brightness, blur, how far it has settled into lying */
+const STRIDE = 19;
+const SIZES = [2, 4, 4, 4, 4, 1];
+/** a quad's corners as fall.vert numbers them (0 top left, 1 top right, 2 bottom left, 3 bottom right): two triangles,
+ * and for the wireframe its edges and a diagonal */
+const TRIS = new Uint16Array([0, 2, 1, 1, 2, 3]);
+const LINES = new Uint16Array([0, 1, 1, 3, 3, 2, 2, 0, 1, 2]);
 /** falling leaves at this share of their library size: the crowns' leaves are LEAF_SCALE, these are nearer the eye */
 const FALL_SCALE = 1.05;
 /** a near leaf, big in front of the eye, is this blurred (a mip bias) */
@@ -115,8 +119,8 @@ class FallLayer implements Layer {
   private spawns: Spawn[] = [];
   /** a new forest: the fall starts over (on the first frame, which knows the climate) */
   private fresh = false;
-  /** four corners per leaf, those behind the trunks first; how many of each; whether the buffer is behind */
-  private verts = new Float32Array(FALL_MAX * 4 * STRIDE);
+  /** a leaf each, those behind the trunks first; how many of each; whether the buffer is behind */
+  private verts = new Float32Array(FALL_MAX * STRIDE);
   private vbo: WebGLBuffer | null = null;
   private mesh: WebGLVertexArrayObject | null = null;
   private wireVao: WebGLVertexArrayObject | null = null;
@@ -125,21 +129,15 @@ class FallLayer implements Layer {
   private dirty = false;
   /** the far leaves' full-screen triangle, while drawn (the legend) */
   private far = 0;
+  /** the floor the leaves fall to, made once (frame() hands it to the fall every frame) */
+  private floor = (x: number) => heightAt(this.ground!, x);
 
   constructor(private kind: FallKind) {}
 
   setup(gl: GL): void {
-    // a quad per leaf (two triangles); corners: top left, top right, bottom left, bottom right
     this.vbo = vertexBuffer(gl, this.verts.byteLength);
-    const idx = new Uint16Array(FALL_MAX * 6);
-    const lines = new Uint16Array(FALL_MAX * 10);
-    for (let i = 0; i < FALL_MAX; i++) {
-      const a = i * 4;
-      idx.set([a, a + 2, a + 1, a + 1, a + 2, a + 3], i * 6);
-      lines.set([a, a + 1, a + 1, a + 3, a + 3, a + 2, a + 2, a, a + 1, a + 2], i * 10);
-    }
-    this.mesh = vao(gl, this.vbo, SIZES, idx);
-    this.wireVao = vao(gl, this.vbo, SIZES, lines);
+    this.mesh = vao(gl, this.vbo, SIZES, TRIS, true);
+    this.wireVao = vao(gl, this.vbo, SIZES, LINES, true);
     this.dirty = true;
   }
 
@@ -164,66 +162,69 @@ class FallLayer implements Layer {
     if (!g) return;
     // the season goes on while the forest stands: each crown's leaves fall in its season now
     for (const s of this.spawns) s.season = treeSeason(f.climate.season, g.trees[s.tree]!);
-    const floor = (x: number) => heightAt(g, x);
     if (this.fresh) {
       this.fresh = false;
       const seed = Math.round(g.drift[0] * 1000 + g.drift[1] * 7919);
       // warmed a few ms a frame while unseen, the rest at its first draw (a journey's next forest is unseen until the
       // handover, seconds later; the first forest draws in this frame)
-      this.fall.reset(this.spawns, seed, f.climate, floor, f.clock.gentle, true);
+      this.fall.reset(this.spawns, seed, f.climate, this.floor, f.clock.gentle, true);
     } else if (!this.fall.ready) this.fall.warm(WARM_MS);
-    else if (!f.clock.gentle) this.fall.step(f.clock.dt, f.climate, floor);
-    if (this.fall.ready) this.quads(g);
+    else if (!f.clock.gentle) this.fall.step(f.clock.dt, f.climate, this.floor);
+    // with reduced motion nothing moves after the reset: nothing to fill or upload
+    else return;
+    if (this.fall.ready) this.quads();
+  }
+
+  /** the leaves, those behind the trunks first */
+  private quads(): void {
+    let o = 0;
+    const leaves = this.fall.leaves;
+    for (const l of leaves) if (!l.front) o = this.put(l, o);
+    this.back = o / STRIDE;
+    for (const l of leaves) if (l.front) o = this.put(l, o);
+    this.front = o / STRIDE - this.back;
+    this.dirty = true;
   }
 
   /**
-   * The leaves' quads, those behind the trunks first: each its sprite at its size, narrowed as it turns about its long
-   * axis (mirrored past edge-on: its back shows), squashed across lying down, turned in the picture's plane. One lying
-   * rides along with the floor.
+   * Leaf l at `o` of the buffer (returns where the next goes): its sprite at its size, narrowed as it turns about its
+   * long axis (mirrored past edge-on: its back shows), squashed across lying down, turned in the picture's plane, as
+   * the two half axes fall.vert builds its corners from.
    */
-  private quads(g: Ground): void {
+  private put(l: Leaf, o: number): number {
     const v = this.verts;
-    let o = 0;
-    const quad = (l: Leaf) => {
-      const sprite = l.frame === 2 ? LEAVES.length : l.kind;
-      const frame = l.frame === 2 ? 0 : l.frame;
-      const f = frames[SPRITES[sprite]![frame]!];
-      const k = f.s * FALL_SCALE * l.size;
-      const turn = showsOf(l);
-      const side = turn < 0 ? -1 : 1;
-      const hx = (f.w / 2) * k * l.squash * side * Math.max(0.08, Math.abs(turn));
-      const hy = (f.h / 2) * k;
-      const y = l.resting ? heightAt(g, l.x) + l.above : l.y;
-      const cos = Math.cos(l.rot);
-      const sin = Math.sin(l.rot);
-      const look = [
-        l.frame === 2 ? -1 : l.kind,
-        l.season,
-        l.alpha,
-        side,
-        l.haze,
-        l.resting ? l.sink : 0,
-        this.kind.luma[sprite]![frame]!,
-        l.near ? NEAR_BLUR : 0,
-        l.resting ? smooth(l.settle) : 0,
-      ];
-      for (let c = 0; c < 4; c++) {
-        const px = c & 1 ? hx : -hx;
-        const py = c < 2 ? hy : -hy;
-        v[o++] = l.x + px * cos - py * sin;
-        v[o++] = y + px * sin + py * cos;
-        v[o++] = (c & 1 ? f.x + f.w : f.x) / ATLAS.w;
-        v[o++] = (c < 2 ? f.y : f.y + f.h) / ATLAS.h;
-        v.set(look, o);
-        o += look.length;
-      }
-    };
-    const leaves = this.fall.leaves;
-    for (const l of leaves) if (!l.front) quad(l);
-    this.back = o / (4 * STRIDE);
-    for (const l of leaves) if (l.front) quad(l);
-    this.front = o / (4 * STRIDE) - this.back;
-    this.dirty = true;
+    const seed = l.frame === 2;
+    const sprite = seed ? LEAVES.length : l.kind;
+    const frame = seed ? 0 : l.frame;
+    const f = frames[SPRITES[sprite]![frame]!];
+    const k = f.s * FALL_SCALE * l.size;
+    const turn = showsOf(l);
+    const side = turn < 0 ? -1 : 1;
+    const hx = (f.w / 2) * k * l.squash * side * Math.max(0.08, Math.abs(turn));
+    const hy = (f.h / 2) * k;
+    const cos = Math.cos(l.rot);
+    const sin = Math.sin(l.rot);
+    // one lying stays where it landed: fall.ts put it on the floor then (l.y), and a slice's floor never moves
+    v[o] = l.x;
+    v[o + 1] = l.y;
+    v[o + 2] = hx * cos;
+    v[o + 3] = hx * sin;
+    v[o + 4] = -hy * sin;
+    v[o + 5] = hy * cos;
+    v[o + 6] = f.x / ATLAS.w;
+    v[o + 7] = f.y / ATLAS.h;
+    v[o + 8] = (f.x + f.w) / ATLAS.w;
+    v[o + 9] = (f.y + f.h) / ATLAS.h;
+    v[o + 10] = seed ? -1 : l.kind;
+    v[o + 11] = l.season;
+    v[o + 12] = l.alpha;
+    v[o + 13] = side;
+    v[o + 14] = l.haze;
+    v[o + 15] = l.resting ? l.sink : 0;
+    v[o + 16] = this.kind.luma[sprite]![frame]!;
+    v[o + 17] = l.near ? NEAR_BLUR : 0;
+    v[o + 18] = l.resting ? smooth(l.settle) : 0;
+    return o + STRIDE;
   }
 
   draw(at: Anchor, ctx: DrawCtx): void {
@@ -239,18 +240,21 @@ class FallLayer implements Layer {
     }
     if (!this.fall.ready && this.ground) {
       this.fall.warm();
-      this.quads(this.ground);
+      this.quads();
     }
-    if (this.dirty && this.vbo) {
+    if (!this.vbo) return;
+    if (this.dirty) {
       this.dirty = false;
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.verts, 0, (this.back + this.front) * 4 * STRIDE);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.verts, 0, (this.back + this.front) * STRIDE);
     }
-    const [count, first] = at === 'air.back' ? [this.back, 0] : [this.front, this.back];
+    const front = at === 'air.front';
+    const count = front ? this.front : this.back;
     if (!count) return;
     ctx.p.fall.use(ctx.common, { uAtlas: this.kind.buried.atlasTex[GROUND_ATLAS]! });
     gl.bindVertexArray(this.mesh);
-    gl.drawElements(gl.TRIANGLES, count * 6, gl.UNSIGNED_SHORT, first * 12);
+    pointAt(gl, this.vbo, SIZES, front ? this.back : 0);
+    gl.drawElementsInstanced(gl.TRIANGLES, TRIS.length, gl.UNSIGNED_SHORT, 0, count);
   }
 
   /** while a journey shows no forest whole: `share` of the leaves a forest's air would hold, over everything, so the
@@ -270,7 +274,13 @@ class FallLayer implements Layer {
     ];
   }
 
+  /** each leaf's quad as lines: fall.vert builds the corners (wire.vert knows no instances) */
   wire(ctx: DrawCtx): void {
-    edges(ctx, this.wireVao, WIRE, 0, (this.back + this.front) * 10);
+    const n = this.back + this.front;
+    if (!n) return;
+    const gl = ctx.gl;
+    ctx.p.wireFall.use(ctx.common, { uColor: WIRE });
+    gl.bindVertexArray(this.wireVao);
+    gl.drawElementsInstanced(gl.LINES, LINES.length, gl.UNSIGNED_SHORT, 0, n);
   }
 }
