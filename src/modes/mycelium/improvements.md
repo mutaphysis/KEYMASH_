@@ -25,11 +25,13 @@ The leaf prewarm stalled every journey's start (Chromium, M4: 90 ms in an autumn
 home): it now runs a few ms a frame while the next forest is unseen.
 Then: the falling leaves one instance each, filled and uploaded only when they move; the plants bent in growth.vert,
 their columns rebuilt only when the season or the ground changes; the scene target cleared at its first draw and its
-depth invalidated; `Slice.far` found once; the snow packs' plain programs, never drawn, gone.
+depth invalidated; `Slice.far` found once; the snow packs' plain programs, never drawn, gone. Then: shared uniforms
+set again only after they were written (a stamp, `touched()`); readGround's allocations in space.ts, roots.ts and
+hyphae.ts (bun 15.6 → 9.1 ms a text, Chromium 14.3 → 12.6, every ground identical).
 
 ## Where to start
 
-1. Measure a uniform buffer (or a frame stamp) for `Shared`.
+1. post at the canvas' full size (below).
 2. Split `Canopy` and `ShadeMap` out of `slice.ts`; collapse the depth slots to back / per step / front.
 3. The journey as one timeline.
 
@@ -65,12 +67,14 @@ depth invalidated; `Slice.far` found once; the snow packs' plain programs, never
   `drawCanopy`, `leaves()`, its legend and wire) and a `ShadeMap` (`LeanPair`, `shadeBox`, `SHADE_*`, `bakeShade`, the
   lean in `frame()`) would leave the slice its orchestration. The shade bake reads `TrunkLayer.verts` through
   `Slice.trunks`: give the trunks layer a `bounds(tree)` instead.
-- **Shared uniforms go up again on every program switch.** *(checked)* `Program.use` (src/engine/gl.ts) walks all ~45
-  `Shared` keys, setting each the program declares (`bindTexture` for samplers) on every `use()`: per slice, per part,
-  twice for the current slice in a journey. A std140 uniform buffer for env, wind, camera and shade, filled once per
-  `look()`, or a frame stamp a program checks first. It would also make "one owner per group" the code's, not a
-  comment's: today `GroundKind` gets `common` in its constructor, layers write through `bind`, the slice and the
-  renderer directly, and render.ts' 45-entry default holds other owners' defaults.
+- **Shared uniforms: the rest.** With the stamp (`touched()`) a program sets them again only after the renderer's
+  frame or a slice's `look()` wrote them: about half of the walk is gone (M4: 0.05–0.09 ms a frame). The other half
+  is each program's first use after a write, whose values did change; only a std140 uniform buffer (or a stamp per
+  group) would save it, about 0.1 ms on the M4. The rule it brings: a shared value a program overrides in `own`, it
+  overrides at every use.
+- **post runs at the canvas' full size** whatever the pixel budget: 0.42–0.49 ms of a ~2.4 ms frame at the phone
+  budget on the M4 (17–22 %), the one cost a lower budget never lowers. Measured once (perf.ts `--pixels 420000`);
+  look at what it does per pixel, or run it at the scene target's size and let the upscale do the rest.
 - **`draw()` mixes three paths** by `part`. `drawBack(ctx, tested)` + `drawFore(ctx)` (`'all'`: the canopy, the back
   tested, the rest; early-z under the leaves kept). The "bind target, viewport, depth off, premultiplied" block is
   written four times (slice.ts, render.ts): one `overlay(gl, target)`.
@@ -117,7 +121,7 @@ depth invalidated; `Slice.far` found once; the snow packs' plain programs, never
   0.95 ns a fragment at home, 1.78 → 0.80 in the soil view; the frame 5.50 → 4.63 ms at home, 4.02 → 2.51 ms in the
   soil view. The soil view's picture byte-identical; home off by at most 2 of 255 on one pixel (the bend summed before
   it is added).
-- **Cheaper:** mossfill does the same as soilTap did, smaller: bake it too; tree.frag's four fbm a pixel on static trees could be baked per tree. The six
+- **Cheaper:** mossfill does the same as soilTap did, smaller: bake it too; tree.frag's four fbm a pixel: measured at the phone budget, 1–2 % of the frame (at most 4), not worth a bake. The six
   `wire*` programs compile for every user: compile them on first debug use. The head forces `highp` everywhere.
 - Nits: `firefly.vert` uses a sin-based `rand`, against noise.glsl's own reason (use `hash12`); `tree.frag` detects
   mirroring per pixel with `dFdx(vUV.x)`, a per-tree uniform would do.
@@ -179,10 +183,8 @@ readers are deterministic (no `Math.random`, Maps and Sets in insertion order).
   (28 texts, Bun on an M4), every forest read identical. The guess was half right: a query walked almost none of
   their pieces (0.09 pieces per query); the time went to map lookups on empty cells (5 a query, 133k a read) and to
   indexing pieces no one asks for. A grid per kind made it slower (two lookups a cell for two kinds).
-- **Allocations in hot paths:** space.ts `steer` a `walls` array per call, a `[1, -1]` per wall, a closure in
-  `around`, and pieces spanning cells pushed as duplicate walls; `nearest` a `Hit` per improvement; hyphae.ts makes
-  every point an 8-float array before `soften`, which maps new ones again. Scratch buffers, a visit stamp, one flat
-  stride-8 buffer.
+- **readGround in V8:** after the allocations (see above) Chromium spends it spread out: the hyphae's main loop, the
+  spread (about 12 %), `births.sort()` (5 %), the `Map` cell grids (8 %). Flat-array grids would be the next step.
 - **The ground → world cycle** exists because `readGround` lives in ground.ts (which imports world.ts, which imports
   ground.ts, as do roots, space, far, ribbon). Move `readGround` and `Ground`'s assembly to world.ts: ground.ts becomes
   a leaf, and the "nothing of ground.ts at the top level" warnings and roots.ts' deferred `START` go.
@@ -199,11 +201,12 @@ readers are deterministic (no `Math.random`, Maps and Sets in insertion order).
   separate chain. A shared `span` / `turn`, one heading convention (depth down), a stride on `Shape.capsules`.
 - `around`'s fallback compares its cell count with `claims.length`, not the pieces (space.ts): a few long chains with
   a big reach walk every piece.
-- **Across engines** *(uncertain)*: roots and hyphae branch on accumulated `Math.sin` / `atan2` / `exp` / `pow`, which
-  V8 and JavaScriptCore needn't round alike: a `?code=` link may grow another net in Safari. One cross-engine snapshot,
-  or say so in the README.
+- **Across engines:** measured (4 Dec, 94 texts and 14 journeys in bun's JavaScriptCore against Chromium's V8): of
+  about 46 M values 6,968 differ, all in the last 1–2 bits (`Math.sin`/`exp` in `heightAt`, `Math.hypot` in buried.ts
+  `reach()`); no branch, count or string differs. hyphae.ts compares `Math.hypot` against thresholds (`FUSE`, `< 80`),
+  so a text could flip one; none did. Not pursued.
 - **A worker** is blocked today: `Ground` holds class instances (`Soil`, `Floor`) and `Floor.raised` closures, which
-  `structuredClone` can't copy. Do the grid and the allocations first; if still too slow, readers returning plain data.
+  `structuredClone` can't copy. The allocations are done; flat grids next, then if still too slow, readers returning plain data.
 
 ## Sound
 
@@ -232,5 +235,7 @@ reaches an AudioParam, and reduced motion stops the hyphae's beat.
   failed once in a full run (4 Dec). Fewer texts, or a timeout of its own.
 - "readGround stays within its budget: 20 ms" took 33–92 ms while perf runs shared the machine (4 Dec): a wall-clock
   budget fails under load. The same for world.test and mycelium.test's 5 s timeouts.
-- perf.ts' header names the sky's target (1/`SKY_DOWN`) as the scene target's size; the groups show the real one.
+- perf.ts takes the first draw into a framebuffer as the scene target (bench.ts `scenario()`), which is now the sky's
+  (1/`SKY_DOWN`): the header shows its size, and the fragments, overdraw and ns/frag columns are 0 for every group.
+  Only ablate is valid until it picks the right one.
 - Journey chains beyond the trunks (`test/world.test.ts` chains 24 for them): timing, finite births.
