@@ -49,6 +49,7 @@ import {
   setClock,
   settled,
   stepClimate,
+  travelClimate,
 } from './climate';
 import type { Air, Climate, ClimateChange, ClimateNow, ClimateRates } from './climate';
 import { windOf } from './wind';
@@ -228,6 +229,9 @@ export class ForestRenderer {
   /** the climate the frame steps toward: the current text's with the debug menu's overrides, made again only when
    * either changes */
   private goalOf = { change: null as ClimateChange | null, text: null as Climate | null, goal: null as Climate | null };
+  /** an edit's journey under way (travel): the text it goes to, the climate as the journey set out, and where the text
+   * starts */
+  private trip: { text: Climate; from: ClimateNow; to: ClimateNow } | null = null;
   /** what the text asks of the climate: the first forest's, then each edit's (Ground.carried false). A journey's next
    * forest reads the climate going on, a snapshot taken seconds before it takes over: as a goal, with the clocks
    * running, that lies in the past, and the climate (only ever running forward) went round a whole day to reach it */
@@ -315,6 +319,7 @@ export class ForestRenderer {
     for (const o of this.slices.filter((o) => o !== s)) this.dropSlice(o);
     // with the debug menu's pins, it starts where they are, not at the text's climate easing over to them
     this.text = g.climate;
+    this.trip = null;
     this.climate = settled(this.goal(g.climate));
   }
 
@@ -354,6 +359,16 @@ export class ForestRenderer {
   /** the debug menu: the kinds of layers by id, in drawing order */
   layerIds(): string[] {
     return this.kinds.map((k) => k.id);
+  }
+
+  /** an edit's journey (director.ts): the climate `share` of the way to where `text` (the edited text's) starts, from
+   * where it was as the journey set out; at 1 it is there, and the text is what the climate follows */
+  travel(text: Climate, share: number): void {
+    if (!this.climate) return;
+    if (this.trip?.text !== text) this.trip = { text, from: structuredClone(this.climate), to: settled(this.goal(text)) };
+    this.text = text;
+    travelClimate(this.climate, this.trip.from, this.trip.to, share);
+    if (share >= 1) this.trip = null;
   }
 
   /** the climate going on, as the next slice of the forest reads it (world.ts ongoing), `seasons` on: the season it
@@ -527,8 +542,9 @@ export class ForestRenderer {
     const climate = this.climate;
     const d = this.debug;
     const g = current.ground;
-    if (!g.carried || !this.text) this.text = g.climate;
-    stepClimate(climate, this.goal(this.text), dt, this.gentle, d.rates ?? CLIMATE_RATES);
+    // (an edit's journey keeps the text it goes to, the forest it leaves still shown)
+    if ((!g.carried || !this.text) && (!this.trip || this.trip.text === g.climate)) this.text = g.climate;
+    stepClimate(climate, this.goal(this.text ?? g.climate), dt, this.gentle, d.rates ?? CLIMATE_RATES);
     if (d.wind !== 1) {
       // after stepClimate, which derives the wind anew each frame: the scale never builds up
       climate.wind.breeze *= d.wind;

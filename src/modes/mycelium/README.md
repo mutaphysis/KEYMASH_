@@ -385,7 +385,9 @@ slice's `hyphae.coverage`, `growth.fruit` and age; past `PREFETCH` it asks for t
 zoom to shed takes longer than its tempo's, its corners no faster than `RISE_MAX`; input is ignored while `travelling`) → `flying` (`addSlice` puts the next in,
 unseen and not growing, taking the far woods over a row on: `onward`; the forest's view scales 1 / (1 − z) about
 the camera, fading over the tempo's `pass`; the far woods come z closer, `forward` → `uForward`; the year moves on `JOURNEY_SEASON` with the rows flown,
-`passYear`, none on an edit's journey; at `HANDOVER` the next slice is
+`passYear`; an edit's journey instead travels the climate, with the rows flown, to where the edited text starts:
+its own time of day, season and weather, and what that weather leaves lying, as a first forest of it starts
+(`travel`, climate.ts `travelClimate`: time only forward, the rain stopping before the snow starts); at `HANDOVER` the next slice is
 `current`, the old dropped, `forward` z − 1, and its forest fades in at 1 / (2 − z) over `handFade`, on into the
 landing, so its trunks come in with the ground) → `landing` (the camera comes down; once the forest is wholly in, the
 row it came as sinks into the mist and goes, `settle`; the new back row comes out of the mist; its clock

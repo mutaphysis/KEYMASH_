@@ -192,7 +192,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     with an opacity); `ready` and the programs (a hot relink re-bakes every slice's shade).
   - The kinds of layers (`kinds`: their pictures as textures; the trunks' kind counts who stands a trunk (each
     slice's trunks and far woods) and frees its textures with the last, so `addTrunks()` before `setGround()`).
-  - The one `ClimateNow` (`settled`, `stepClimate` toward the text's climate (`text`: the first forest's or an edit's; a journey's forest is `carried`, its climate a snapshot of the one going on, never a goal),
+  - The one `ClimateNow` (`settled`, `stepClimate` toward the text's climate (`text`: the first forest's or an edit's; a journey's forest is `carried`, its climate a snapshot of the one going on, never a goal; an edit's journey `travel`s there: `travelClimate` from a copy of the climate as it set out to its text's `settled`, by share of the flight, the text kept while the old forest still shows),
     `airOf`, `litOf` and `windOf` into `common`, the uniforms every program shares: `Shared` in layer.ts, one owner
     per group; written in `frame()` and a slice's `look()`, each ending with `touched(common)`, as a program sets
     them again only then); at `debug.rates ?? CLIMATE_RATES`; `ongoing(seasons)` the climate as a next slice reads it
@@ -360,7 +360,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   (`LIFT`, to `gapNear` inside `bounds`, zoom to `JOURNEY_ZOOM`, each over its own share of the rise: `RISE_LIFT`,
   `RISE_TURN`, `RISE_ZOOM`; the spring's velocity carried on (a Hermite start); `rise` seconds, longer than the tempo's
   to keep the corners under `RISE_MAX`) → `flying` (the forest's view 1 / (1 − z), fading over `Tempo.pass`; the far
-  woods `forward` z; the year `passYear` on by `JOURNEY_SEASON` with the rows flown, none on an edit's journey; at `HANDOVER` the next slice is current, `forward` z − 1, its forest fading in over `handFade`,
+  woods `forward` z; the year `passYear` on by `JOURNEY_SEASON` with the rows flown; an edit's journey `travel`s the climate to its text's start instead (render.ts `trip`, climate.ts `travelClimate`); at `HANDOVER` the next slice is current, `forward` z − 1, its forest fading in over `handFade`,
   on into the landing) → `landing` (down to `homeY`; the arrived row misted (`rowGo`) once the forest is wholly in
   and `settle`d, the new back row out of the mist; `grows` from then). Every duration of a journey is in its `Tempo`
   (`JOURNEY`, an edit's quicker `EDIT_JOURNEY`), picked once when it departs. `travelling`

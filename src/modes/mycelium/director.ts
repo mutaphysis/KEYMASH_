@@ -24,14 +24,17 @@
 //              over Tempo.pass; the far woods come z closer (forward). At HANDOVER the next slice is the one shown: its far
 //              woods (the old ones a row on) take over, its forest fades in over the row that has come to stand there
 //              (Tempo.handFade, on into the landing, so its trunks come in with the ground). Meanwhile the year moves
-//              on by JOURNEY_SEASON (climate.ts; an edit's journey none), eased with the rows flown, so the air and the
-//              leaves turn on the way and the next forest arrives in the season it was read in
+//              on by JOURNEY_SEASON (climate.ts), eased with the rows flown, so the air and the
+//              leaves turn on the way and the next forest arrives in the season it was read in. An edit's journey
+//              instead travels the climate to where its text starts (Forest.travel): its time, season and weather, as
+//              a first forest of it would start
 //   landing    the camera comes down to the next forest's floor; once its forest is wholly in, the row it came as
 //              sinks into the mist and goes (Tempo.rowGo), the new back row comes out of it; then its mycelium grows
 //
 // With reduced motion nothing moves: the next forest fades in over the old one, then the far woods are a row on. A
 // next slice that can't be loaded leaves the forest shown where it is.
 import { JOURNEY_SEASON } from './climate';
+import type { Climate } from './climate';
 import { ramp, smooth, smoothstep } from './ease';
 import { FAR_BACK, FAR_FRONT, FAR_STEP } from './far';
 import { WORLD } from './ground';
@@ -140,6 +143,9 @@ export interface Forest<S extends Shown> {
   preview(s: S, g: Ground): void;
   mist(s: S, depth: number, m: number): void;
   settle(s: S): void;
+  /** an edit's journey: the climate `share` of the way to where `text` starts (the forest lands in its own time,
+   * season and weather) */
+  travel(text: Climate, share: number): void;
   forward: number;
   readonly cam: { x: number; y: number };
   zoom: number;
@@ -193,9 +199,11 @@ export class Director<S extends Shown> {
   private set = [0, 0, 0];
   /** seconds since the next forest took over */
   private handed = 0;
-  /** how far this journey moves the year (seasons), and the share of it passed so far */
+  /** how far this journey moves the year (seasons), and the share of it passed so far; an edit's: the climate its
+   * text starts in, which it travels to instead */
   private seasons = 0;
   private passed = 0;
+  private toward: Climate | null = null;
   /** the slice in which a hand moved the camera: while it is shown the camera is the hand's; the story's springs (the
    * eased shot and its velocity, the camera's velocity: x, y and the zoom's logarithm; null until it starts following);
    * the shot it last followed */
@@ -374,6 +382,7 @@ export class Director<S extends Shown> {
         const share = smooth(k);
         f.passYear(this.seasons * (share - this.passed));
         this.passed = share;
+        if (this.toward) f.travel(this.toward, share);
         if (this.gentle) {
           this.coming!.view.opacity = smooth(k);
           if (k < 1) break;
@@ -505,6 +514,7 @@ export class Director<S extends Shown> {
     this.full = 0;
     this.tempo = quick ? EDIT_JOURNEY : JOURNEY;
     this.seasons = quick ? 0 : JOURNEY_SEASON;
+    this.toward = quick ? n.ground!.climate : null;
     this.passed = 0;
     this.leaving = cur;
     if (this.gentle) {

@@ -714,6 +714,38 @@ export function passYear(now: ClimateNow, seasons: number): void {
   felt(now);
 }
 
+/** an edit's journey (director.ts): the climate `share` of the way from where it was as the journey set out (`from`, a
+ * copy) to where the edited text starts (`to`: settled, what its weather leaves lying already), so the journey lands in
+ * the text's own time, season and weather, as a first forest of it starts (user, 4 Dec: it went on in the session's).
+ * Time only runs forward, the day and the year going round to it; the weather and what it left in between, a fall of
+ * the other kind stopping by halfway before the new one starts. It aims at `to` all the way: nothing re-targets, and at
+ * 1 nothing is left to ease. The wind's clocks run on (stepClimate) */
+export function travelClimate(now: ClimateNow, from: ClimateNow, to: ClimateNow, share: number): void {
+  const k = Math.max(0, Math.min(1, share));
+  now.day = wrap(from.day + wrap(to.day - from.day, 1) * k, 1);
+  now.year = wrap(from.year + wrap(to.year - from.year, 4) * k, 4);
+  now.cold = lerp(from.cold, to.cold, k);
+  const w = now.weather;
+  const [a, b] = [from.weather, to.weather];
+  if (a.snows === b.snows) [w.fall, w.snows] = [lerp(a.fall, b.fall, k), b.snows];
+  else [w.fall, w.snows] = k < 0.5 ? [a.fall * (1 - 2 * k), a.snows] : [b.fall * (2 * k - 1), b.snows];
+  w.cloud = lerp(a.cloud, b.cloud, k);
+  w.storm = lerp(a.storm, b.storm, k);
+  w.fog = lerp(a.fog, b.fog, k);
+  w.mist = lerp(a.mist, b.mist, k);
+  w.dir = lerp(a.dir, b.dir, k);
+  now.wet = lerp(from.wet, to.wet, k);
+  now.soak = lerp(from.soak, to.soak, k);
+  now.pack = lerp(from.pack, to.pack, k);
+  now.aim = { year: to.aim.year, day: to.aim.day, cold: to.aim.cold, weather: { ...to.aim.weather } };
+  now.spell = { ...to.spell };
+  now.spellLeft = Infinity;
+  now.seed = to.seed;
+  now.rng = to.rng;
+  now.easing = false;
+  felt(now);
+}
+
 /** the live climate as a new slice's world reads it: a copy of its state and values, the sky's own (without a push,
  * which only bends the travel); `seasons` on, the season it will arrive in */
 export function climateOf(now: ClimateNow, seasons = 0): Climate {

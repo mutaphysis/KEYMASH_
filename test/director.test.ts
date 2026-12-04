@@ -20,6 +20,7 @@ import { JOURNEY_SEASON } from '../src/modes/mycelium/climate';
 import { FAR_BACK, FAR_FRONT, FAR_STEP } from '../src/modes/mycelium/far';
 import { WORLD } from '../src/modes/mycelium/ground';
 import type { Ground } from '../src/modes/mycelium/ground';
+import type { Climate } from '../src/modes/mycelium/climate';
 import type { SliceView } from '../src/modes/mycelium/slice';
 import type { Stand } from '../src/modes/mycelium/world';
 
@@ -90,6 +91,11 @@ class FakeForest implements Forest<FakeSlice> {
   passYear(seasons: number): void {
     this.year += seasons;
     if (seasons !== 0) this.yearSteps++;
+  }
+  /** an edit's journey: the climate it travels to, and how far, frame by frame */
+  travels: { text: Climate; share: number }[] = [];
+  travel(text: Climate, share: number): void {
+    this.travels.push({ text, share });
   }
   homeY(): number {
     return -0.12 * this.viewH;
@@ -300,6 +306,28 @@ test("an edit's journey leaves the year: its words say the season", async () => 
   until(d, f, () => d.phase === 'landing');
   until(d, f, () => d.phase === 'growing');
   expect(f.year).toBe(0);
+});
+
+test("an edit's journey travels the climate to where its text starts, all the way by the landing; a journey on, none", async () => {
+  const climate = { year: 2 } as Climate;
+  const f = new FakeForest(ground('a0'));
+  const { asked, load } = loader();
+  const d = new Director(f, load, 'a', false);
+  d.edit('b');
+  run(d, f, EDIT_SETTLE + 0.1);
+  asked[0]!.resolve({ name: 'b0', climate } as unknown as Ground);
+  await settle();
+  until(d, f, () => d.phase === 'flying');
+  expect(f.travels).toEqual([]);
+  until(d, f, () => d.phase === 'landing');
+  expect(f.travels.every((t) => t.text === climate)).toBe(true);
+  const shares = f.travels.map((t) => t.share);
+  expect(shares.every((v, i) => i === 0 || v >= shares[i - 1]!)).toBe(true);
+  expect(shares.at(-1)).toBe(1);
+  // the next journey, on through the text's forest: the session's climate goes on
+  const { f: g, d: e } = await ready();
+  until(e, g, () => e.phase === 'growing' && g.current !== g.slices[0]);
+  expect(g.travels).toEqual([]);
 });
 
 test("an edit: nothing is read while the typing goes on; the newest text's own forest takes the front row in the mist, then on", async () => {
