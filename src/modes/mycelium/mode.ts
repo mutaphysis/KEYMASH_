@@ -27,12 +27,13 @@ const count = (part: keyof typeof parts) => (n: number, total: number) => {
   parts[part] = [n, total];
   tell();
 };
-/** a part that failed counts as done: the bar goes, RUN tries again */
+/** a part that is here counts as all there, whatever its bytes added up to (a size in a manifest gone stale would
+ * keep the bar up for good); one that failed too: the bar goes, RUN tries again */
 const settle = (part: keyof typeof parts) => () => count(part)(parts[part][1]!, parts[part][1]!);
 void fetchAssets(count('pictures'))
-  .catch(settle('pictures'))
+  .then(settle('pictures'), settle('pictures'))
   .then(() => loadPiano(count('piano')))
-  .catch(settle('piano'));
+  .then(settle('piano'), settle('piano'));
 // the wind's, the rain's and the crickets' textures are made, not fetched: in a quiet moment while the user types,
 // not as the forest starts
 const idle = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200));
