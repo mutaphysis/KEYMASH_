@@ -1,9 +1,11 @@
 // MYCELIUM_'s Music on a stand-in context with a clock the test moves: what it schedules and keeps listed when one
-// piece hands over to the next. What it sounds like is the sound lab's (scripts/sound/lab).
+// piece hands over to the next, and the time the forest reads as heard. What it sounds like is the sound lab's
+// (scripts/sound/lab).
 import { expect, test } from 'bun:test';
 import { Music, answerPitches } from '../src/modes/mycelium/sound/music';
 import { Composer, MOODS } from '../src/modes/mycelium/sound/composer';
 import type { Style } from '../src/modes/mycelium/sound/composer';
+import { heard } from '../src/modes/mycelium/sound/sound';
 import { fakeAudio, fakeBuffer } from './fakeaudio';
 
 function music() {
@@ -54,4 +56,24 @@ test('a mushroom’s answer never puts a half step over the chord’s root (the 
     }
   // the case is there to be tested: winter's diminished vi, Christmas's altered chords
   expect(flat9).toBeGreaterThan(0);
+});
+
+test('heard: never ahead of the audio clock, the output timestamp trusted only while the context runs and has rendered', () => {
+  const now = performance.now();
+  const at = (state: AudioContextState, contextTime: number, performanceTime: number) =>
+    heard({
+      state,
+      currentTime: 10,
+      outputLatency: 0.05,
+      getOutputTimestamp: () => ({ contextTime, performanceTime }),
+    } as unknown as AudioContext);
+  // suspended a while ago: the timestamp stood still while performance.now() went on
+  expect(at('suspended', 10, now / 2)).toBeCloseTo(9.95);
+  // nothing rendered yet: {0, 0}
+  expect(at('running', 0, 0)).toBeCloseTo(9.95);
+  // an old timestamp, the context running: still not past currentTime
+  expect(at('running', 10, now / 2)).toBe(10);
+  // running: the timestamp moved on by the time since it was taken
+  expect(at('running', 9.9, now - 20)).toBeGreaterThan(9.9);
+  expect(at('running', 9.9, now - 20)).toBeLessThan(10);
 });

@@ -123,23 +123,15 @@ export class ForestSound {
       this.answered.clear();
       this.answeredIn = seed;
     }
-    const heard = this.heard(c.ctx);
+    const now = heard(c.ctx);
     for (const b of l.blooms) {
       if (b.in <= 0 || b.in > ANSWER_AHEAD || this.answered.has(b.id)) continue;
       this.answered.add(b.id);
-      const at = heard + b.in;
+      const at = now + b.in;
       if (at - this.lastAnswer < ANSWER_GAP) continue;
       this.lastAnswer = at;
       c.music.answer(at);
     }
-  }
-
-  /** the audio clock's time at the speakers now: the output timestamp's, moved on by the time since it was taken */
-  private heard(ctx: AudioContext): number {
-    const ts = ctx.getOutputTimestamp?.();
-    return ts?.contextTime !== undefined && ts.performanceTime !== undefined
-      ? ts.contextTime + (performance.now() - ts.performanceTime) / 1000
-      : ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);
   }
 
   /** the piano as light, as it is heard now, into `out` (zero while stopped): its notes' swell, all and per band, as
@@ -152,7 +144,7 @@ export class ForestSound {
       return;
     }
     const b = this.bands;
-    c.music.swell(this.heard(c.ctx), b);
+    c.music.swell(heard(c.ctx), b);
     const k = Math.min(1, c.music.level.gain.value / MUSIC);
     out.beat = b[3]! * k;
     for (let i = 0; i < 3; i++) out.bands[i] = b[i]! * k;
@@ -213,4 +205,18 @@ export class ForestSound {
     this.c = { ctx, bus, hush, open, buried, nature, music: new Music(ctx, hush), wind: null, rain: null, crickets: null };
     return this.c;
   }
+}
+
+/** the audio clock's time at the speakers now: the output timestamp's, moved on by the time since it was taken. Only
+ * while the context runs and has rendered: before its first block the timestamp is 0, and while suspended it stands
+ * still as performance.now() goes on, running ahead of the clock (an answer then waited as long as the suspension
+ * lasted). Never past currentTime: nothing later has been played. */
+export function heard(ctx: AudioContext): number {
+  const ts = ctx.state === 'running' ? ctx.getOutputTimestamp?.() : undefined;
+  const taken = ts?.performanceTime ?? 0;
+  const at =
+    ts?.contextTime !== undefined && taken > 0
+      ? ts.contextTime + (performance.now() - taken) / 1000
+      : ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);
+  return Math.min(at, ctx.currentTime);
 }
