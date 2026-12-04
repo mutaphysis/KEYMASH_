@@ -186,7 +186,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   `vao(gl, vbo, sizes, indices, instanced)`: a mesh's interleaved float layout stated once (a wireframe is a second vao over the
   same buffer; `instanced`: the floats per instance, `indices` one instance's corners), `pointAt` its attributes at a
   later vertex or instance; `ribbonMesh(gl, ribbons, extra)` / `uploadRibbons` a `Ribbons`' buffer, triangle and edge vaos and
-  what changed of them; the scene target carries a depth buffer.
+  what changed of them; the scene target carries a depth buffer; `clearTarget` the bound one's colour and depth.
 - `render.ts` — `ForestRenderer`: what every slice shares.
   - 2D camera `cam` + `zoom`, `pan`, `zoomAt`, `homeY(x)`; the budget-sized scene target (and `aside`, for a forest
     with an opacity); `ready` and the programs (a hot relink re-bakes every slice's shade).
@@ -216,13 +216,15 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     `'hyphae.coverage'`, for whatever decides to move on); its forest's `view` (`SliceView`: scale about a focus,
     offset, opacity); `look()` turns it into `uCam`, the identity exactly the camera; `split` while a journey moves
     it; `far` its far woods' layer (`FarLayer`: `woods`, `set()`, `mist` by row depth).
-  - `draw(base, climate, into, part)`: `'all'` its layers' `prepare` first (their own targets), then it binds `into`;
+  - `draw(base, climate, into, part, clear)`: `'all'` its layers' `prepare` first (their own targets), then it binds
+    `into` (and with `clear` clears its colour and depth: render.ts passes it for a target's first draw of the frame,
+    so a tiled GPU loads nothing of the last frame, and after the prepare, so the clear isn't a pass of its own);
     `'back'` the prepare and the `BACK` anchors only (as the camera is), `'fore'` the canopy and the rest. Each slice
     (or forest) is drawn after a depth clear, so slices never compare depths. render.ts draws whole slices, or while
     split the current slice's `back` then every `fore`, one with an opacity through its own target and `fade`, the
     far floors reaching to the view's bottom (`uReach`). Then, while split and no forest is whole, `drawJourney(…,
     share)`: each layer's `journey()` (the session's weather, which mustn't fade with the forest it fell on), through
-    the camera as it is, over everything.
+    the camera as it is, over everything. Before post the targets' depth is invalidated (not stored).
 - `layer.ts` — `ANCHORS`: sky, far, ridge, floor.back, ground, soil.voids/roots/fungi, air.back, the tree anchors per
   tree in the forest's order (behind / trunk / front, at the trunk's depth), floor.front, soil.front, air.front, each
   documented. `Clock`, `Shared`, `DrawCtx` (gl, programs, common, clock, climate, ground, view, `at(anchor, tree)`,

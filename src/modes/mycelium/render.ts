@@ -52,7 +52,7 @@ import {
 } from './climate';
 import type { Air, Climate, ClimateChange, ClimateNow, ClimateRates } from './climate';
 import { windOf } from './wind';
-import { freeTarget, target } from './gl';
+import { clearTarget, freeTarget, target } from './gl';
 import type { Target } from './gl';
 import type { GL } from '../../engine/gl';
 import { programs, withWeather } from './shaders';
@@ -551,7 +551,11 @@ export class ForestRenderer {
     const draws: [Slice, Part][] = split
       ? [[current, 'back'], ...this.slices.map((sl): [Slice, Part] => [sl, 'fore'])]
       : this.slices.map((sl) => [sl, 'all']);
+    // every target is cleared before its first draw, colour and depth: a tiled GPU would load last frame's from
+    // memory otherwise. The slice clears it, after the sky it prepares in a target of its own (cleared before that,
+    // the clear would be a pass of its own, stored and loaded back)
     let aside = false;
+    let fresh = true;
     for (const [sl, part] of draws) {
       const opacity = part === 'back' ? 1 : sl.view.opacity;
       if (opacity <= 0) continue;
@@ -559,13 +563,17 @@ export class ForestRenderer {
       if (opacity < 1) {
         into = this.aside = this.sized(gl, this.aside);
         aside = true;
-        gl.bindFramebuffer(gl.FRAMEBUFFER, into.fbo);
-        gl.clearColor(0, 0, 0, 0);
-        gl.clear(gl.COLOR_BUFFER_BIT);
       }
-      sl.draw(b, climate, into, part);
-      if (into === t) continue;
+      sl.draw(b, climate, into, part, into !== t || fresh);
+      if (into === t) {
+        fresh = false;
+        continue;
+      }
+      // its depth isn't needed again: not stored
+      gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
       gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
+      if (fresh) clearTarget(gl);
+      fresh = false;
       gl.viewport(0, 0, t.w, t.h);
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);
@@ -584,6 +592,11 @@ export class ForestRenderer {
       freeTarget(gl, this.aside);
       this.aside = null;
     }
+
+    // nothing needs the scene's depth now: not stored. Nothing drawn at all: cleared still
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
+    if (fresh) clearTarget(gl);
+    gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
 
     // post: onto the canvas
     gl.disable(gl.BLEND);

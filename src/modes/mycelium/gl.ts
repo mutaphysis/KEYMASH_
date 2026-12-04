@@ -106,6 +106,13 @@ export function target(gl: GL, w: number, h: number): Target {
   return { fbo, tex, depth, w, h };
 }
 
+/** the bound target cleared, colour and depth (the depth mask on, as a depth clear needs) */
+export function clearTarget(gl: GL): void {
+  gl.clearColor(0, 0, 0, 0);
+  gl.depthMask(true);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+}
+
 export function freeTarget(gl: GL, t: Target): void {
   gl.deleteFramebuffer(t.fbo);
   gl.deleteTexture(t.tex);

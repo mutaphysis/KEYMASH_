@@ -22,7 +22,7 @@ import { FLECKS, partOf } from './world';
 import { Story, sightsOf } from './story';
 import { CALM, weathered } from './climate';
 import type { ClimateNow, RGB } from './climate';
-import { texture, vao, vertexBuffer } from './gl';
+import { clearTarget, texture, vao, vertexBuffer } from './gl';
 import type { Target } from './gl';
 import type { GL, Program } from '../../engine/gl';
 import type { Programs } from './shaders';
@@ -716,12 +716,15 @@ export class Slice {
    * prepared and the layers at BACK, nothing to test against. Its forest (through `view`): the canopy and every other
    * layer, over what the target holds.
    */
-  draw(base: View, climate: ClimateNow, into: Target, part: Part = 'all'): void {
+  draw(base: View, climate: ClimateNow, into: Target, part: Part = 'all', clear = false): void {
     const gl = this.stage.gl;
     const ctx = this.look(base, climate, part === 'back' ? STILL : this.view);
     if (part !== 'fore') for (const l of this.layers) l.prepare?.(ctx);
     gl.bindFramebuffer(gl.FRAMEBUFFER, into.fbo);
     gl.viewport(0, 0, into.w, into.h);
+    // `into` new this frame (render.ts), cleared here, after the prepare: its depth too, so the depth clear below
+    // isn't needed
+    if (clear) clearTarget(gl);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     let last: Layer | null = null;
@@ -734,7 +737,7 @@ export class Slice {
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LESS);
     gl.depthMask(true);
-    gl.clear(gl.DEPTH_BUFFER_BIT);
+    if (!clear) gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.disable(gl.BLEND);
     if (!this.stage.hidden.has('canopy')) this.drawCanopy(ctx);
     gl.depthMask(false);
