@@ -3,7 +3,8 @@
 // mushrooms where the mycelium comes up under the moss (hyphae.ts: rises). A mushroom comes up once the strand under
 // it has reached the moss, opens, stands, rots and comes back somewhere near: the net fruiting. Pure and DOM-free:
 // where everything stands is read once per slice (world.ts: PLANTS, MUSHROOMS); how it sways, how far it has browned
-// with the season and where a mushroom is in its life are worked out each frame (layers/growth.ts, lifeAt).
+// with the season and where a mushroom is in its life are worked out as it is drawn (layers/growth.ts, growth.vert,
+// lifeAt).
 import { frames, sequences } from './assets/manifest.json';
 import { ramp } from './ease';
 import { heightAt, ridgeAt } from './ground';

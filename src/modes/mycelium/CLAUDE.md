@@ -282,9 +282,11 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     clock (`uRainTime`) wraps every `RAIN_WRAP` s so float32 keeps the fast streaks smooth (the wrap re-seeds them:
     reads as more rain); the curtains' slow noise keeps the whole clock (`uCurtainTime`).
   - `growth.ts` — `GrowthKind` (the `GROWTH` atlases): the plants at `floor.back`, the mushrooms at `floor.front`
-    (each `deep` in the moss, cut below a ragged line `SHROOM_COVER` over its foot: `aCut`). Per frame (`frame()`) a
-    column of `ROWS` rows per plant and mushroom rebuilt on the CPU (`swayAt` bend, live browning, `lifeAt`),
-    uploaded at the first of its two draws; reports `'growth.fruit'`.
+    (each `deep` in the moss, cut below a ragged line `SHROOM_COVER` over its foot: `aCut`). A column of `ROWS` rows
+    per plant and mushroom laid at rest on the CPU, bent in growth.vert (wind.glsl `swayAt`; `aSway` where it
+    stands, its phase, its reach, its height; `aTilt`): the plants' (browning, `summerShows`) only when the ground,
+    `browned` or `summerShows` changed (`plantsFor`), the mushrooms' (`lifeAt`) every `frame()`; uploaded at the
+    first of its two draws, the plants only after a rebuild; reports `'growth.fruit'`.
   - `curve.ts` the strip-along-a-curve mesh helpers, `picture.ts` `meanColor` (each band of a picture measured once)
     and `gain`.
 - `shaders/` — one GLSL piece per file, `#include`d and compiled by `src/engine/shaders.ts`.
