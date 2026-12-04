@@ -354,7 +354,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     `wireFar` / `wireFarFloor` the far trees' and floors' edges.
 - `director.ts` — `Director`: moves the forest on (README "The forest moves on", "The director"): watches the current
   slice's `hyphae.coverage`, `growth.fruit` and age, reads the next slice at `PREFETCH` standing on the front far row
-  (`forest.stand`), moves on when whole and fruited for `FULL_DWELL` and shown `STAY` or at `moveOn()` (Space); an `edit()` is
+  (`forest.stand`), moves on when whole and fruited for `FULL_DWELL`, shown `STAY` and its story `done` (unless a hand has the camera), or at `moveOn()` (Space); an `edit()` is
   read on its own and takes the front row in the mist (`EDIT_MIST`, `preview`) first. While `growing` the camera
   follows the current slice's `story` (`Shown.story`, a `CameraStory`: story.ts) on two critically damped springs one
   after the other (`CAM_SPRING`: the shot eased, the camera following it: no cut, no kink at a turn), x, y and the
@@ -379,7 +379,13 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   within `FOLLOW_R` of where it looks, `FOLLOW_ZOOM`) → `net` (the grown net's middle, `NET_ZOOM`, `NET_DEEPEN`
   deeper; `NET_LEAST` s at least, `NET_HOLD` without a bloom) → `bloom` (a mushroom coming up from `BLOOM_FROM` to
   `BLOOM_TILL`, nearest the net's middle, else the latest after the follow shot; `BLOOM_LEAD` before it, through its
-  `GROW`) → `tour` (mushrooms up by then and the floor's plants, nearest next, `TOUR_APART` apart and `TOUR_EDGE` off the world's sides, back and forth from the bloom's, `TOUR_HOLD` each).
+  `GROW`) → its `finale` of `FINALES` (picked by `Sights.pick`, world.ts `FINALE` on its own stream; one the forest has
+  nothing for left out; `new Story(sights, finale)` forces one, for tests): `tour` (mushrooms up by then and the
+  floor's plants, nearest next, `TOUR_APART` apart and `TOUR_EDGE` off the world's sides, back and forth from the
+  bloom's, `TOUR_HOLD` each), `trees` (`TREES_ZOOM`, tree to tree), `treasure` (the `TREASURE_STOPS` biggest of at
+  least `TREASURE_MIN` reach, zoom `TREASURE_FIT` / reach within `TREASURE_ZOOM`, pushing in), `web` (`WEB_ZOOM` over
+  the whole net's middle, drifting); stops back and forth by `backAndForth`, kept apart by `spaced`. `done(age)`: its
+  `FINALE_LEAST` shown; the director's `CameraStory.done` holds the journey for it (not once a hand has the camera).
   `slice.ts` makes one per slice (`story`). `test/story.test.ts` (four forests).
 - `ease.ts` — the one easing the mode's animations share: `smooth(k)`, `smoothstep(a, b, x)`, `ramp(t, start, dur)`
   (eased, clamped). The director's journey, a mushroom's frames (`lifeAt`) and a tree's season use it; a new

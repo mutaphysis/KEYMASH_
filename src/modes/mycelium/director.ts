@@ -94,6 +94,9 @@ export const RISE_MAX = 1;
 /** a slice's camera story (story.ts): the shot at an age of the slice */
 export interface CameraStory {
   at(age: number): Shot;
+  /** whether it has had its say (its finale shown long enough): the journey waits for it while the story has the
+   * camera */
+  done?(age: number): boolean;
 }
 
 /** what the director needs of a slice: its forest's view, its clock and whether it runs, what its layers report, its
@@ -485,7 +488,9 @@ export class Director<S extends Shown> {
       }
     } else this.mist = Math.max(0, this.mist - step);
     f.mist(cur, FAR_FRONT, this.mist);
-    const go = quick || this.asked || (this.full >= FULL_DWELL && cur.clock.age >= STAY);
+    // the story's finale its time, while it has the camera (not with reduced motion, not once a hand has it)
+    const told = this.gentle || cur === this.heldIn || (cur.story?.done?.(cur.clock.age) ?? true);
+    const go = quick || this.asked || (this.full >= FULL_DWELL && cur.clock.age >= STAY && told);
     if (go && n && this.front === n && this.mist === 0) this.depart(cur, n, quick);
   }
 

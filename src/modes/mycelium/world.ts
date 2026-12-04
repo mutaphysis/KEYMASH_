@@ -279,8 +279,16 @@ export const MUSHROOMS: Feature<Shroom[]> = {
   read: (w) => readShrooms(w.stream('mushrooms'), w.get(HYPHAE).rises, w.climate.season, w.surface, WORLD.x0, WORLD.x1),
 };
 
+/** how the camera's story ends this forest (story.ts FINALES): a pick 0 … 1 on its own stream, so a forest's is the
+ * same every time and the next slice's likely another */
+export const FINALE: Feature<number> = {
+  id: 'finale',
+  stage: 'fauna',
+  read: (w) => w.stream('finale')(),
+};
+
 /** every feature of the forest, in the order they run within their stage */
-export const FEATURES: readonly Feature[] = [TREES, CROWN, FLECKS, FAR, PLANTS, CLIMATE, BURIED, ROOTS, HYPHAE, MUSHROOMS];
+export const FEATURES: readonly Feature[] = [TREES, CROWN, FLECKS, FAR, PLANTS, CLIMATE, BURIED, ROOTS, HYPHAE, MUSHROOMS, FINALE];
 
 /** features in the order they run, checked: ids unique, every `after` known and run earlier */
 function plan(features: readonly Feature[]): Feature[] {

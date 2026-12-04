@@ -65,7 +65,17 @@ const CROWNS: Record<Season, { leafy: number; dry: number; whistle: number }> = 
 /** the music's level per shot of the camera's story: close to the hyphae underground it plays softly, it opens up
  * when the mushroom comes up and above ground. On a journey a bridge plays (composer.ts), and the next forest's piece
  * comes in softly as it lands */
-const SHOT_LEVEL: Record<string, number> = { follow: 0.6, net: 0.75, bloom: 1, tour: 1, hand: 1, still: 1 };
+const SHOT_LEVEL: Record<string, number> = {
+  follow: 0.6,
+  net: 0.75,
+  bloom: 1,
+  tour: 1,
+  trees: 1,
+  treasure: 0.9,
+  web: 1,
+  hand: 1,
+  still: 1,
+};
 const PHASE_LEVEL: Record<Phase, number> = { growing: 1, rising: 1, flying: 1, landing: 0.7 };
 /** a mushroom coming up in view: the music leans in over the seconds before (LEAN louder at most) and settles after */
 const LEAN = 0.2;

@@ -218,8 +218,20 @@ The whole text seeds the ground. The same text always gives the same ground; any
 story until a hand moves it (a drag, the wheel, a pinch: then it is the hand's until the next forest): close up on one
 of the spores, then along the hyphae as they grow (12 s), zoomed out over the net as it reaches and joins the trees'
 roots, panning slowly deeper, then up and in, above ground, to a mushroom just before it comes up (one from 21 s on,
-the nearest to the net's middle), staying while it grows, then a tour above ground from mushroom to mushroom and the
-plants, each held 6 s, back and forth and clear of the world's sides (it got stuck against them), until the journey; the next forest tells it again. It glides from shot to shot on two springs
+the nearest to the net's middle), staying while it grows, then one of four finales until the journey (user, 4 Dec: so
+trips differ), picked per forest on its own stream (world.ts `FINALE`: the same forest always ends the same way, the
+next slice likely another; one the forest has nothing for is left out):
+  - **tour**: above ground from mushroom to mushroom and the plants, each held 6 s, back and forth and clear of the
+    world's sides (it got stuck against them);
+  - **trees**: zoomed out wide (0.6) over the floor, three or four trees in view, from tree to tree, 9 s each;
+  - **treasure**: under the floor, from one of the four biggest buried pieces in reach to the next (a chest, a pot, a
+    sword, a lantern, a geode: none under 40 units' reach, a small gem is a speck even at the closest zoom), each
+    filling about a third of the view, pushing in a little over its 6 s;
+  - **web**: zoomed out wide (0.6) over the whole net's middle, drifting 150 units either way over 48 s, so its threads
+    can be watched answering the piano.
+
+The director waits for a finale's while before it moves on (`Story.done`: trees 18 s, the treasure 6 s a stop for
+three stops, the web 24 s; the tour none, as before), unless a hand has the camera. The next forest tells it again. It glides from shot to shot on two springs
 one after the other (`CAM_SPRING`), so a new shot is never a cut and a turn never a kink. A long way (across the world
 to the first spore, after a journey) it takes zoomed out: out first, over, and in only once close (`PAN_REACH`,
 `PAN_OUT`), so the picture never rushes past; and no shot moves faster than `PAN_MAX` of the view's shorter side a

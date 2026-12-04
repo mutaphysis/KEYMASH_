@@ -195,6 +195,28 @@ test('moves on once the net is whole for FULL_DWELL and the slice shown STAY', a
   expect(FULL_DWELL).toBeLessThan(STAY);
 });
 
+test('waits for the story to have its say (its finale its while), unless a hand has the camera', async () => {
+  for (const hand of [false, true]) {
+    const f = new FakeForest(ground('a0'));
+    const { asked, load } = loader();
+    const d = new Director(f, load, 'a', false);
+    let told = false;
+    f.current!.story = { at: () => SHOT, done: () => told };
+    f.current!.metrics.set('hyphae.coverage', 1);
+    run(d, f, 0.05);
+    asked[0]!.resolve(ground('a1'));
+    await settle();
+    if (hand) d.hand();
+    run(d, f, STAY + FULL_DWELL);
+    // with the hand the journey is on (whatever part of it by now), without it the story still tells
+    expect(d.phase === 'growing').toBe(!hand);
+    if (hand) continue;
+    told = true;
+    run(d, f, 0.1);
+    expect(d.phase).toBe('rising');
+  }
+});
+
 test('waits for the mushrooms: FULL_DWELL counts from when the net is whole and has fruited', async () => {
   const f = new FakeForest(ground('a0'));
   const { asked, load } = loader();
