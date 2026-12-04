@@ -1,24 +1,24 @@
 # MYCELIUM_ — improvements found in review
 
-A read-only review of the mode on `main` at 86c29d2 (3 Dec), in five parts: the render core, the shaders, the layers,
+A read-only review of the mode (3 Dec), in five parts: the render core, the shaders, the layers,
 the animation and time, the readers and the world. Findings marked *(checked)* were confirmed in the code after the
 review; the rest are the reviewers' readings, each named by file and function so it can be found again. Nothing here
 was measured unless it says so: run `bun scripts/perf.ts --label before`, change, `--compare before` first.
 
-Fixed since (cbf403f, c450310, 5202969): the far woods narrowing to 5–8 trunks for good; `far.frag` lighting rows
+Fixed since: the far woods narrowing to 5–8 trunks for good; `far.frag` lighting rows
 at rest, where none of it shows; derivatives after a discard in `roots.frag` and `flakes.frag`. Then the soil's
 index (see Readers and world).
 
-A second review (4 Dec) read what came after, up to a96c247: the sound (composer, music, sampler, wind, rain,
-crickets), the far trees on the forest's mesh, the soil bend, the space grid, the hyphae on the piano. Fixed then
-(d44707d, bc583f2, 916608f, 6279266, f867420, f1459e5): a note scheduled ahead choked by one struck before it; the old
+A second review (4 Dec) read what came after: the sound (composer, music, sampler, wind, rain,
+crickets), the far trees on the forest's mesh, the soil bend, the space grid, the hyphae on the piano. Fixed then:
+a note scheduled ahead choked by one struck before it; the old
 piece's bar listed as sounding over a bridge; a new season kept the old song for three phrases; the answer's grating
 ninth; the loading bar waiting on a manifest's exact size; the far trees' foot blend on every far pixel. What it found
 still open is under Sound, and added to Bugs and Shaders.
 
-Fixed after it (4 Dec): the far leaves on the wind's clock (81adc4a), rain's clock wrapped (d8f52e9), `lifeAt` and
-`lifeStarts` bounded and no longer walking every past life (740fb4d, a5d1fdd, fefe9aa), `heard()` ahead of the audio
-clock (1d7cb82), `onsets` while muted (aaca524), the voices disconnected (4bd4a57), the loading bar's role (36a9cc3).
+Fixed after it (4 Dec): the far leaves on the wind's clock, rain's clock wrapped, `lifeAt` and
+`lifeStarts` bounded and no longer walking every past life, `heard()` ahead of the audio
+clock, `onsets` while muted, the voices disconnected, the loading bar's role.
 "An edit reverted after its preview keeps its forest in front" was traced: it is the design, tested in
 test/director.test.ts ("an edit back to the text shown is no edit"): the next forest is whatever the front row shows.
 The leaf prewarm stalled every journey's start (Chromium, M4: 90 ms in an autumn storm, 56 in a gusty autumn, 13 at
@@ -33,7 +33,7 @@ home): it now runs a few ms a frame while the next forest is unseen.
 
 ## Bugs
 
-- **Times grow without bound**, past rain's (wrapped, d8f52e9). The rest has no period a wrap would hide (noise in
+- **Times grow without bound**, past rain's (wrapped). The rest has no period a wrap would hide (noise in
   time, hashed cells, per-item frequencies) and float32 holds them for hours; what shows first, by the step float32
   rounds to at 12 h: the near flakes (1.5 view units), `env.glsl`'s flow on `uWindTime * 45` in a storm (0.5), the
   beads' `uRun` (0.5), the far leaves (0.2). A fix would be a time per layer restarted where nothing shows it, or
@@ -226,8 +226,8 @@ reaches an AudioParam, and reduced motion stops the hyphae's beat.
   threshold, if it shows in a profile.
 - In `loadPiano` and `fetchAssets`, a failed fetch sets `loaded = 0` while its siblings in the same `Promise.all` keep
   adding: a retry counts too much (clamped to the total).
-- **The far trees' mesh**: since 7b18d33 a far tree is the forest's 17 × 3 mesh (64 triangles, 2 before). With the
-  foot blend branched (f1459e5) home is still 0.39 ms over before (perf.ts, M4: far 0.29 → 0.43 ms); wide is as
+- **The far trees' mesh**: a far tree is the forest's 17 × 3 mesh (64 triangles, 2 before). With the
+  foot blend branched home is still 0.39 ms over before (perf.ts, M4: far 0.29 → 0.43 ms); wide is as
   before. Fewer columns for rows at rest (they never bend much at that size) if it matters.
 - Tests worth adding: a bridge with Christmas on either side, a beat handover with a stretch, a vi° landing.
   `test/fakeaudio.ts` drives `Music` and the `Sampler` on a clock the test moves.
