@@ -130,6 +130,8 @@ export function cricketTextures(): AudioBuffer[] {
 export class CricketVoice {
   private crickets: { src: AudioBufferSourceNode; g: GainNode; level: number; singing: boolean; until: number }[];
   private out: GainNode;
+  /** every node it made, let go of when it stops (a new voice comes each RUN, its room made again) */
+  private nodes: AudioNode[] = [];
   private r = rng(29);
 
   constructor(
@@ -137,22 +139,26 @@ export class CricketVoice {
     out: AudioNode,
   ) {
     const tex = cricketTextures();
-    this.out = ctx.createGain();
+    const keep = <T extends AudioNode>(n: T): T => {
+      this.nodes.push(n);
+      return n;
+    };
+    this.out = keep(ctx.createGain());
     this.out.gain.value = 0;
     this.out.connect(out);
-    const room = ctx.createConvolver();
+    const room = keep(ctx.createConvolver());
     room.buffer = roomImpulse(ctx, AIR, 7);
-    const wet = ctx.createGain();
+    const wet = keep(ctx.createGain());
     wet.gain.value = ROOM;
     room.connect(wet).connect(this.out);
     const t = ctx.currentTime;
     this.crickets = FIELD.map((c, i) => {
-      const src = ctx.createBufferSource();
+      const src = keep(ctx.createBufferSource());
       src.buffer = tex[i]!;
       src.loop = true;
-      const g = ctx.createGain();
+      const g = keep(ctx.createGain());
       g.gain.value = 0;
-      const pan = ctx.createStereoPanner();
+      const pan = keep(ctx.createStereoPanner());
       pan.pan.value = c.pan;
       src.connect(g).connect(pan);
       pan.connect(this.out);
@@ -182,7 +188,9 @@ export class CricketVoice {
     }
   }
 
+  /** stops at once, its graph let go of (sound.ts fades the bus out first) */
   stop(): void {
     for (const c of this.crickets) c.src.stop();
+    for (const n of this.nodes) n.disconnect();
   }
 }

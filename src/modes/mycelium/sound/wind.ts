@@ -159,6 +159,8 @@ export class WindVoice {
   private sides: { green: [GainNode, GainNode]; dry: [GainNode, GainNode] }[];
   private whistles: { o: OscillatorNode; g: GainNode; base: number }[];
   private srcs: AudioScheduledSourceNode[] = [];
+  /** every node it made, let go of when it stops (a new voice comes each RUN) */
+  private nodes: AudioNode[] = [];
   private lastT = 0;
   private r = rng(7);
   private creakAt = 0;
@@ -167,8 +169,12 @@ export class WindVoice {
     readonly ctx: BaseAudioContext,
     readonly out: AudioNode,
   ) {
+    const keep = <T extends AudioNode>(n: T): T => {
+      this.nodes.push(n);
+      return n;
+    };
     const loop = (b: AudioBuffer, rate = 1) => {
-      const s = ctx.createBufferSource();
+      const s = keep(ctx.createBufferSource());
       s.buffer = b;
       s.loop = true;
       s.playbackRate.value = rate;
@@ -177,12 +183,12 @@ export class WindVoice {
       return s;
     };
     const gain = (v: number) => {
-      const g = ctx.createGain();
+      const g = keep(ctx.createGain());
       g.gain.value = v;
       return g;
     };
     const filter = (type: BiquadFilterType, f: number, q: number) => {
-      const b = ctx.createBiquadFilter();
+      const b = keep(ctx.createBiquadFilter());
       b.type = type;
       b.frequency.value = f;
       b.Q.value = q;
@@ -198,7 +204,7 @@ export class WindVoice {
 
     // the rustles, one pair per side
     this.sides = [-0.75, 0.75].map((p, i) => {
-      const pan = ctx.createStereoPanner();
+      const pan = keep(ctx.createStereoPanner());
       pan.pan.value = p;
       pan.connect(out);
       const layer = (b: AudioBuffer) => {
@@ -215,7 +221,7 @@ export class WindVoice {
 
     // whistles: two thin tones, each wobbling on its own slow noise
     this.whistles = [880, 1320].map((base, i) => {
-      const o = ctx.createOscillator();
+      const o = keep(ctx.createOscillator());
       o.type = 'sine';
       o.frequency.value = base;
       const wob = gain(base * 0.02);
@@ -224,7 +230,7 @@ export class WindVoice {
         .connect(wob)
         .connect(o.frequency);
       const g = gain(0);
-      const pan = ctx.createStereoPanner();
+      const pan = keep(ctx.createStereoPanner());
       pan.pan.value = i ? 0.5 : -0.4;
       o.connect(g).connect(pan).connect(out);
       o.start();
@@ -320,7 +326,9 @@ export class WindVoice {
     o.onended = () => pan.disconnect();
   }
 
+  /** stops at once, its graph let go of (sound.ts fades the bus out first) */
   stop(): void {
     for (const s of this.srcs) s.stop();
+    for (const n of this.nodes) n.disconnect();
   }
 }

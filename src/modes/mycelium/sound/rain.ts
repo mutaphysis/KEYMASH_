@@ -157,6 +157,8 @@ export class RainVoice {
   private ceiling: BiquadFilterNode;
   private drops: GainNode;
   private srcs: AudioScheduledSourceNode[] = [];
+  /** every node it made, let go of when it stops (a new voice comes each RUN) */
+  private nodes: AudioNode[] = [];
   private r = rng(13);
   private lastT = 0;
 
@@ -165,8 +167,12 @@ export class RainVoice {
     readonly out: AudioNode,
   ) {
     const tex = rainTextures();
+    const keep = <T extends AudioNode>(n: T): T => {
+      this.nodes.push(n);
+      return n;
+    };
     const loop = (b: AudioBuffer) => {
-      const s = ctx.createBufferSource();
+      const s = keep(ctx.createBufferSource());
       s.buffer = b;
       s.loop = true;
       s.start(0, Math.random() * b.duration);
@@ -174,19 +180,19 @@ export class RainVoice {
       return s;
     };
     const gain = (v = 0) => {
-      const g = ctx.createGain();
+      const g = keep(ctx.createGain());
       g.gain.value = v;
       return g;
     };
     const filter = (type: BiquadFilterType, f: number, q = 0.7) => {
-      const b = ctx.createBiquadFilter();
+      const b = keep(ctx.createBiquadFilter());
       b.type = type;
       b.frequency.value = f;
       b.Q.value = q;
       return b;
     };
     const panner = (p: number) => {
-      const s = ctx.createStereoPanner();
+      const s = keep(ctx.createStereoPanner());
       s.pan.value = p;
       return s;
     };
@@ -218,7 +224,7 @@ export class RainVoice {
       const pan = panner(side ? 1 : -1);
       pan.connect(out);
       for (const [ms, level] of taps) {
-        const d = ctx.createDelay(0.2);
+        const d = keep(ctx.createDelay(0.2));
         d.delayTime.value = ms / 1000;
         echoIn.connect(d).connect(gain(level)).connect(pan);
       }
@@ -292,7 +298,9 @@ export class RainVoice {
     s.onended = () => pan.disconnect();
   }
 
+  /** stops at once, its graph let go of (sound.ts fades the bus out first) */
   stop(): void {
     for (const s of this.srcs) s.stop();
+    for (const n of this.nodes) n.disconnect();
   }
 }
