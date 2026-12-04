@@ -117,6 +117,9 @@ export interface ModeCode {
   status(src: string): Status;
   player(audio: AudioEngine, host: PlayerHost): ModePlayer;
   drawer?(ctx: DrawerContext): DrawerSection[];
+  /** false: no code view under the stage, which then takes the whole play pane (MYCELIUM_: the text is read once, as a
+   * whole, so there is nothing to follow along) */
+  codeview?: false;
   /** a second view the header opens (PETRI_'s lab) */
   view?: ModeView;
   /** what the mode downloads as it opens (MYCELIUM_'s pictures and piano): `listen` hears the bytes so far and of all

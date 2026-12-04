@@ -209,7 +209,8 @@ in every language.
      it free of anything heavy.
    - `mode.ts` exporting `mode: ModeCode`: demos, key bar symbols, typing sound, status line,
      a `Backdrop` for the editor and a `ModePlayer` for the stage (`#stage`, `#hud`, `#log`,
-     `#boot`, `#codeview`). This and everything it imports become the mode's own chunk.
+     `#boot`, `#codeview`; `codeview: false` hides the code view, the stage takes its room). This and everything
+     it imports become the mode's own chunk.
 
    Read the text with `lex()` (`src/lang/lexer.ts`), place keys with `keyInfo()`, seed with
    `hash()` / `mulberry32()`, play `Sound`s through the shared `AudioEngine`; everything else

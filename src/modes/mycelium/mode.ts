@@ -49,6 +49,7 @@ export const mode: ModeCode = {
   typing: 'lounge',
   demos: DEMOS,
   keys: [],
+  codeview: false,
   sheet: SHEET,
   backdrop: () => new Spores(),
   status(src) {

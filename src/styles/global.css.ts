@@ -369,6 +369,10 @@ globalStyle('#app.split #btn-stop', { display: 'none' });
 globalStyle('#app.split #codeview', { paddingBottom: '40%', fontSize: 17 });
 globalStyle('#app.split #controls button', { height: 64 });
 globalStyle('#code', { '@media': { '(min-width: 800px)': { fontSize: 22 } } });
+
+// ---------- a mode without a code view (ModeCode.codeview false): the stage takes the whole play pane ----------
+globalStyle('#app.nocode #codeview', { display: 'none' });
+globalStyle('#app.nocode #stageWrap', { flex: 1, borderBottom: 0 });
 globalStyle('.logo', { '@media': { '(min-width: 800px)': { fontSize: 30 } } });
 
 // ---------- stage only (⛶): just the picture; real fullscreen on top where the browser allows it ----------

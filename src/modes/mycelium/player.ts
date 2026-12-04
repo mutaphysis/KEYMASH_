@@ -39,7 +39,6 @@ const BLOOM_MARGIN = 80;
 
 export class ForestPlayer implements ModePlayer {
   wrap = $('stageWrap');
-  codeview = $('codeview');
   hud = $('hud');
   logEl = $('log');
   boot = $('boot');
@@ -136,8 +135,6 @@ export class ForestPlayer implements ModePlayer {
     this.canvas.classList.add('on');
     this.debug?.show(true);
     this.fit();
-    this.codeview.textContent = src;
-    this.codeview.scrollTop = 0;
     this.logEl.textContent = ''; // another mode's notes
     this.hud.textContent = '';
     const boot = this.boot;
@@ -211,9 +208,6 @@ export class ForestPlayer implements ModePlayer {
   hotSwap(src: string): void {
     if (!this.running || src === this.src) return;
     this.src = src;
-    const top = this.codeview.scrollTop;
-    this.codeview.textContent = src;
-    this.codeview.scrollTop = top;
     // the edited text's forest comes through the fog (the director: the newest edit wins once the typing pauses; a
     // failed download brings the forest shown back, the next edit tries again)
     this.director?.edit(src);

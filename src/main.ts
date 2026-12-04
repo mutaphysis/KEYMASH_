@@ -251,6 +251,7 @@ function applyMode(m: ModeDef, c: ModeCode): void {
   armUndo(false);
   audio.typingStyle = c.typing;
   $('idle-run').textContent = c.runHint;
+  app.classList.toggle('nocode', c.codeview === false);
   const draft = store.draft();
   editor.value = draft !== null ? draft : c.demos[0]!.src;
   showLoading(c);
