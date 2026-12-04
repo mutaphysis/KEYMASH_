@@ -140,6 +140,19 @@ const ANSWER_ROLL = 0.09;
 const ANSWER_VEL = 0.26;
 const ANSWER_HOLD = 2.5;
 
+/** a mushroom's answer to a chord's tones (root, third, fifth, seventh, ninth: Bar.tones): its fifth, root, third and
+ * ninth rising from ANSWER_FROM; the seventh for a ninth a half step over the root, which grates (as the left hand
+ * voices it: composer.ts voicing) */
+export function answerPitches(tones: readonly number[]): number[] {
+  const flat9 = (((tones[4]! - tones[0]!) % 12) + 12) % 12 === 1;
+  let m = ANSWER_FROM - 1;
+  return [2, 0, 1, flat9 ? 3 : 4].map((k) => {
+    const pc = tones[k]! % 12;
+    m += 1 + ((((pc - m - 1) % 12) + 12) % 12);
+    return m;
+  });
+}
+
 export class Music {
   /** the music's level (the mood's), into the felt and the room */
   readonly level: GainNode;
@@ -284,13 +297,9 @@ export class Music {
     const p = this.piece;
     const bar = this.bars.find((b) => b.t0 <= t && t < b.t1);
     if (!p || !bar) return;
-    // fifth, root, third, ninth, rising from ANSWER_FROM
-    let m = ANSWER_FROM - 1;
-    [2, 0, 1, 4].forEach((k, i) => {
-      const pc = bar.tones[k]! % 12;
-      m += 1 + ((((pc - m - 1) % 12) + 12) % 12);
-      this.note(p.sampler, t + ANSWER_ROLL * i, m, ANSWER_HOLD - ANSWER_ROLL * i, ANSWER_VEL - 0.02 * i, 'rh');
-    });
+    answerPitches(bar.tones).forEach((m, i) =>
+      this.note(p.sampler, t + ANSWER_ROLL * i, m, ANSWER_HOLD - ANSWER_ROLL * i, ANSWER_VEL - 0.02 * i, 'rh'),
+    );
   }
 
   /** the tempo playing (bpm), or null while no piece is */
