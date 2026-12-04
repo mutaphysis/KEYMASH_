@@ -1,5 +1,5 @@
 // MYCELIUM_ play mode: reads the ground from the text, draws it on its own WebGL canvas (the shared #stage already
-// has a 2D context), and lets the camera be dragged (or scrolled) around the forest floor. The director moves the
+// has a 2D context), and lets the camera be dragged around the forest floor and zoomed with the wheel. The director moves the
 // forest on to its next slice once the mycelium has filled it, and to an edited text's forest, through the fog; this
 // reads those slices for it and fetches their trunks.
 import type { AudioEngine } from '../../engine/audio';
@@ -28,6 +28,10 @@ import { readWords } from './lexicon';
 const PER_M = 375;
 /** how fast a flung camera slows down: its speed keeps this share per second */
 const GLIDE = 0.04;
+/** how much a wheel's pixel zooms (the zoom's logarithm): a mouse wheel's notch (about 100) some 18 %; a trackpad
+ * pinch's (ctrl held) comes in small steps */
+const WHEEL_ZOOM = 0.002;
+const PINCH_ZOOM = 0.01;
 /** the mushrooms the sound hears: coming up within this many seconds either way of now, this far (view units) past
  * the view's sides */
 const BLOOM_SPAN = [-3, 3.5] as const;
@@ -89,9 +93,10 @@ export class ForestPlayer implements ModePlayer {
         // from now on the camera is the hand's, not the story's (until the next slice)
         this.director?.hand();
         const k = e.deltaMode === 1 ? 16 : 1; // lines → pixels
-        // a trackpad pinch arrives as a wheel with ctrl held
-        if (e.ctrlKey) this.r.zoomAt(Math.exp(-e.deltaY * k * 0.01), e.offsetX, e.offsetY);
-        else this.r.pan(-e.deltaX * k, -e.deltaY * k);
+        // the wheel zooms about the pointer (user, 4 Dec: it panned); a trackpad pinch arrives as a wheel with ctrl
+        // held, in smaller steps; a sideways scroll still pans
+        this.r.zoomAt(Math.exp(-e.deltaY * k * (e.ctrlKey ? PINCH_ZOOM : WHEEL_ZOOM)), e.offsetX, e.offsetY);
+        if (e.deltaX) this.r.pan(-e.deltaX * k, 0);
         this.vx = this.vy = 0;
       },
       { passive: false },

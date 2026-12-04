@@ -185,7 +185,7 @@ The whole text seeds the ground. The same text always gives the same ground; any
   that has been shedding a while. With reduced motion they only lie on the floor.
 
 **The camera tells the story** (`story.ts`, user, 2 Dec). While a forest grows, the camera follows its mushrooms'
-story until a hand moves it (a drag, a scroll, a pinch: then it is the hand's until the next forest): close up on one
+story until a hand moves it (a drag, the wheel, a pinch: then it is the hand's until the next forest): close up on one
 of the spores, then along the hyphae as they grow (12 s), zoomed out over the net as it reaches and joins the trees'
 roots, panning slowly deeper, then up and in, above ground, to a mushroom just before it comes up (one from 21 s on,
 the nearest to the net's middle), staying while it grows, then a tour above ground from mushroom to mushroom and the
@@ -220,8 +220,8 @@ The clock stops the day, the weather's spells, or what the weather leaves (wet, 
 its own, and lets the seasons run on a clock of their own too (three minutes a season); the wind's breeze and gusts scale; each kind of layer and the canopy can be turned off; the wireframe and its
 legend, a journey now, and the live climate read out (with the frame rate).
 
-Drag (or scroll) to look around, the camera moves left, right, up and down; pinch (or ctrl + scroll, a trackpad pinch)
-zooms between twice as far and four times as close.
+Drag to look around, the camera moves left, right, up and down; the wheel or a pinch zooms about the pointer, between
+twice as far and four times as close (a sideways scroll pans).
 
 ## World and space
 

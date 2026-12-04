@@ -351,7 +351,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   follows the current slice's `story` (`Shown.story`, a `CameraStory`: story.ts) on two critically damped springs one
   after the other (`CAM_SPRING`: the shot eased, the camera following it: no cut, no kink at a turn), x, y and the
   zoom's logarithm (`ZOOM_SPRING`; a long pan zoomed out: the zoom aims no further in than keeps the shot within
-  `PAN_REACH` view heights, `PAN_OUT` at most, the pan held back by `PAN_HOLD` while the zoom is further in), until `hand()` (the player, on a drag, scroll or pinch: the hand's until the next slice); none
+  `PAN_REACH` view heights, `PAN_OUT` at most, the pan held back by `PAN_HOLD` while the zoom is further in), until `hand()` (the player, on a drag, wheel or pinch: the hand's until the next slice); none
   with reduced motion; `shot` names what the camera does (the debug menu). Phases `growing` → `rising`
   (`LIFT`, to `gapNear`, zoom to `JOURNEY_ZOOM`, each over its own share of the rise: `RISE_LIFT`, `RISE_TURN`,
   `RISE_ZOOM`) → `flying` (the forest's view 1 / (1 − z), fading over `PASS`; the far
@@ -372,7 +372,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
 - `ease.ts` — the one easing the mode's animations share: `smooth(k)`, `smoothstep(a, b, x)`, `ramp(t, start, dur)`
   (eased, clamped). The director's journey, a mushroom's frames (`lifeAt`) and a tree's season use it; a new
   animation does too, with its timings named, not inline.
-- `player.ts` — drag/scroll pans, pinch/ctrl+scroll zooms (not while the director travels; one that moves the camera
+- `player.ts` — drag pans, the wheel and pinch zoom (a sideways scroll pans) (not while the director travels; one that moves the camera
   hands it over: `director.hand()`); starts the first slice
   once its trunks are here, then steps the director each frame and loads slices for it (`readGround` with the
   climate going on and the `stand`, `fetchTrunks`); in dev builds the debug menu (`debug.ts`, loaded by a dynamic import there only).
