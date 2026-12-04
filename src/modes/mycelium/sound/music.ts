@@ -326,6 +326,8 @@ export class Music {
       this.bars.push({ t0: t, t1: p.next, spb, tones, chord, index, section, beats, carol });
       while (this.bars.length && this.bars[0]!.t1 < now - 1) this.bars.shift();
     }
+    // swell() trims them too, but nothing calls it while muted: a second's slack, as heard lies a little behind now
+    while (this.onsets.length && this.onsets[0]!.t < now - SWELL_KEEP - 1) this.onsets.shift();
   }
 
   /** the piece playing ends: the pianist stops, what sounds rings out; nothing new until play() */

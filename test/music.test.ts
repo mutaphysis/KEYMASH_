@@ -58,6 +58,17 @@ test('a mushroom’s answer never puts a half step over the chord’s root (the 
   expect(flat9).toBeGreaterThan(0);
 });
 
+test('the notes listed for the light stay few while nothing asks for it (muted: swell() is never called)', () => {
+  const { m, clock } = music();
+  m.play(1, 'summer', 0);
+  for (let t = 0; t < 600; t += 0.5) {
+    clock.currentTime = t;
+    m.tick();
+  }
+  // a few seconds' notes: what is scheduled ahead and what swell() still reads
+  expect((m as unknown as { onsets: unknown[] }).onsets.length).toBeLessThan(200);
+});
+
 test('heard: never ahead of the audio clock, the output timestamp trusted only while the context runs and has rendered', () => {
   const now = performance.now();
   const at = (state: AudioContextState, contextTime: number, performanceTime: number) =>
