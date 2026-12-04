@@ -277,7 +277,9 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     in rain, faint in snow.
   - `rain.ts` — `RainKind` at `sky` (far streaks, `rainFar`), `air.back` (streaks into the moss, drips, veil) and
     `air.front` (the nearest streaks, splashes): rain.frag, `uPart` the pass; the slant `slantAt` at `FALL`, eased
-    once a frame; `journey()` draws the streaks and veil on no floor while a journey shows no forest whole.
+    once a frame; `journey()` draws the streaks and veil on no floor while a journey shows no forest whole. The drops'
+    clock (`uRainTime`) wraps every `RAIN_WRAP` s so float32 keeps the fast streaks smooth (the wrap re-seeds them:
+    reads as more rain); the curtains' slow noise keeps the whole clock (`uCurtainTime`).
   - `growth.ts` — `GrowthKind` (the `GROWTH` atlases): the plants at `floor.back`, the mushrooms at `floor.front`
     (each `deep` in the moss, cut below a ragged line `SHROOM_COVER` over its foot: `aCut`). Per frame (`frame()`) a
     column of `ROWS` rows per plant and mushroom rebuilt on the CPU (`swayAt` bend, live browning, `lifeAt`),

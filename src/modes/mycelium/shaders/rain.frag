@@ -19,10 +19,11 @@
 in vec2 vScreen;
 in vec2 vWorld;
 
-uniform float uRain;     // how hard it rains now: 0 … 1
-uniform float uSlant;    // the wind's slant: view units right per unit down
-uniform float uRainTime; // seconds (0 with reduced motion: the rain stands still)
-uniform float uMoving;   // 0 with reduced motion: no drips, no splashes
+uniform float uRain;        // how hard it rains now: 0 … 1
+uniform float uSlant;       // the wind's slant: view units right per unit down
+uniform float uRainTime;    // the drops' seconds, wrapped (layers/rain.ts RAIN_WRAP; 0 with reduced motion: still)
+uniform float uCurtainTime; // the curtains' seconds, whole: their noise would jump at a wrap (0 with reduced motion)
+uniform float uMoving;      // 0 with reduced motion: no drips, no splashes
 #ifndef FAR
 uniform int uPart;
 #endif
@@ -42,7 +43,7 @@ vec3 dropLight() {
 /** how dense the rain is here and now: curtains a few metres across, carried by the breeze, the gusts */
 float curtain(vec2 p) {
   float x = p.x + uSlant * p.y - uWindDrift;
-  return clamp(0.35 + 1.1 * fbm(vec2(x / 900.0, uRainTime * 0.04 + 3.0)), 0.0, 1.3);
+  return clamp(0.35 + 1.1 * fbm(vec2(x / 900.0, uCurtainTime * 0.04 + 3.0)), 0.0, 1.3);
 }
 
 /**

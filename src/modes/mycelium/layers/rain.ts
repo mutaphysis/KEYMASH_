@@ -15,6 +15,11 @@ const FALL = 500;
 /** how quickly the slant follows the wind (seconds): the streaks are sheared by it all the way up the view, so a
  * sudden change would slide them sideways */
 const SLANT_TIME = 1.5;
+/** the drops' clock wraps every this many seconds (uRainTime). The streaks move about 3000 view units a second: on a
+ * clock of an hour, float32 rounds where they are to a view unit, and they stair-step. The wrap moves every drop
+ * somewhere new at once, which reads as more rain; the curtains, slow noise that would jump, keep the whole clock
+ * (uCurtainTime) */
+const RAIN_WRAP = 600;
 /** uPart: rain.frag's passes */
 const BACK = 0;
 const FRONT = 1;
@@ -67,7 +72,14 @@ class RainLayer implements Layer {
       const k = Number.isNaN(this.slant) || clock.gentle ? 1 : 1 - Math.exp(-clock.dt / SLANT_TIME);
       this.slant = k === 1 ? wind : this.slant + (wind - this.slant) * k;
     }
-    const own = { uRain: c.rain * share, uSlant: this.slant, uRainTime: clock.gentle ? 0 : clock.time, uMoving: clock.gentle ? 0 : 1 };
+    const time = clock.gentle ? 0 : clock.time;
+    const own = {
+      uRain: c.rain * share,
+      uSlant: this.slant,
+      uRainTime: time % RAIN_WRAP,
+      uCurtainTime: time,
+      uMoving: clock.gentle ? 0 : 1,
+    };
     program.use(ctx.common, part < 0 ? own : { ...own, uPart: part });
     ctx.gl.bindVertexArray(ctx.empty);
     ctx.gl.drawArrays(ctx.gl.TRIANGLES, 0, 3);
