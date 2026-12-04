@@ -102,8 +102,8 @@ as it is now: the system share sheet where there is one, else the link is copied
 
 ### Side by side & live coding
 On wide screens (iPad landscape, desktop) editor and stage sit side by side.
-While a program runs, every edit is hot-swapped into it ~0.6 s after you stop
-typing — the clock, the picture and the sound keep going.
+While a program runs, every edit is hot-swapped into it 1 s after you stop
+typing — the clock, the picture and the sound keep going. MASH types its whole mash first and goes in once.
 
 ### Fullscreen
 **The fullscreen button** in the stage's top right corner hides everything but the picture and, where the

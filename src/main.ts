@@ -140,6 +140,17 @@ function status(src: string): void {
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined, swapTimer: ReturnType<typeof setTimeout> | undefined;
 const state = { playing: false };
+/** live coding: how long the typing must pause before an edit goes into the running program (650 ms let a slow
+ * typist, or a paw, send half a text: MYCELIUM_ flies to a forest per text) */
+const SWAP_PAUSE = 1000;
+/** how many paw mashes are typing themselves in (MASH): their text goes in once, whole, when the last is done */
+let mashing = 0;
+/** in split view, the edited text into the running program once the typing pauses */
+function swapSoon(): void {
+  clearTimeout(swapTimer);
+  if (!state.playing || !isSplit() || mashing) return;
+  swapTimer = setTimeout(() => P().hotSwap(editor.value), SWAP_PAUSE);
+}
 const editor = new Editor({
   onChange: (v) => {
     if (v && clearBtn.classList.contains('undo')) armUndo(false);
@@ -147,10 +158,7 @@ const editor = new Editor({
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => store.setDraft(v), 400);
     // live coding: in split view, edits go straight into the running program
-    if (state.playing && isSplit()) {
-      clearTimeout(swapTimer);
-      swapTimer = setTimeout(() => P().hotSwap(editor.value), 650);
-    }
+    swapSoon();
   },
   onType: (ch, inputType) => {
     // laid-back sounds while typing, pitched by where the key sits
@@ -406,8 +414,13 @@ $('btn-mash').addEventListener('click', () => {
   // type it in, one paw press at a time
   const chars = Array.from(sep + add);
   let i = 0;
+  mashing++;
   const tick = () => {
-    if (i >= chars.length) return;
+    if (i >= chars.length) {
+      mashing--;
+      swapSoon();
+      return;
+    }
     const n = 1 + ((Math.random() * 3) | 0);
     const chunk = chars.slice(i, i + n).join('');
     i += n;
