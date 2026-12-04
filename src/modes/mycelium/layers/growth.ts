@@ -27,6 +27,8 @@ const ROWS = 6;
 const STRIDE = 19;
 const SIZES = [2, 2, 2, 1, 1, 1, 4, 1, 4, 1];
 const SPRITES = PLANTS_MAX + SHROOMS_MAX;
+/** a picture's page by its atlas: 0 the plants, 1 and 2 the mushrooms (growth.frag picks the texture by it) */
+const PAGE = Object.fromEntries(GROWTH.map((k, i) => [k, i])) as Record<GrowthKey, number>;
 /** how far a plant's foot stands below the curve, into the moss (view units, give or take a third): its stems vanish
  * among the tufts instead of standing on top of them. On the hill, whose moss is drawn before them, a plant's foot
  * fades out instead (growth.frag) */
@@ -151,7 +153,7 @@ class GrowthLayer implements Layer {
         const foot = p.hill ? ridgeAt(g, p.x) - HILL_SINK : heightAt(g, p.x) - PLANT_SINK * (0.7 + 0.6 * (p.phase / 6.3));
         const wither = Math.min(1, p.turns * brown);
         const lk = p.hill ? look(HILL_LIGHT, wither, HILL_HAZE, alpha) : look(1, wither, 0, alpha);
-        o = this.sprite(p.frame, p.frame, 0, p.x, foot, p.scale, p.flip, p.tilt, p.sway * WIND_BEND, p.phase, 0, lk, NO_CUT, o);
+        o = this.sprite(p.frame, p.frame, 0, p.x, foot, p.scale, p.flip, p.tilt, p.sway * WIND_BEND, p.phase, lk, NO_CUT, o);
       }
       this.plantFloats = o;
       this.plants = o / (ROWS * 2 * STRIDE);
@@ -183,7 +185,7 @@ class GrowthLayer implements Layer {
       const foot = rest - life.sink * fr.h * fr.s * m.scale;
       const cut = Math.min(rest + SHROOM_COVER, top - SOLID);
       const lk = look(1, 0, 0, 1 - life.sink * life.sink);
-      o = this.sprite(life.a, life.b, life.k, life.x, foot, m.scale, m.flip, 0, SHROOM_BEND * WIND_BEND, m.seed % 7, 1, lk, cut, o);
+      o = this.sprite(life.a, life.b, life.k, life.x, foot, m.scale, m.flip, 0, SHROOM_BEND * WIND_BEND, m.seed % 7, lk, cut, o);
     }
     this.floats = o;
     this.count = o / (ROWS * 2 * STRIDE);
@@ -193,8 +195,8 @@ class GrowthLayer implements Layer {
   /**
    * One plant or mushroom at offset o, at rest: its picture `a` (and `b`, the next of its life, k of the way to it,
    * the same size), its foot at (x, foot), times its library size, mirrored, leaning; cut off below `cut`. growth.vert
-   * bends its top up to `reach` of its height sideways at full sway, rocking at its own `phase`. Returns the next
-   * offset.
+   * bends its top up to `reach` of its height sideways at full sway, rocking at its own `phase`. Both pictures are on
+   * the same page (pack.py keeps a life's frames together). Returns the next offset.
    */
   private sprite(
     a: GrowthFrame,
@@ -207,7 +209,6 @@ class GrowthLayer implements Layer {
     tilt: number,
     reach: number,
     phase: number,
-    atlas: number,
     look: RGBA,
     cut: number,
     o: number,
@@ -216,6 +217,7 @@ class GrowthLayer implements Layer {
     const fa = frames[a];
     const fb = frames[b];
     const A = atlases[fa.atlas as GrowthKey];
+    const atlas = PAGE[fa.atlas as GrowthKey];
     const s = fa.s * scale;
     const top = fa.ay * s;
     const bottom = -(fa.h - fa.ay) * s;
@@ -265,7 +267,8 @@ class GrowthLayer implements Layer {
       gl.bufferSubData(gl.ARRAY_BUFFER, from * 4, this.verts, from, this.floats - from);
       this.uploaded = this.plantsUp = true;
     }
-    ctx.p.growth.use(ctx.common, { uPlants: this.kind.tex[0]!, uShrooms: this.kind.tex[1]!, uGain: GAIN, uDrawn: DRAWN });
+    const [uPlants, uShrooms0, uShrooms1] = this.kind.tex as [WebGLTexture, WebGLTexture, WebGLTexture];
+    ctx.p.growth.use(ctx.common, { uPlants, uShrooms0, uShrooms1, uGain: GAIN, uDrawn: DRAWN });
     gl.bindVertexArray(this.mesh);
     const per = (ROWS - 1) * 6;
     gl.drawElements(gl.TRIANGLES, n * per, gl.UNSIGNED_SHORT, first * per * 2);

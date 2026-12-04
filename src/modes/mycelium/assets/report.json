@@ -1,5 +1,89 @@
 [
  {
+  "sheet": "life-amanita",
+  "cell": 0,
+  "level": "warn",
+  "check": "density",
+  "detail": "3.03 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "life-amanita",
+  "cell": 1,
+  "level": "warn",
+  "check": "density",
+  "detail": "3.03 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "life-amanita",
+  "cell": 2,
+  "level": "warn",
+  "check": "density",
+  "detail": "3.03 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "life-amanita",
+  "cell": 3,
+  "level": "warn",
+  "check": "density",
+  "detail": "3.03 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "life-amanita",
+  "cell": 4,
+  "level": "warn",
+  "check": "density",
+  "detail": "3.03 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "life-amanita",
+  "cell": 5,
+  "level": "warn",
+  "check": "density",
+  "detail": "3.03 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "life-amanita",
+  "cell": 6,
+  "level": "warn",
+  "check": "density",
+  "detail": "3.03 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "life-amanita",
+  "cell": 7,
+  "level": "warn",
+  "check": "density",
+  "detail": "3.03 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "life-amanita",
+  "cell": 8,
+  "level": "warn",
+  "check": "density",
+  "detail": "3.03 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "life-amanita",
+  "cell": 9,
+  "level": "warn",
+  "check": "density",
+  "detail": "3.03 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "life-amanita",
+  "cell": 10,
+  "level": "warn",
+  "check": "density",
+  "detail": "3.03 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "life-amanita",
+  "cell": 11,
+  "level": "warn",
+  "check": "density",
+  "detail": "3.03 texels per unit (wants 4)"
+ },
+ {
   "sheet": "life-parasol",
   "cell": 0,
   "level": "warn",
@@ -12,6 +96,90 @@
   "level": "warn",
   "check": "base",
   "detail": "bottom 79% as wide as its widest row: something drawn under it?"
+ },
+ {
+  "sheet": "life-parasol",
+  "cell": 0,
+  "level": "warn",
+  "check": "density",
+  "detail": "2.40 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "life-parasol",
+  "cell": 1,
+  "level": "warn",
+  "check": "density",
+  "detail": "2.40 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "life-parasol",
+  "cell": 2,
+  "level": "warn",
+  "check": "density",
+  "detail": "2.40 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "life-parasol",
+  "cell": 3,
+  "level": "warn",
+  "check": "density",
+  "detail": "2.40 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "life-parasol",
+  "cell": 4,
+  "level": "warn",
+  "check": "density",
+  "detail": "2.40 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "life-parasol",
+  "cell": 5,
+  "level": "warn",
+  "check": "density",
+  "detail": "2.40 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "life-parasol",
+  "cell": 6,
+  "level": "warn",
+  "check": "density",
+  "detail": "2.40 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "life-parasol",
+  "cell": 7,
+  "level": "warn",
+  "check": "density",
+  "detail": "2.40 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "life-parasol",
+  "cell": 8,
+  "level": "warn",
+  "check": "density",
+  "detail": "2.40 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "life-parasol",
+  "cell": 9,
+  "level": "warn",
+  "check": "density",
+  "detail": "2.40 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "life-parasol",
+  "cell": 10,
+  "level": "warn",
+  "check": "density",
+  "detail": "2.40 texels per unit (wants 4)"
+ },
+ {
+  "sheet": "life-parasol",
+  "cell": 11,
+  "level": "warn",
+  "check": "density",
+  "detail": "2.40 texels per unit (wants 4)"
  },
  {
   "sheet": "life-bonnets",

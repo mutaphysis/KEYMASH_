@@ -123,8 +123,8 @@ export const RARE = 0.04;
 
 /** the mushrooms: their life sequences in the mushrooms atlas (grow: button to open cap; decay: open cap to rot), how
  * much larger they are drawn, how many stand in a troop at most, how likely each fruits in the seasons (summer,
- * turning, autumn's peak, winter), and whether it is made up (`rare`: RARE as likely). Every life is packed at the
- * same 0.5 view units a texel, so the sizes are the kinds' own */
+ * turning, autumn's peak, winter), and whether it is made up (`rare`: RARE as likely). Every frame carries its view
+ * units a texel (`s`), so the sizes are the kinds' own however many texels their pictures have */
 export const SHROOMS = [
   { name: 'amanita', size: [1.3, 1.7], troop: 3, seasons: [0.3, 1, 1, 0], rare: false },
   { name: 'porcini', size: [1.4, 1.8], troop: 3, seasons: [0.6, 1, 0.8, 0], rare: false },

@@ -23,10 +23,11 @@ flat in float vAtlas;
 flat in vec4 vLook;
 flat in float vCut;
 
-uniform sampler2D uPlants;  // premultiplied
-uniform sampler2D uShrooms; // premultiplied
-uniform float uGain;        // the studio photographs toned down to the forest's light
-uniform vec2 uDrawn;        // the painted mushrooms: their saturation and gain
+uniform sampler2D uPlants;   // premultiplied
+uniform sampler2D uShrooms0; // premultiplied: the mushrooms, a life whole on either page
+uniform sampler2D uShrooms1;
+uniform float uGain;         // the studio photographs toned down to the forest's light
+uniform vec2 uDrawn;         // the painted mushrooms: their saturation and gain
 
 out vec4 o;
 
@@ -35,7 +36,8 @@ const float RAG = 4.0;
 
 /** the picture at uv in this one's atlas, with derivatives taken outside the branch */
 vec4 tap(vec2 uv, vec2 dx, vec2 dy) {
-  return vAtlas > 0.5 ? textureGrad(uShrooms, uv, dx, dy) : textureGrad(uPlants, uv, dx, dy);
+  if (vAtlas < 0.5) return textureGrad(uPlants, uv, dx, dy);
+  return vAtlas < 1.5 ? textureGrad(uShrooms0, uv, dx, dy) : textureGrad(uShrooms1, uv, dx, dy);
 }
 
 void main() {

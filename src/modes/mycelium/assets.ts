@@ -37,8 +37,9 @@ export const LEAF_FILL = LEAF_FILLS.map((k) => textures[k]);
 /** and the atlases of what lies buried (buried.ts): treasure and pebbles, and the stones */
 export const ATLASES = ['underground-0', 'ground-0'] as const satisfies readonly (keyof typeof atlases)[];
 export type AtlasKey = (typeof ATLASES)[number];
-/** and what grows out of the moss (undergrowth.ts): the plants, and the mushrooms' life sequences */
-export const GROWTH = ['plants-0', 'mushrooms-0'] as const satisfies readonly (keyof typeof atlases)[];
+/** and what grows out of the moss (undergrowth.ts): the plants, and the mushrooms' life sequences (two pages, each
+ * life whole on one of them) */
+export const GROWTH = ['plants-0', 'mushrooms-0', 'mushrooms-1'] as const satisfies readonly (keyof typeof atlases)[];
 export type GrowthKey = (typeof GROWTH)[number];
 
 /** a page of an atlas; tree pages hold one tree each, with its relief (normal, depth) beside it in the same layout */
@@ -76,7 +77,7 @@ const URLS = import.meta.glob<string>(
     './assets/atlas-underground-0.webp',
     './assets/atlas-ground-0.webp',
     './assets/atlas-plants-0.webp',
-    './assets/atlas-mushrooms-0.webp',
+    './assets/atlas-mushrooms-*.webp',
     // every tree page and its relief: the URLs only, a forest fetches the trunks it shows
     './assets/atlas-trees-*.webp',
     './assets/relief-trees-*.webp',

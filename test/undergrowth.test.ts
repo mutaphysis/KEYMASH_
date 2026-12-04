@@ -18,6 +18,7 @@ import { RISE_EDGE } from '../src/modes/mycelium/hyphae';
 import { createSurface } from '../src/modes/mycelium/space';
 import { mulberry32 } from '../src/lang/rng';
 import { HYPHAE, MUSHROOMS, PLANTS, readWorld, TREES } from '../src/modes/mycelium/world';
+import { frames } from '../src/modes/mycelium/assets/manifest.json';
 
 const TEXTS = [
   '',
@@ -44,6 +45,13 @@ test('plants: inside the world, within the buffer, clear of the trunks, the floo
         expect(w.surface.at(p.x).some((c) => c.kind === 'plant')).toBe(true);
       }
     }
+  }
+});
+
+test('every life whole on one of the mushroom pages (assets.ts GROWTH): a picture crosses over into the next in one texture', () => {
+  for (const k of SHROOMS) {
+    const pages = [...new Set([...k.grow, ...k.decay].map((f) => frames[f].atlas))];
+    expect([k.name, pages]).toEqual([k.name, [expect.stringMatching(/^mushrooms-[01]$/)]]);
   }
 });
 

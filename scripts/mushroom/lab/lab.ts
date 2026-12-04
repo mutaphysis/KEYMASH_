@@ -1,6 +1,7 @@
 // The mushroom lab's page: today's flipbook next to the rig for one kind, a row of all of them, the rig's parameters
 // per kind, saved to scripts/mushroom/rig.json through the lab server (../lab.ts).
-import atlasUrl from '../../../src/modes/mycelium/assets/atlas-mushrooms-0.webp?url';
+import page0 from '../../../src/modes/mycelium/assets/atlas-mushrooms-0.webp?url';
+import page1 from '../../../src/modes/mycelium/assets/atlas-mushrooms-1.webp?url';
 import { DECAY, GROW, SHROOMS, lifeAt } from '../../../src/modes/mycelium/undergrowth';
 import type { GrowthFrame, Shroom } from '../../../src/modes/mycelium/undergrowth';
 import { autoCut, profile } from './cut';
@@ -37,7 +38,18 @@ const FLOOR_AT = 0.8;
 
 // ---- the pictures and their silhouettes ----
 
-const blob = await (await fetch(atlasUrl)).blob();
+// the two mushroom pages stacked into one picture (rig.ts cellOf: where a frame is in it)
+const stacked = new OffscreenCanvas(ATLAS.w, ATLAS.h);
+{
+  const g = stacked.getContext('2d')!;
+  let y = 0;
+  for (const url of [page0, page1]) {
+    const page = await createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none' });
+    g.drawImage(page, 0, y);
+    y += page.height;
+  }
+}
+const blob = await stacked.convertToBlob({ type: 'image/png' });
 const atlasGL = await createImageBitmap(blob, { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' });
 const atlas2D = await createImageBitmap(blob);
 const alpha = (() => {
@@ -98,8 +110,7 @@ function document_(): object {
   for (const k of KINDS) species[k] = exported(rigs[k]!);
   return {
     about:
-      'MYCELIUM_ mushroom rig (scripts/mushroom/lab.ts): per kind the cap frames (cut above their stems), the stem cut from the grown frame, and the curves over the growth t (0 … 1 of GROW). pieces: rects in atlas texels, anchors within them, sizes in view units at scale 1.',
-    atlas: 'mushrooms-0',
+      'MYCELIUM_ mushroom rig (scripts/mushroom/lab.ts): per kind the cap frames (cut above their stems), the stem cut from the grown frame, and the curves over the growth t (0 … 1 of GROW). pieces: the page its frames are on (atlas), rects in texels of that page, anchors within them, sizes in view units at scale 1.',
     grow: GROW,
     decay: DECAY,
     lab,
@@ -565,7 +576,7 @@ function kindPanel(): void {
       () => p.cap.overlap,
       (v) => ((p.cap.overlap = v), c()),
       0,
-      8,
+      16,
       1,
       0,
     ),

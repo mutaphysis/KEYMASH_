@@ -14,7 +14,8 @@ bun scripts/mushroom/lab.ts     # http://localhost:5191/scripts/mushroom/lab/
 ```
 
 The lab is a Vite server like the [sound lab](../sound/README.md): the page draws with WebGL2, the real atlas
-(`src/modes/mycelium/assets/atlas-mushrooms-0.webp`, decoded premultiplied and uploaded by the mode's own `texture()`)
+(`src/modes/mycelium/assets/atlas-mushrooms-0.webp` and `-1`, stacked into one picture, decoded premultiplied and
+uploaded by the mode's own `texture()`)
 and manifest, and plays the flipbook with the mode's own `lifeAt`, `GROW` and `DECAY`, so the left side is what the
 forest shows. Nothing under `src/` is changed. What you tune is saved to `rig.json` here as you change it.
 
@@ -91,9 +92,10 @@ The rig cuts its pieces out of today's life sheets, which were drawn as whole mu
 parasol rides on the stem's top from the start (under an egg it shouldn't have one yet), a squeezed stem stripes, and
 a cap's underside carries the bit of stem the cut left. Pieces drawn for the rig would fix that: per kind a few caps
 from closed to open (alone, their undersides whole), a clean stem (a tileable middle, a foot, a top with and without
-its ring). At twice today's density (4 texels per view unit) they need sheets generated at 2K, not the 1K the life
-sheets were (scripts/forest/12-library.ts; the sources and the Replicate token are not in the repo). Packed with
-pack.py, a second mushroom page comes for free past 2048 px; growth.ts would then bind two mushroom textures.
+its ring). The lives are packed at 4 texels per view unit now, as far as their 1K sheets go (the fly agaric,
+parasol and pagoda have less); pieces drawn at that density need sheets generated at 2K (scripts/forest/12-library.ts;
+the sources and the Replicate token are not in the repo). pack.py spreads the mushrooms over two pages, each life
+whole on one; rig.json names a kind's page (`pieces.atlas`) and gives its rects in it.
 
 ## Files
 

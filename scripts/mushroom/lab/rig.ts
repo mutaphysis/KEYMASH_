@@ -145,7 +145,7 @@ export function defaults(kind: Kind): Params {
     caps: picked.map((frame) => ({ frame, at: atOf(kind, frame), cut: null })),
     stem: { frame: grown, cut: null, fill: 'emerge', base: 0.2, crown: 0.2, ...FILLS[kind] },
     height: { by: 'keys', from: 0.1, to: 0.9, ease: 'smooth', width0: 0.5 },
-    cap: { from: 0.25, fade: kind === 'eye' ? 0.2 : 0.5, bias: 0.5, squash: 0.08, overlap: 2, tilt: 1, shape: 'follow' },
+    cap: { from: 0.25, fade: kind === 'eye' ? 0.2 : 0.5, bias: 0.5, squash: 0.08, overlap: 4, tilt: 1, shape: 'follow' },
     lean: 0,
     sway: 0,
     decay: { by: 'flipbook', droop: 0.6 },
@@ -236,7 +236,19 @@ export interface Rig {
   stemW: (t: number) => number;
 }
 
-export const cellOf = (f: GrowthFrame): Cell => frames[f] as Cell;
+/** the mushroom pages, stacked into one picture for the lab (mushrooms-0 on top), and where each starts in it */
+export const PAGES = ['mushrooms-0', 'mushrooms-1'] as const;
+type Page = (typeof PAGES)[number];
+const TOP: Record<Page, number> = { 'mushrooms-0': 0, 'mushrooms-1': atlases['mushrooms-0'].h };
+const pageOf = (f: GrowthFrame) => frames[f].atlas as Page;
+
+/** a frame's cell in the stacked picture */
+const cells = new Map<GrowthFrame, Cell>();
+export const cellOf = (f: GrowthFrame): Cell => {
+  let c = cells.get(f);
+  if (!c) cells.set(f, (c = { ...(frames[f] as Cell), y: frames[f].y + TOP[pageOf(f)] }));
+  return c;
+};
 
 /** the parameters and the frames' silhouettes → the pieces and their curves */
 export function resolve(kind: Kind, p: Params, profiles: (f: GrowthFrame) => Profile): Rig {
@@ -480,26 +492,34 @@ export function flipbook(life: Life, at: At): Strip {
   return { verts, rows: 2, mix: life.k, alpha: 1 - life.sink * life.sink, part: 'frame' };
 }
 
-/** the atlas the mushrooms are in, its size in texels */
-export const ATLAS = atlases['mushrooms-0'];
+/** the stacked picture's size in texels */
+export const ATLAS = {
+  w: Math.max(...PAGES.map((p) => atlases[p].w)),
+  h: PAGES.reduce((h, p) => h + atlases[p].h, 0),
+};
+
+/** a rect in the stacked picture as a rect in its frame's own page */
+const onPage = (f: GrowthFrame, [x, y, w, h]: [number, number, number, number]) => [x, y - TOP[pageOf(f)], w, h];
 
 /** the rig of a species as rig.json keeps it: its parameters and the pieces resolved from them (what the game reads) */
 export function exported(r: Rig): object {
   return {
     ...r.p,
     pieces: {
+      // the page its frames are on (pack.py keeps a life on one), the rects in it
+      atlas: pageOf(r.stem.frame),
       caps: r.caps.map(({ frame, at, cut, auto, button, rect, anchor, size, stem }) => ({
         frame,
         at,
         cut,
         auto,
         button,
-        rect,
+        rect: onPage(frame, rect),
         anchor,
         size,
         stem,
       })),
-      stem: r.stem,
+      stem: { ...r.stem, rect: onPage(r.stem.frame, r.stem.rect) },
     },
   };
 }

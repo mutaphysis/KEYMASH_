@@ -1,6 +1,5 @@
 {
-  "about": "MYCELIUM_ mushroom rig (scripts/mushroom/lab.ts): per kind the cap frames (cut above their stems), the stem cut from the grown frame, and the curves over the growth t (0 … 1 of GROW). pieces: rects in atlas texels, anchors within them, sizes in view units at scale 1.",
-  "atlas": "mushrooms-0",
+  "about": "MYCELIUM_ mushroom rig (scripts/mushroom/lab.ts): per kind the cap frames (cut above their stems), the stem cut from the grown frame, and the curves over the growth t (0 … 1 of GROW). pieces: the page its frames are on (atlas), rects in texels of that page, anchors within them, sizes in view units at scale 1.",
   "grow": 9,
   "decay": 7,
   "lab": {
@@ -59,7 +58,7 @@
         "fade": 0.5,
         "bias": 0.5,
         "squash": 0.08,
-        "overlap": 2,
+        "overlap": 3,
         "tilt": 1,
         "shape": "follow"
       },
@@ -70,61 +69,62 @@
         "droop": 0.6
       },
       "pieces": {
+        "atlas": "mushrooms-0",
         "caps": [
           {
             "frame": "life-amanita/01",
             "at": 0.143,
-            "cut": 146,
+            "cut": 222,
             "auto": true,
             "button": true,
-            "rect": [1151, 355, 53, 50],
-            "anchor": [27.75, 48],
-            "size": [26.491, 24.992],
+            "rect": [579, 1270, 81, 76],
+            "anchor": [37.375, 73],
+            "size": [26.762, 25.11],
             "stem": [0, 0]
           },
           {
             "frame": "life-amanita/03",
             "at": 0.429,
-            "cut": 98,
+            "cut": 148,
             "auto": true,
             "button": false,
-            "rect": [1494, 308, 55, 49],
-            "anchor": [28.5, 47],
-            "size": [27.491, 24.492],
-            "stem": [24.692, 12.496]
+            "rect": [1082, 1198, 83, 74],
+            "anchor": [42.5, 71],
+            "size": [27.423, 24.45],
+            "stem": [24.78, 12.886]
           },
           {
             "frame": "life-amanita/05",
             "at": 0.714,
-            "cut": 71,
+            "cut": 108,
             "auto": true,
             "button": false,
-            "rect": [1824, 271, 83, 59],
-            "anchor": [42.375, 57],
-            "size": [41.486, 29.49],
-            "stem": [38.187, 12.496]
+            "rect": [1564, 1142, 127, 90],
+            "anchor": [64.125, 87],
+            "size": [41.961, 29.736],
+            "stem": [37.996, 12.555]
           },
           {
             "frame": "life-amanita/07",
             "at": 1,
-            "cut": 49,
+            "cut": 74,
             "auto": true,
             "button": false,
-            "rect": [191, 505, 150, 44],
-            "anchor": [77, 42],
-            "size": [74.975, 21.993],
-            "stem": [49.183, 11.996]
+            "rect": [20, 1388, 228, 66],
+            "anchor": [117.875, 63],
+            "size": [75.331, 21.806],
+            "stem": [49.23, 12.225]
           }
         ],
         "stem": {
           "frame": "life-amanita/07",
-          "cut": 49,
+          "cut": 74,
           "auto": true,
-          "rect": [248, 547, 42, 98.4],
-          "top": [20, 0],
-          "foot": [17.833, 98.4],
-          "length": 49.183,
-          "width": 11.996
+          "rect": [107, 1451, 72, 149],
+          "top": [30.875, 0],
+          "foot": [24.333, 149],
+          "length": 49.23,
+          "width": 12.225
         }
       }
     },
@@ -173,7 +173,7 @@
         "fade": 0.5,
         "bias": 0.5,
         "squash": 0.08,
-        "overlap": 2,
+        "overlap": 4,
         "tilt": 1,
         "shape": "follow"
       },
@@ -184,59 +184,60 @@
         "droop": 0.6
       },
       "pieces": {
+        "atlas": "mushrooms-0",
         "caps": [
           {
             "frame": "life-porcini/01",
             "at": 0.143,
-            "cut": 117,
+            "cut": 235,
             "auto": true,
             "button": true,
-            "rect": [176, 733, 39, 50],
-            "anchor": [19.875, 48],
-            "size": [19.5, 25],
+            "rect": [1447, 725, 79, 102],
+            "anchor": [41.375, 98],
+            "size": [19.75, 25.5],
             "stem": [0, 0]
           },
           {
             "frame": "life-porcini/03",
             "at": 0.429,
-            "cut": 67,
+            "cut": 134,
             "auto": true,
             "button": false,
-            "rect": [410, 694, 71, 39],
-            "anchor": [36.125, 37],
-            "size": [35.5, 19.5],
-            "stem": [25.65, 21.5]
+            "rect": [55, 926, 140, 77],
+            "anchor": [71.5, 73],
+            "size": [35, 19.25],
+            "stem": [25.65, 21.25]
           },
           {
             "frame": "life-porcini/05",
             "at": 0.714,
-            "cut": 58,
+            "cut": 115,
             "auto": true,
             "button": false,
-            "rect": [654, 683, 83, 41],
-            "anchor": [41.25, 39],
-            "size": [41.5, 20.5],
-            "stem": [30.15, 23]
+            "rect": [509, 903, 167, 81],
+            "anchor": [83.5, 77],
+            "size": [41.75, 20.25],
+            "stem": [30.4, 23]
           },
           {
             "frame": "life-porcini/07",
             "at": 1,
-            "cut": 47,
+            "cut": 94,
             "auto": true,
             "button": false,
-            "rect": [893, 666, 105, 47],
-            "anchor": [54.125, 45],
-            "size": [52.5, 23.5],
+            "rect": [956, 868, 210, 95],
+            "anchor": [108.5, 91],
+            "size": [52.5, 23.75],
             "stem": [35.65, 28]
           }
         ],
         "stem": {
           "frame": "life-porcini/07",
-          "cut": 47,
+          "cut": 94,
           "auto": true,
-          "rect": [914, 711, 65, 71.3],
-          "top": [33.125, 0],
-          "foot": [33, 71.3],
+          "rect": [997, 959, 132, 142.6],
+          "top": [67.5, 0],
+          "foot": [67.333, 142.6],
           "length": 35.65,
           "width": 28
         }
@@ -298,60 +299,61 @@
         "droop": 0.6
       },
       "pieces": {
+        "atlas": "mushrooms-0",
         "caps": [
           {
             "frame": "life-parasol/01",
             "at": 0.143,
-            "cut": 159,
+            "cut": 190,
             "auto": true,
             "button": false,
-            "rect": [323, 116, 53, 61],
-            "anchor": [27, 59],
-            "size": [26.5, 30.5],
-            "stem": [31.35, 12.5]
+            "rect": [382, 136, 64, 72],
+            "anchor": [32.5, 70],
+            "size": [26.667, 30],
+            "stem": [31.667, 12.917]
           },
           {
             "frame": "life-parasol/03",
             "at": 0.429,
-            "cut": 87,
+            "cut": 104,
             "auto": true,
             "button": false,
-            "rect": [774, 25, 63, 80],
-            "anchor": [31.375, 78],
-            "size": [31.5, 40],
-            "stem": [67.35, 9.5]
+            "rect": [918, 26, 76, 96],
+            "anchor": [37.875, 94],
+            "size": [31.667, 40],
+            "stem": [67.501, 10]
           },
           {
             "frame": "life-parasol/05",
             "at": 0.714,
-            "cut": 79,
+            "cut": 94,
             "auto": true,
             "button": false,
-            "rect": [1208, 21, 108, 76],
-            "anchor": [53.625, 74],
-            "size": [54, 38],
-            "stem": [71.35, 9.5]
+            "rect": [1433, 23, 130, 89],
+            "anchor": [65.25, 87],
+            "size": [54.167, 37.084],
+            "stem": [71.667, 9.583]
           },
           {
             "frame": "life-parasol/07",
             "at": 1,
-            "cut": 62,
+            "cut": 74,
             "auto": true,
             "button": false,
-            "rect": [1629, 19, 178, 61],
-            "anchor": [89, 59],
-            "size": [89, 30.5],
-            "stem": [79.85, 10]
+            "rect": [36, 306, 215, 72],
+            "anchor": [110.375, 70],
+            "size": [89.584, 30],
+            "stem": [80.001, 10]
           }
         ],
         "stem": {
           "frame": "life-parasol/07",
-          "cut": 62,
+          "cut": 74,
           "auto": true,
-          "rect": [1700, 78, 40, 159.7],
-          "top": [18, 0],
-          "foot": [17.5, 159.7],
-          "length": 79.85,
+          "rect": [122, 376, 56, 192],
+          "top": [24.375, 0],
+          "foot": [17.875, 192],
+          "length": 80.001,
           "width": 10
         }
       }
@@ -401,7 +403,7 @@
         "fade": 0.5,
         "bias": 0.5,
         "squash": 0.08,
-        "overlap": 2,
+        "overlap": 4,
         "tilt": 1,
         "shape": "follow"
       },
@@ -412,61 +414,62 @@
         "droop": 0.6
       },
       "pieces": {
+        "atlas": "mushrooms-1",
         "caps": [
           {
             "frame": "life-inkcap/01",
             "at": 0.167,
-            "cut": 117,
+            "cut": 236,
             "auto": true,
             "button": true,
-            "rect": [1626, 745, 19, 38],
-            "anchor": [10, 36],
-            "size": [9.5, 19],
+            "rect": [218, 177, 38, 79],
+            "anchor": [21.625, 75],
+            "size": [9.5, 19.75],
             "stem": [0, 0]
           },
           {
             "frame": "life-inkcap/03",
             "at": 0.5,
-            "cut": 72,
+            "cut": 144,
             "auto": true,
             "button": false,
-            "rect": [1789, 681, 33, 57],
-            "anchor": [16.625, 55],
-            "size": [16.5, 28.5],
+            "rect": [510, 49, 67, 115],
+            "anchor": [35.625, 111],
+            "size": [16.75, 28.75],
             "stem": [23.15, 4.5]
           },
           {
             "frame": "life-inkcap/05",
             "at": 0.667,
-            "cut": 67,
+            "cut": 133,
             "auto": true,
             "button": false,
-            "rect": [1956, 669, 38, 64],
-            "anchor": [18.625, 62],
-            "size": [19, 32],
-            "stem": [25.65, 5]
+            "rect": [811, 26, 77, 127],
+            "anchor": [37.125, 123],
+            "size": [19.25, 31.75],
+            "stem": [25.9, 4.5]
           },
           {
             "frame": "life-inkcap/07",
             "at": 1,
-            "cut": 71,
+            "cut": 143,
             "auto": true,
             "button": false,
-            "rect": [111, 802, 49, 71],
-            "anchor": [26.5, 69],
-            "size": [24.5, 35.5],
-            "stem": [23.65, 5.5]
+            "rect": [1107, 20, 97, 143],
+            "anchor": [50.5, 139],
+            "size": [24.25, 35.75],
+            "stem": [23.4, 5.75]
           }
         ],
         "stem": {
           "frame": "life-inkcap/07",
-          "cut": 71,
+          "cut": 143,
           "auto": true,
-          "rect": [128, 871, 22, 47.3],
-          "top": [9.5, 0],
-          "foot": [8.5, 47.3],
-          "length": 23.65,
-          "width": 5.5
+          "rect": [1141, 159, 33, 93.6],
+          "top": [16.5, 0],
+          "foot": [16.5, 93.6],
+          "length": 23.4,
+          "width": 5.75
         }
       }
     },
@@ -505,7 +508,7 @@
         "fade": 0.5,
         "bias": 0.5,
         "squash": 0.08,
-        "overlap": 2,
+        "overlap": 4,
         "tilt": 1,
         "shape": "follow"
       },
@@ -516,39 +519,40 @@
         "droop": 0.6
       },
       "pieces": {
+        "atlas": "mushrooms-1",
         "caps": [
           {
             "frame": "life-bonnets/03",
             "at": 0.333,
-            "cut": 37,
+            "cut": 73,
             "auto": true,
             "button": false,
-            "rect": [1339, 954, 42, 21],
-            "anchor": [20.5, 19],
+            "rect": [398, 533, 84, 42],
+            "anchor": [41.5, 38],
             "size": [21, 10.5],
-            "stem": [25.85, 5]
+            "stem": [26.1, 5.25]
           },
           {
             "frame": "life-bonnets/07",
             "at": 1,
-            "cut": 33,
+            "cut": 67,
             "auto": true,
             "button": false,
-            "rect": [1705, 938, 62, 33],
-            "anchor": [31.5, 31],
-            "size": [31, 16.5],
-            "stem": [27.85, 9]
+            "rect": [1070, 501, 125, 68],
+            "anchor": [62.5, 64],
+            "size": [31.25, 17],
+            "stem": [27.6, 8.75]
           }
         ],
         "stem": {
           "frame": "life-bonnets/07",
-          "cut": 33,
+          "cut": 67,
           "auto": true,
-          "rect": [1715, 969, 43, 55.7],
-          "top": [21.5, 0],
-          "foot": [20, 55.7],
-          "length": 27.85,
-          "width": 9
+          "rect": [1089, 565, 87, 110.4],
+          "top": [43.5, 0],
+          "foot": [32.75, 110.4],
+          "length": 27.6,
+          "width": 8.75
         }
       }
     },
@@ -592,7 +596,7 @@
         "fade": 0.5,
         "bias": 0.5,
         "squash": 0.08,
-        "overlap": 2,
+        "overlap": 4,
         "tilt": 1,
         "shape": "follow"
       },
@@ -603,50 +607,51 @@
         "droop": 0.6
       },
       "pieces": {
+        "atlas": "mushrooms-1",
         "caps": [
           {
             "frame": "life-ghost/01",
             "at": 0.143,
-            "cut": 73,
+            "cut": 146,
             "auto": true,
             "button": true,
-            "rect": [282, 1214, 30, 24],
-            "anchor": [14.875, 22],
-            "size": [15, 12],
+            "rect": [1879, 795, 58, 49],
+            "anchor": [28.625, 45],
+            "size": [14.5, 12.25],
             "stem": [0, 0]
           },
           {
             "frame": "life-ghost/03",
             "at": 0.429,
-            "cut": 42,
+            "cut": 84,
             "auto": true,
             "button": false,
-            "rect": [458, 1194, 38, 13],
-            "anchor": [19.625, 11],
-            "size": [19, 6.5],
-            "stem": [15.95, 7]
+            "rect": [216, 953, 75, 25],
+            "anchor": [43.375, 21],
+            "size": [18.75, 6.25],
+            "stem": [15.95, 6.75]
           },
           {
             "frame": "life-ghost/07",
             "at": 1,
-            "cut": 23,
+            "cut": 46,
             "auto": true,
             "button": false,
-            "rect": [801, 1165, 72, 23],
-            "anchor": [35.875, 21],
-            "size": [36, 11.5],
-            "stem": [25.45, 9]
+            "rect": [834, 893, 141, 47],
+            "anchor": [69.25, 43],
+            "size": [35.25, 11.75],
+            "stem": [25.45, 9.5]
           }
         ],
         "stem": {
           "frame": "life-ghost/07",
-          "cut": 23,
+          "cut": 46,
           "auto": true,
-          "rect": [815, 1186, 43, 50.9],
-          "top": [21.875, 0],
-          "foot": [21.25, 50.9],
+          "rect": [851, 936, 100, 101.8],
+          "top": [52.25, 0],
+          "foot": [52.833, 101.8],
           "length": 25.45,
-          "width": 9
+          "width": 9.5
         }
       }
     },
@@ -690,7 +695,7 @@
         "fade": 0.5,
         "bias": 0.5,
         "squash": 0.08,
-        "overlap": 2,
+        "overlap": 4,
         "tilt": 1,
         "shape": "follow"
       },
@@ -701,48 +706,49 @@
         "droop": 0.6
       },
       "pieces": {
+        "atlas": "mushrooms-1",
         "caps": [
           {
             "frame": "life-amethyst/01",
             "at": 0.167,
-            "cut": 58,
+            "cut": 117,
             "auto": true,
             "button": true,
-            "rect": [164, 1316, 12, 13],
-            "anchor": [6, 11],
-            "size": [6, 6.5],
+            "rect": [818, 1315, 24, 27],
+            "anchor": [12.25, 24],
+            "size": [6, 6.75],
             "stem": [0, 0]
           },
           {
             "frame": "life-amethyst/03",
             "at": 0.5,
-            "cut": 36,
+            "cut": 71,
             "auto": true,
             "button": false,
-            "rect": [287, 1290, 21, 17],
-            "anchor": [10.5, 15],
-            "size": [10.5, 8.5],
-            "stem": [11.5, 2.5]
+            "rect": [1031, 1265, 43, 32],
+            "anchor": [22.125, 28],
+            "size": [10.75, 8],
+            "stem": [11.75, 2.5]
           },
           {
             "frame": "life-amethyst/07",
             "at": 1,
-            "cut": 22,
+            "cut": 44,
             "auto": true,
             "button": false,
-            "rect": [527, 1270, 45, 23],
-            "anchor": [22.75, 21],
+            "rect": [1448, 1224, 90, 46],
+            "anchor": [45.125, 42],
             "size": [22.5, 11.5],
             "stem": [18.5, 3.5]
           }
         ],
         "stem": {
           "frame": "life-amethyst/07",
-          "cut": 22,
+          "cut": 44,
           "auto": true,
-          "rect": [543, 1291, 11, 37],
-          "top": [6.75, 0],
-          "foot": [6.125, 37],
+          "rect": [1477, 1266, 29, 74],
+          "top": [16.125, 0],
+          "foot": [15.625, 74],
           "length": 18.5,
           "width": 3.5
         }
@@ -788,7 +794,7 @@
         "fade": 0.5,
         "bias": 0.5,
         "squash": 0.08,
-        "overlap": 2,
+        "overlap": 4,
         "tilt": 1,
         "shape": "follow"
       },
@@ -799,50 +805,51 @@
         "droop": 0.6
       },
       "pieces": {
+        "atlas": "mushrooms-1",
         "caps": [
           {
             "frame": "life-chanterelle/02",
             "at": 0.286,
-            "cut": 35,
+            "cut": 71,
             "auto": true,
             "button": false,
-            "rect": [1007, 1289, 22, 17],
-            "anchor": [11.25, 15],
-            "size": [11, 8.5],
-            "stem": [12, 4.5]
+            "rect": [1422, 1096, 46, 35],
+            "anchor": [23.5, 31],
+            "size": [11.5, 8.75],
+            "stem": [11.775, 4.75]
           },
           {
             "frame": "life-chanterelle/04",
             "at": 0.571,
-            "cut": 29,
+            "cut": 58,
             "auto": true,
             "button": false,
-            "rect": [1145, 1283, 42, 17],
-            "anchor": [20.875, 15],
-            "size": [21, 8.5],
-            "stem": [15, 4.5]
+            "rect": [1667, 1084, 83, 34],
+            "anchor": [41.375, 30],
+            "size": [20.75, 8.5],
+            "stem": [15.025, 4.5]
           },
           {
             "frame": "life-chanterelle/07",
             "at": 1,
-            "cut": 29,
+            "cut": 59,
             "auto": true,
             "button": false,
-            "rect": [1360, 1270, 56, 30],
-            "anchor": [28.25, 28],
+            "rect": [18, 1225, 112, 60],
+            "anchor": [56.625, 56],
             "size": [28, 15],
-            "stem": [15, 5.5]
+            "stem": [14.775, 6]
           }
         ],
         "stem": {
           "frame": "life-chanterelle/07",
-          "cut": 29,
+          "cut": 59,
           "auto": true,
-          "rect": [1378, 1298, 20, 30],
-          "top": [10.25, 0],
-          "foot": [10.5, 30],
-          "length": 15,
-          "width": 5.5
+          "rect": [55, 1281, 39, 59.1],
+          "top": [19.625, 0],
+          "foot": [20.375, 59.1],
+          "length": 14.775,
+          "width": 6
         }
       }
     },
@@ -886,7 +893,7 @@
         "fade": 0.5,
         "bias": 0.5,
         "squash": 0.08,
-        "overlap": 2,
+        "overlap": 4,
         "tilt": 1,
         "shape": "follow"
       },
@@ -897,50 +904,51 @@
         "droop": 0.6
       },
       "pieces": {
+        "atlas": "mushrooms-0",
         "caps": [
           {
             "frame": "life-corkscrew/01",
             "at": 0.167,
-            "cut": 69,
+            "cut": 138,
             "auto": true,
             "button": false,
-            "rect": [686, 862, 16, 9],
-            "anchor": [13, 7],
-            "size": [8, 4.5],
-            "stem": [17.15, 3.5]
+            "rect": [1579, 1502, 32, 17],
+            "anchor": [25.625, 13],
+            "size": [8, 4.25],
+            "stem": [17.125, 3.25]
           },
           {
             "frame": "life-corkscrew/03",
             "at": 0.5,
-            "cut": 69,
+            "cut": 138,
             "auto": true,
             "button": false,
-            "rect": [910, 833, 35, 38],
-            "anchor": [28, 36],
-            "size": [17.5, 19],
-            "stem": [17.15, 4]
+            "rect": [82, 1686, 69, 76],
+            "anchor": [56.375, 72],
+            "size": [17.25, 19],
+            "stem": [17.125, 4.25]
           },
           {
             "frame": "life-corkscrew/07",
             "at": 1,
-            "cut": 67,
+            "cut": 134,
             "auto": true,
             "button": false,
-            "rect": [1377, 803, 36, 66],
-            "anchor": [29.75, 64],
-            "size": [18, 33],
-            "stem": [18.15, 4.5]
+            "rect": [948, 1625, 72, 133],
+            "anchor": [60.25, 129],
+            "size": [18, 33.25],
+            "stem": [18.125, 4.25]
           }
         ],
         "stem": {
           "frame": "life-corkscrew/07",
-          "cut": 67,
+          "cut": 134,
           "auto": true,
-          "rect": [1390, 867, 22, 36.3],
-          "top": [16.75, 0],
-          "foot": [5.625, 36.3],
-          "length": 18.15,
-          "width": 4.5
+          "rect": [974, 1754, 43, 72.5],
+          "top": [34.25, 0],
+          "foot": [11.333, 72.5],
+          "length": 18.125,
+          "width": 4.25
         }
       }
     },
@@ -994,7 +1002,7 @@
         "fade": 0.2,
         "bias": 0.5,
         "squash": 0.08,
-        "overlap": 2,
+        "overlap": 4,
         "tilt": 1,
         "shape": "follow"
       },
@@ -1005,71 +1013,72 @@
         "droop": 0.6
       },
       "pieces": {
+        "atlas": "mushrooms-0",
         "caps": [
           {
             "frame": "life-eye/01",
             "at": 0.143,
-            "cut": 69,
+            "cut": 137,
             "auto": true,
             "button": false,
-            "rect": [313, 1106, 24, 22],
-            "anchor": [11.75, 20],
-            "size": [12, 11],
-            "stem": [9.8, 5.5]
+            "rect": [219, 1944, 48, 43],
+            "anchor": [23.75, 39],
+            "size": [12, 10.75],
+            "stem": [10.025, 6.25]
           },
           {
             "frame": "life-eye/03",
             "at": 0.429,
-            "cut": 54,
+            "cut": 107,
             "auto": true,
             "button": false,
-            "rect": [477, 1075, 40, 38],
-            "anchor": [19.875, 36],
+            "rect": [517, 1881, 80, 76],
+            "anchor": [40, 72],
             "size": [20, 19],
-            "stem": [17.3, 6]
+            "stem": [17.525, 6]
           },
           {
             "frame": "life-eye/04",
             "at": 0.571,
-            "cut": 56,
+            "cut": 112,
             "auto": true,
             "button": false,
-            "rect": [564, 1079, 38, 36],
-            "anchor": [19, 34],
-            "size": [19, 18],
-            "stem": [16.3, 6]
+            "rect": [676, 1889, 76, 73],
+            "anchor": [38.375, 69],
+            "size": [19, 18.25],
+            "stem": [16.275, 5.75]
           },
           {
             "frame": "life-eye/05",
             "at": 0.714,
-            "cut": 51,
+            "cut": 102,
             "auto": true,
             "button": false,
-            "rect": [646, 1064, 46, 46],
-            "anchor": [23.125, 44],
-            "size": [23, 23],
-            "stem": [18.8, 6]
+            "rect": [825, 1859, 93, 93],
+            "anchor": [46.875, 89],
+            "size": [23.25, 23.25],
+            "stem": [18.775, 6]
           },
           {
             "frame": "life-eye/07",
             "at": 1,
-            "cut": 42,
+            "cut": 85,
             "auto": true,
             "button": false,
-            "rect": [808, 1059, 66, 42],
-            "anchor": [33.875, 40],
-            "size": [33, 21],
-            "stem": [23.3, 8]
+            "rect": [1119, 1850, 134, 85],
+            "anchor": [67.625, 81],
+            "size": [33.5, 21.25],
+            "stem": [23.025, 8]
           }
         ],
         "stem": {
           "frame": "life-eye/07",
-          "cut": 42,
+          "cut": 85,
           "auto": true,
-          "rect": [829, 1099, 25, 46.6],
-          "top": [12.875, 0],
-          "foot": [12.333, 46.6],
-          "length": 23.3,
+          "rect": [1163, 1931, 46, 92.1],
+          "top": [23.625, 0],
+          "foot": [23.5, 92.1],
+          "length": 23.025,
           "width": 8
         }
       }
@@ -1114,7 +1123,7 @@
         "fade": 0.5,
         "bias": 0.5,
         "squash": 0.08,
-        "overlap": 2,
+        "overlap": 4,
         "tilt": 1,
         "shape": "follow"
       },
@@ -1125,50 +1134,51 @@
         "droop": 0.6
       },
       "pieces": {
+        "atlas": "mushrooms-1",
         "caps": [
           {
             "frame": "life-jellyfish/01",
             "at": 0.143,
-            "cut": 87,
+            "cut": 176,
             "auto": true,
             "button": true,
-            "rect": [1337, 1133, 13, 13],
-            "anchor": [6.375, 11],
-            "size": [6.5, 6.5],
+            "rect": [202, 845, 26, 29],
+            "anchor": [12.5, 25],
+            "size": [6.5, 7.25],
             "stem": [0, 0]
           },
           {
             "frame": "life-jellyfish/03",
             "at": 0.429,
-            "cut": 63,
+            "cut": 126,
             "auto": true,
             "button": false,
-            "rect": [1476, 1095, 42, 27],
-            "anchor": [21, 25],
-            "size": [21, 13.5],
-            "stem": [12.85, 3.5]
+            "rect": [447, 770, 87, 54],
+            "anchor": [45.875, 50],
+            "size": [21.75, 13.5],
+            "stem": [12.85, 3.75]
           },
           {
             "frame": "life-jellyfish/07",
             "at": 1,
-            "cut": 31,
+            "cut": 61,
             "auto": true,
             "button": false,
-            "rect": [1777, 1059, 57, 31],
-            "anchor": [28.25, 29],
+            "rect": [986, 697, 114, 62],
+            "anchor": [57, 58],
             "size": [28.5, 15.5],
-            "stem": [28.85, 8]
+            "stem": [29.1, 8.25]
           }
         ],
         "stem": {
           "frame": "life-jellyfish/07",
-          "cut": 31,
+          "cut": 61,
           "auto": true,
-          "rect": [1779, 1088, 53, 57.7],
-          "top": [26.25, 0],
-          "foot": [30.667, 57.7],
-          "length": 28.85,
-          "width": 8
+          "rect": [989, 755, 106, 116.4],
+          "top": [54, 0],
+          "foot": [78.25, 116.4],
+          "length": 29.1,
+          "width": 8.25
         }
       }
     },
@@ -1212,7 +1222,7 @@
         "fade": 0.5,
         "bias": 0.5,
         "squash": 0.08,
-        "overlap": 2,
+        "overlap": 4,
         "tilt": 1,
         "shape": "follow"
       },
@@ -1223,50 +1233,51 @@
         "droop": 0.6
       },
       "pieces": {
+        "atlas": "mushrooms-0",
         "caps": [
           {
             "frame": "life-pagoda/01",
             "at": 0.143,
-            "cut": 124,
+            "cut": 239,
             "auto": true,
             "button": false,
-            "rect": [1152, 608, 18, 16],
-            "anchor": [9.375, 14],
-            "size": [9, 8],
-            "stem": [4.45, 5]
+            "rect": [1557, 514, 34, 31],
+            "anchor": [16.875, 27],
+            "size": [8.793, 8.017],
+            "stem": [4.655, 5.172]
           },
           {
             "frame": "life-pagoda/03",
             "at": 0.429,
-            "cut": 86,
+            "cut": 166,
             "auto": true,
             "button": false,
-            "rect": [1299, 541, 49, 45],
-            "anchor": [24, 43],
-            "size": [24.5, 22.5],
-            "stem": [23.45, 4]
+            "rect": [1809, 384, 94, 88],
+            "anchor": [47.375, 84],
+            "size": [24.31, 22.759],
+            "stem": [23.534, 4.138]
           },
           {
             "frame": "life-pagoda/07",
             "at": 1,
-            "cut": 26,
+            "cut": 50,
             "auto": true,
             "button": false,
-            "rect": [1618, 501, 59, 25],
-            "anchor": [29.5, 23],
-            "size": [29.5, 12.5],
-            "stem": [53.45, 6.5]
+            "rect": [444, 593, 115, 49],
+            "anchor": [57, 45],
+            "size": [29.741, 12.672],
+            "stem": [53.534, 6.724]
           }
         ],
         "stem": {
           "frame": "life-pagoda/07",
-          "cut": 26,
+          "cut": 50,
           "auto": true,
-          "rect": [1621, 524, 52, 106.9],
-          "top": [26.5, 0],
-          "foot": [26.625, 106.9],
-          "length": 53.45,
-          "width": 6.5
+          "rect": [451, 638, 100, 207],
+          "top": [50, 0],
+          "foot": [51.125, 207],
+          "length": 53.534,
+          "width": 6.724
         }
       }
     },
@@ -1315,7 +1326,7 @@
         "fade": 0.5,
         "bias": 0.5,
         "squash": 0.08,
-        "overlap": 2,
+        "overlap": 4,
         "tilt": 1,
         "shape": "follow"
       },
@@ -1326,60 +1337,61 @@
         "droop": 0.6
       },
       "pieces": {
+        "atlas": "mushrooms-1",
         "caps": [
           {
             "frame": "life-skull/01",
             "at": 0.143,
-            "cut": 63,
+            "cut": 130,
             "auto": true,
             "button": false,
-            "rect": [1331, 1207, 29, 21],
-            "anchor": [14.375, 19],
-            "size": [14.5, 10.5],
-            "stem": [5.4, 7.5]
+            "rect": [1793, 977, 59, 47],
+            "anchor": [29.75, 43],
+            "size": [14.75, 11.75],
+            "stem": [4.425, 7.25]
           },
           {
             "frame": "life-skull/03",
             "at": 0.429,
-            "cut": 46,
+            "cut": 91,
             "auto": true,
             "button": false,
-            "rect": [1460, 1179, 47, 32],
-            "anchor": [23.25, 30],
+            "rect": [23, 1087, 94, 64],
+            "anchor": [46.875, 60],
             "size": [23.5, 16],
-            "stem": [13.9, 9]
+            "stem": [14.175, 8.75]
           },
           {
             "frame": "life-skull/05",
             "at": 0.714,
-            "cut": 49,
+            "cut": 97,
             "auto": true,
             "button": false,
-            "rect": [1598, 1175, 46, 39],
-            "anchor": [23, 37],
-            "size": [23, 19.5],
-            "stem": [12.4, 9]
+            "rect": [269, 1080, 93, 77],
+            "anchor": [45.375, 73],
+            "size": [23.25, 19.25],
+            "stem": [12.675, 9.25]
           },
           {
             "frame": "life-skull/07",
             "at": 1,
-            "cut": 51,
+            "cut": 102,
             "auto": true,
             "button": false,
-            "rect": [1734, 1165, 51, 51],
-            "anchor": [25.125, 49],
-            "size": [25.5, 25.5],
-            "stem": [11.4, 9.5]
+            "rect": [511, 1059, 101, 103],
+            "anchor": [49.75, 99],
+            "size": [25.25, 25.75],
+            "stem": [11.425, 9.5]
           }
         ],
         "stem": {
           "frame": "life-skull/07",
-          "cut": 51,
+          "cut": 102,
           "auto": true,
-          "rect": [1749, 1214, 21, 22.8],
-          "top": [10.125, 0],
-          "foot": [10.125, 22.8],
-          "length": 11.4,
+          "rect": [539, 1158, 44, 45.7],
+          "top": [21.75, 0],
+          "foot": [22.333, 45.7],
+          "length": 11.425,
           "width": 9.5
         }
       }
@@ -1424,7 +1436,7 @@
         "fade": 0.5,
         "bias": 0.5,
         "squash": 0.08,
-        "overlap": 2,
+        "overlap": 4,
         "tilt": 1,
         "shape": "follow"
       },
@@ -1435,50 +1447,51 @@
         "droop": 0.6
       },
       "pieces": {
+        "atlas": "mushrooms-1",
         "caps": [
           {
             "frame": "life-unicorn/01",
             "at": 0.143,
-            "cut": 102,
+            "cut": 205,
             "auto": true,
             "button": true,
-            "rect": [43, 1011, 23, 29],
-            "anchor": [12, 27],
-            "size": [11.5, 14.5],
+            "rect": [70, 422, 45, 59],
+            "anchor": [24.625, 55],
+            "size": [11.25, 14.75],
             "stem": [0, 0]
           },
           {
             "frame": "life-unicorn/04",
             "at": 0.571,
-            "cut": 65,
+            "cut": 130,
             "auto": true,
             "button": false,
-            "rect": [314, 972, 39, 31],
-            "anchor": [19.125, 29],
-            "size": [19.5, 15.5],
+            "rect": [560, 343, 79, 63],
+            "anchor": [39.125, 59],
+            "size": [19.75, 15.75],
             "stem": [19.15, 3]
           },
           {
             "frame": "life-unicorn/07",
             "at": 1,
-            "cut": 67,
+            "cut": 133,
             "auto": true,
             "button": false,
-            "rect": [586, 938, 53, 67],
-            "anchor": [26.375, 65],
-            "size": [26.5, 33.5],
-            "stem": [18.15, 3]
+            "rect": [1053, 276, 105, 133],
+            "anchor": [52.125, 129],
+            "size": [26.25, 33.25],
+            "stem": [18.4, 3.25]
           }
         ],
         "stem": {
           "frame": "life-unicorn/07",
-          "cut": 67,
+          "cut": 133,
           "auto": true,
-          "rect": [608, 1003, 9, 36.3],
-          "top": [4.375, 0],
-          "foot": [4.625, 36.3],
-          "length": 18.15,
-          "width": 3
+          "rect": [1089, 405, 30, 73.6],
+          "top": [16.125, 0],
+          "foot": [17.25, 73.6],
+          "length": 18.4,
+          "width": 3.25
         }
       }
     }

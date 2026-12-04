@@ -174,11 +174,13 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   started when `mode.ts` loads; `fetchTrunks(ids)`: only the trunks a forest and its far woods stand (world.ts
   `trunksOf`; the player and the perf bench), each fetched once
   (`TREE_PAGES`, their reliefs); `CANOPY` / `LEAF_FILL` per kind of leaves, `s` per texel; `ATLASES` (buried),
-  `GROWTH` (plants, mushrooms).
+  `GROWTH` (plants, the mushrooms' two pages: growth.frag picks one per sprite, a life whole on one).
 - `assets/` — the forest library copied from `scripts/forest/samples/pack`, as pack.py wrote it and the plants' atlas cleaned by
   `matte/clean.py` (a repack loses that: run clean.py on the pack again, set the atlas's bytes in the manifest); ignored by oxfmt.
   New textures come from `scripts/forest/12-library.ts` + `matte/pack.py`; trees one per page, each with a
   `relief-trees-<n>` page beside it: normal + depth from Depth Anything V2 run locally by `matte/relief.py`.
+  The mushrooms (4 Dec) were packed at 4 texels a view unit and only their pages and frames taken into the manifest
+  (the plan in samples/ has a density of 4 for them; a full repack re-encodes the other atlases a few bytes apart).
 
 ## The picture
 
