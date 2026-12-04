@@ -60,7 +60,7 @@ type Rule = {
 };
 
 export const TYPES = {
-  mushroom: { group: 'mushrooms', density: 2, scale: 'sequence', measure: 'height', look: 'ink', kind: 'growth' },
+  mushroom: { group: 'mushrooms', density: 4, scale: 'sequence', measure: 'height', look: 'ink', kind: 'growth' },
   critter: { group: 'critters', density: 2, scale: 'cell', zoom: 5, look: 'ink', kind: 'sprites' },
   plant: { group: 'plants', density: 2, scale: 'sheet', size: cm(30), kind: 'sprites' },
   shrub: { group: 'plants', density: 2, scale: 'cell', size: cm(50), base: true, kind: 'sprites' },

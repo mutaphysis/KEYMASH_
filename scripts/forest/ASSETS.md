@@ -20,7 +20,8 @@ about 3.4 × 1.9 m. Anchor: a mature fly agaric (about 20 cm) is at most 75 unit
 - **Critters are drawn 5× larger than life**, or their legs and antennae would not read (an ant would be 4 units).
   A 3 cm ground beetle is 56 units, the snail about 90: the sizes the prototype's bugs already have.
 - **Texel density**: 2 texels per view unit at that size for anything drawn sharp (1:1 on a 2560 px wide canvas),
-  1 for things only ever drawn blurred. Longest side at most 2048 px. A mature fly agaric is packed at
+  1 for things only ever drawn blurred, 4 for the mushrooms (the camera zooms in on them, and at 2 they were
+  pixelated up close). Longest side at most 2048 px. A mature fly agaric is packed at
   150 px, so 1K sheets are enough for everything but trees.
 - The packer scales every frame to that. It never scales up: a source smaller than its size × density stays as it
   is and the report says which density it reached (re-roll at a higher resolution if it matters).
@@ -56,7 +57,7 @@ about 3.4 × 1.9 m. Anchor: a mature fly agaric (about 20 cm) is at most 75 unit
 
 | type | where | size (longest side) | density | states | may touch | atlas |
 |---|---|---|---|---|---|---|
-| `mushroom` | focus plane | per species, 10–30 cm (38–112 u) | 2 | **life**: 12 frames | – | mushrooms |
+| `mushroom` | focus plane | per species, 10–30 cm (38–112 u) | 4 | **life**: 12 frames | – | mushrooms |
 | `critter` | focus plane | per cell, real cm × 5 (15–95 u) | 2 | none: procedural | – | critters |
 | `plant` | focus plane | sheet, tallest 30 cm (112 u) | 2 | none: shader sway | – | plants |
 | `shrub` | middle layers | 50 cm (188 u) | 2 | none: shader sway | – | plants |

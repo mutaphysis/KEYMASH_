@@ -218,10 +218,11 @@ src/modes/forest/preload.ts   proto/preload.ts as it is
 
 - **Groups → atlases**: one GL texture per type group (`TYPES` in `12-library.ts`), so a layer draws from one
   texture. Shelf-packed tallest first, 16 px apart, so the mip-bias depth of field of one sprite never reaches its
-  neighbour; 2048 pages. **Trees get a page each** (16 px around them) instead of sharing 4096 pages: a scene shows a
+  neighbour; 2048 pages. A group too big for one page spreads over several, each sheet whole on one of them (a
+  life's frames cross over into each other in one texture): the mushrooms take two. **Trees get a page each** (16 px around them) instead of sharing 4096 pages: a scene shows a
   few of them and fetches only those (a 4096 page was 2.25 MB for seven trees), and each page has a relief page
   beside it (step 15).
-- **Sizes come from the rules** (ASSETS.md, Scale): every frame is packed at its on-screen size × 2 texels, and
+- **Sizes come from the rules** (ASSETS.md, Scale): every frame is packed at its on-screen size × its type's density (2 texels, the mushrooms 4), and
   carries `s` (view units per texel), so a renderer draws it at `w·s × h·s`. A fly agaric is 150 px, a tree 1800.
   The whole library: 213 frames, 14 sequences, 8 atlases, 4 soils and 3 ground strips, 5.2 MB (7.3 MB before, with
   everything packed at whatever size the sheet gave it).

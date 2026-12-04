@@ -13,7 +13,8 @@ sheet's type, atlas group, size, density, sequences and drops. Per cell it
 - records `s`, view units per texel, so renderers draw it at its on-screen size whatever its texel size.
 
 Groups become atlases (one GL texture each, so a layer draws from one texture). Sprites are shelf-packed, tallest
-first, 16 px apart, so the mip blur (depth of field) of one sprite never reaches its neighbour. Trees each get a page
+first, 16 px apart, so the mip blur (depth of field) of one sprite never reaches its neighbour. A group too big for
+one 2048 page spreads over several, each sheet whole on one of them (a life's frames cross over into each other). Trees each get a page
 of their own instead: they are big, and a scene shows a few of them, so it fetches only those. Each tree page has a
 relief page beside it, same layout (relief.py: normal and depth, for merging its foot into the ground). Repeating
 textures (soils) stay single images: GL repeat works on whole textures only. A texture carries `s` (view units per
@@ -57,6 +58,36 @@ def shelf_pack(sizes: list[tuple[int, int]], page: int) -> list[tuple[int, int, 
         out[i] = (p, x, y)
         x += w + GAP
         shelf = max(shelf, h)
+    return out  # type: ignore[return-value]
+
+
+def fits(sizes: list[tuple[int, int]], page: int) -> bool:
+    return all(p == 0 for p, _, _ in shelf_pack(sizes, page))
+
+
+def sheet_pack(sizes: list[tuple[int, int]], sheets: list[str], page: int) -> list[tuple[int, int, int]]:
+    """shelf_pack, but a group that needs more than one page keeps each sheet's sprites on one page: a life crosses
+    over from one frame to the next, and both must be in the same texture. Sheets go biggest first onto the first page
+    they still fit on, then each page is shelf-packed on its own."""
+    if fits(sizes, page):
+        return shelf_pack(sizes, page)
+    names = list(dict.fromkeys(sheets))
+    of = {n: [i for i, s in enumerate(sheets) if s == n] for n in names}
+    area = {n: sum((sizes[i][0] + GAP) * (sizes[i][1] + GAP) for i in of[n]) for n in names}
+    pages: list[list[int]] = []
+    for n in sorted(names, key=lambda n: -area[n]):
+        for p in pages:
+            if fits([sizes[i] for i in p + of[n]], page):
+                p += of[n]
+                break
+        else:
+            if not fits([sizes[i] for i in of[n]], page):
+                raise ValueError(f"{n}: its sprites don't fit on one {page} page")
+            pages.append(list(of[n]))
+    out: list[tuple[int, int, int] | None] = [None] * len(sizes)
+    for p, members in enumerate(pages):
+        for i, (_, x, y) in zip(members, shelf_pack([sizes[i] for i in members], page)):
+            out[i] = (p, x, y)
     return out  # type: ignore[return-value]
 
 
@@ -193,7 +224,7 @@ def pack(lib: Path, out: Path, ts: Path | None) -> None:
             pages = [np.zeros((img.height + 2 * GAP, img.width + 2 * GAP, 4), np.uint8) for _, img, *_ in sprites]
         else:
             page = 2048
-            places = shelf_pack([s[1].size for s in sprites], page)
+            places = sheet_pack([s[1].size for s in sprites], [s[0].split("/")[0] for s in sprites], page)
             pages = [np.zeros((page, page, 4), np.uint8) for _ in range(max(p for p, _, _ in places) + 1)]
         reliefs = [np.zeros((*arr.shape[:2], 3), np.uint8) for arr in pages] if group in RELIEF else None
         for (frame, img, anchor, foot, s), (p, x, y) in zip(sprites, places):
