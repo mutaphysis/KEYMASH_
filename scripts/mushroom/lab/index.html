@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>MYCELIUM_ mushroom lab</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #14130f;
+        --panel: #1d1c17;
+        --line: #34322a;
+        --fg: #e6e0cf;
+        --dim: #9a9380;
+        --acc: #b5d47a;
+        --mag: #ff4dff;
+        --warn: #e0a060;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 24px;
+      }
+      h1 {
+        font-weight: 600;
+        letter-spacing: 0.04em;
+      }
+      h2 {
+        margin-top: 36px;
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 6px;
+      }
+      h3 {
+        margin: 14px 0 6px;
+        color: var(--acc);
+        font-weight: 600;
+        font-size: 14px;
+      }
+      p.note {
+        color: var(--dim);
+        max-width: 85ch;
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin: 12px 0;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 18px;
+        align-items: center;
+      }
+      label {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+      }
+      button,
+      select {
+        background: #2a2922;
+        color: var(--fg);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 5px 11px;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--acc);
+      }
+      button.on {
+        background: var(--acc);
+        color: #111;
+        border-color: var(--acc);
+      }
+      button.flip {
+        color: var(--dim);
+        font-style: italic;
+      }
+      button.flip.on {
+        color: #111;
+      }
+      input[type='range'] {
+        width: 130px;
+      }
+      input#time {
+        width: 420px;
+      }
+      output {
+        color: var(--dim);
+        min-width: 3.6em;
+        display: inline-block;
+        font-variant-numeric: tabular-nums;
+      }
+      .compare {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      figure {
+        margin: 0;
+      }
+      figure canvas {
+        width: 100%;
+        height: 460px;
+        display: block;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+      }
+      figcaption {
+        color: var(--dim);
+        font-size: 12px;
+        margin-top: 4px;
+        font-variant-numeric: tabular-nums;
+      }
+      figcaption b {
+        color: var(--fg);
+        font-weight: 600;
+      }
+      .params {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+        gap: 2px 18px;
+      }
+      .params label {
+        justify-content: space-between;
+      }
+      .params .group {
+        grid-column: 1 / -1;
+        color: var(--acc);
+        margin-top: 8px;
+        font-weight: 600;
+      }
+      #frames {
+        display: block;
+        width: 100%;
+        height: 210px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .keys {
+        display: grid;
+        grid-template-columns: auto auto auto auto;
+        gap: 4px 16px;
+        align-items: center;
+        justify-content: start;
+        margin-top: 8px;
+      }
+      .misfit {
+        color: var(--warn);
+      }
+      #all {
+        position: relative;
+      }
+      #all canvas {
+        width: 100%;
+        height: 380px;
+        display: block;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+      }
+      #all .tag {
+        position: absolute;
+        transform: translateX(-50%);
+        font-size: 11px;
+        color: var(--dim);
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      #all .tag.sel {
+        color: var(--acc);
+      }
+      #all .band {
+        position: absolute;
+        left: 8px;
+        font-size: 11px;
+        color: var(--dim);
+      }
+      .saved {
+        color: var(--dim);
+        font-size: 12px;
+      }
+      pre {
+        max-height: 260px;
+        overflow: auto;
+        background: #111;
+        padding: 10px;
+        border-radius: 6px;
+        font-size: 11px;
+      }
+      kbd {
+        border: 1px solid var(--line);
+        border-radius: 3px;
+        padding: 0 4px;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>MYCELIUM_ mushroom lab</h1>
+      <p class="note">
+        A mushroom grown from two pieces instead of a flipbook: a stem cut from the grown frame grows taller by geometry and lifts a cap
+        that switches between a few of the life's frames. Left today's flipbook (lifeAt, as growth.ts plays it), right the rig, same size
+        and timing. What you tune is saved to
+        <code>scripts/mushroom/rig.json</code> as you change it (<span class="saved" id="saved">not saved yet</span>).
+        <kbd>Space</kbd> play/pause, <kbd>←</kbd>/<kbd>→</kbd> step, <kbd>O</kbd> outlines.
+      </p>
+      <div class="panel row" id="kinds"></div>
+      <div class="panel row" id="clock"></div>
+      <div class="compare">
+        <figure>
+          <canvas id="flip"></canvas>
+          <figcaption id="flipCap"></figcaption>
+        </figure>
+        <figure>
+          <canvas id="rig"></canvas>
+          <figcaption id="rigCap"></figcaption>
+        </figure>
+      </div>
+      <h2 id="kindTitle"></h2>
+      <p class="note" id="kindNote"></p>
+      <div class="panel">
+        <h3>Frames</h3>
+        <p class="note" style="margin: 0 0 6px">
+          Click a grow frame to make it a cap key (or drop it), <kbd>shift</kbd>-click a frame to cut the stem from it. Magenta: a cap's
+          cut; orange: the stem's; dotted: where the silhouette says the cap ends.
+        </p>
+        <canvas id="frames"></canvas>
+        <div class="keys" id="keys"></div>
+      </div>
+      <div class="panel params" id="params"></div>
+      <h2>All of them</h2>
+      <p class="note">
+        Every kind growing on the same clock (or staggered): above today's flipbook, below the rig (a kind left on the flipbook shows it in
+        both). Click a name to pick it.
+      </p>
+      <div id="all"><canvas></canvas></div>
+      <h2>Export</h2>
+      <div class="panel">
+        <div class="row">
+          <button id="save">save rig.json now</button>
+          <button id="download">download rig.json</button>
+          <button id="reset">reset this kind</button>
+        </div>
+        <pre id="json"></pre>
+      </div>
+    </main>
+    <script type="module" src="./lab.ts"></script>
+  </body>
+</html>
