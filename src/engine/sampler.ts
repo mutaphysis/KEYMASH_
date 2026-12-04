@@ -134,8 +134,15 @@ export class Sampler {
       const i = this.playing.indexOf(p);
       if (i >= 0) this.playing.splice(i, 1);
     };
-    // the same key struck again damps the string it rang on
-    for (const q of this.playing) if (q.midi === midi && q.ends > t) this.fade(q, t, 0.08);
+    // the same key struck again damps the string it rang on. Notes come scheduled out of order (a bar ahead, an
+    // answer in between): one struck later than this one damps this one when it comes, not the other way round,
+    // which choked the later note as it began
+    let next = Infinity;
+    for (const q of this.playing)
+      if (q.midi !== midi || q.ends <= t) continue;
+      else if (q.start <= t) this.fade(q, t, 0.08);
+      else next = Math.min(next, q.start);
+    if (next < Infinity) this.fade(p, next, 0.08);
     this.playing.push(p);
     this.steal(t);
     return { release: (rt: number) => this.up(p, rt) };
@@ -210,9 +217,10 @@ export class Sampler {
     }
   }
 
-  /** too many notes: the oldest of the quietest make way, quickly but not with a click */
+  /** too many notes sounding at t: the oldest of the quietest make way, quickly but not with a click (notes scheduled
+   * after t don't sound yet: their own noteOn counted them) */
   private steal(t: number): void {
-    const live = this.playing.filter((p) => p.ends > t);
+    const live = this.playing.filter((p) => p.start <= t && p.ends > t);
     if (live.length <= this.tone.voices) return;
     live.sort((a, b) => a.vel * 0.5 + a.start * 0.1 - (b.vel * 0.5 + b.start * 0.1));
     for (const p of live.slice(0, live.length - this.tone.voices)) this.fade(p, t, 0.05);
