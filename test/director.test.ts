@@ -9,6 +9,7 @@ import {
   JOURNEY,
   JOURNEY_ZOOM,
   LIFT,
+  PAN_OUT,
   PREFETCH,
   STAY,
 } from '../src/modes/mycelium/director';
@@ -473,4 +474,45 @@ test('a shot to the other side turns the camera round smoothly: its acceleration
   const jerk = xs.slice(3).map((x, i) => Math.abs(x - 3 * xs[i + 2]! + 3 * xs[i + 1]! - xs[i]!));
   expect(Math.max(...jerk)).toBeLessThan(0.02);
   expect(f.cam.x).toBeCloseTo(-300, 0);
+});
+
+test('a long pan goes out first, travels zoomed out and comes in close to the shot: never a rush across the picture', () => {
+  const f = new FakeForest(ground('a0'));
+  f.zoom = 1;
+  f.cam.x = -1200;
+  // across the world to a spore under the floor, close up
+  const far = { ...SHOT, x: 1200, y: -100, lift: 0, zoom: 3 };
+  f.current!.story = { at: () => far };
+  const d = new Director(f, loader().load, 'a', false);
+  let fastest = 0;
+  let out = Infinity;
+  let outAt = 0;
+  for (let t = 0; t < 12; t += 1 / 60) {
+    const { x, y } = f.cam;
+    run(d, f, 1 / 60, 1 / 60);
+    // how fast the picture moves: view heights a second
+    fastest = Math.max(fastest, (Math.hypot(f.cam.x - x, f.cam.y - y) * 60) / f.viewH);
+    if (f.zoom < out) [out, outAt] = [f.zoom, f.cam.x];
+  }
+  expect(out).toBeLessThan(0.7);
+  expect(out).toBeGreaterThanOrEqual(PAN_OUT - 1e-6);
+  // furthest out on the way, not at either end
+  expect(outAt).toBeGreaterThan(-900);
+  expect(outAt).toBeLessThan(900);
+  expect(fastest).toBeLessThan(0.8);
+  expect(Math.abs(f.cam.x - far.x)).toBeLessThan(2);
+  expect(Math.abs(f.zoom - far.zoom)).toBeLessThan(0.02);
+});
+
+test('a short pan keeps its zoom: it never goes out on the way', () => {
+  const f = new FakeForest(ground('a0'));
+  f.current!.story = { at: () => ({ ...SHOT, x: 150, y: -86.4, lift: 0, zoom: 2 }) };
+  const d = new Director(f, loader().load, 'a', false);
+  let least = Infinity;
+  for (let t = 0; t < 6; t += 1 / 60) {
+    run(d, f, 1 / 60, 1 / 60);
+    least = Math.min(least, f.zoom);
+  }
+  expect(least).toBeGreaterThan(2 - 1e-3);
+  expect(Math.abs(f.cam.x - 150)).toBeLessThan(2);
 });

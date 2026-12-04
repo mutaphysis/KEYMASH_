@@ -99,6 +99,16 @@ export interface Shown {
  * with its acceleration at once (user, 2 Dec: from moving left to moving right was not smooth at all); two keep it
  * smooth too. There, give or take, in about 7 / CAM_SPRING seconds */
 export const CAM_SPRING = 2;
+/** a long pan is taken further out (user, 4 Dec: across the world to the first spore at the follow shot's zoom, the
+ * picture rushed past): the zoom aims no further in than to keep the shot's point within PAN_REACH view heights of the
+ * camera, PAN_OUT at the furthest, and comes in as the camera gets close. While the zoom is still further in than that
+ * the pan is held back, PAN_HOLD more slowly per unit of the zoom's logarithm too far in, so the camera goes out
+ * first; and the zoom follows at ZOOM_SPRING, so going out and in doesn't drag the pan on. A short pan is as before.
+ * Across the world (2400 units) to the follow shot: 0.7 view heights a second at most, 2.4 before; 7.6 s, 6.2 before */
+export const PAN_REACH = 1.25;
+export const PAN_OUT = 0.5;
+const PAN_HOLD = 3;
+const ZOOM_SPRING = 3;
 
 /** what the director moves: the renderer. addSlice puts a new slice over the others and makes it current, taking
  * over the far woods of `from` a row on (null without WebGL2); dropSlice disposes of one; stand is what the next
@@ -234,16 +244,20 @@ export class Director<S extends Shown> {
     // where the view's middle stands at the shot's zoom: `lift` of the view's height then over its point
     const y = s.y + s.lift * ((f.viewH * f.zoom) / s.zoom);
     const now = [f.cam.x, f.cam.y, Math.log(f.zoom)];
-    const to = [s.x, y, Math.log(s.zoom)];
+    // the zoom held out while the shot's point is far (in view units at zoom 1), the pan held back until it is out
+    const far = Math.max(1, Math.hypot(s.x - now[0]!, y - now[1]!)) / (f.viewH * f.zoom);
+    const out = Math.log(Math.max(PAN_OUT, PAN_REACH / far));
+    const to = [s.x, y, Math.min(Math.log(s.zoom), out)];
+    const pan = CAM_SPRING / (1 + PAN_HOLD * Math.max(0, now[2]! - out));
     // the eased shot starts where the camera is, at rest
     if (!this.aim) {
       this.aim = [...now];
       this.aimVel.fill(0);
       this.vel.fill(0);
     }
-    const w = CAM_SPRING;
     const aim = this.aim;
     for (let i = 0; i < 3; i++) {
+      const w = i < 2 ? pan : ZOOM_SPRING;
       this.aimVel[i]! += (w * w * (to[i]! - aim[i]!) - 2 * w * this.aimVel[i]!) * dt;
       aim[i]! += this.aimVel[i]! * dt;
       this.vel[i]! += (w * w * (aim[i]! - now[i]!) - 2 * w * this.vel[i]!) * dt;

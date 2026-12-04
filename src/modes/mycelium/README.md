@@ -123,7 +123,7 @@ The whole text seeds the ground. The same text always gives the same ground; any
   drawn in its own tree's bark (mycelium/04-roots).
 - **The mycelium**: a mycorrhizal net living on the roots (mycelium/01-hyphae and 08-mycorrhiza). It starts from
   two to four spores landing one after another in the first seconds, spread across the forest, each just under the
-  moss about 60 cm from the nearest root it can live on. Each digs a slow strand down to that root and sends a loose
+  moss about 60 cm from the nearest root it can live on (the one nearest that lands first). Each digs a slow strand down to that root and sends a loose
   one or two out down and aside, which fuse into whatever they meet. Once the fungus has reached a root, it runs
   along the tree's roots, through the trunk and out along the others, and on over the links to the neighbouring
   trees; a tree nothing reaches that way is reached late, through the soil out of sight. The fungus
@@ -190,7 +190,9 @@ of the spores, then along the hyphae as they grow (12 s), zoomed out over the ne
 roots, panning slowly deeper, then up and in, above ground, to a mushroom just before it comes up (one from 21 s on,
 the nearest to the net's middle), staying while it grows, then a tour above ground from mushroom to mushroom and the
 plants, each held 6 s, back and forth and clear of the world's sides (it got stuck against them), until the journey; the next forest tells it again. It glides from shot to shot on two springs
-one after the other (`CAM_SPRING`), so a new shot is never a cut and a turn never a kink. With reduced motion the
+one after the other (`CAM_SPRING`), so a new shot is never a cut and a turn never a kink. A long way (across the world
+to the first spore, after a journey) it takes zoomed out: out first, over, and in only once close (`PAN_REACH`,
+`PAN_OUT`), so the picture never rushes past. With reduced motion the
 camera stays where it is.
 
 **The forest moves on** (`director.ts`). Once the mycelium has filled the soil and fruited (whole, its mushrooms up,

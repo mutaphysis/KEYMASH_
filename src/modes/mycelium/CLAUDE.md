@@ -350,7 +350,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   read on its own and takes the front row in the mist (`EDIT_MIST`, `preview`) first. While `growing` the camera
   follows the current slice's `story` (`Shown.story`, a `CameraStory`: story.ts) on two critically damped springs one
   after the other (`CAM_SPRING`: the shot eased, the camera following it: no cut, no kink at a turn), x, y and the
-  zoom's logarithm, until `hand()` (the player, on a drag, scroll or pinch: the hand's until the next slice); none
+  zoom's logarithm (`ZOOM_SPRING`; a long pan zoomed out: the zoom aims no further in than keeps the shot within
+  `PAN_REACH` view heights, `PAN_OUT` at most, the pan held back by `PAN_HOLD` while the zoom is further in), until `hand()` (the player, on a drag, scroll or pinch: the hand's until the next slice); none
   with reduced motion; `shot` names what the camera does (the debug menu). Phases `growing` → `rising`
   (`LIFT`, to `gapNear`, zoom to `JOURNEY_ZOOM`, each over its own share of the rise: `RISE_LIFT`, `RISE_TURN`,
   `RISE_ZOOM`) → `flying` (the forest's view 1 / (1 − z), fading over `PASS`; the far
