@@ -82,8 +82,10 @@ export interface Clock {
 }
 
 /**
- * What a frame's programs share: each takes the ones it declares (Program.use). One owner per group, so no two
- * layers write the same value:
+ * What a frame's programs share: each takes the ones it declares (Program.use), again only after touched(): the
+ * renderer's frame() touches them before its draws, a slice's look() after its layers' bind(). So they change
+ * between frames or there, never in a layer's draw (a texture may: textures are bound at every use). One owner per
+ * group, so no two layers write the same value:
  *   camera                 uCam (camera.glsl): the slice drawn, its view of the camera (slice.ts, SliceView); uForward,
  *                          uReach: the renderer, how far a journey has flown and whether it moves a forest
  *   climate                uSkyHigh, uSkyLow, uLight, uTint, uDeep (env.glsl): the renderer, from airOf each frame;

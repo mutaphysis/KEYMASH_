@@ -38,6 +38,15 @@ const SAMPLERS: Record<number, number> = {
   [WebGL2RenderingContext.SAMPLER_CUBE]: WebGL2RenderingContext.TEXTURE_CUBE_MAP,
 };
 
+/** how often each object of shared values was written (touched()): a program sets them again only when this moved on */
+const writes = new WeakMap<object, number>();
+
+/** `shared` (what a frame's programs share) was written: each program sets it again at its next use(). Writing a
+ * texture needn't say so: shared textures are bound at every use */
+export function touched(shared: Values): void {
+  writes.set(shared, (writes.get(shared) ?? 0) + 1);
+}
+
 /** a compile and link queued with the driver, its outcome not asked for yet */
 interface Linking {
   prog: WebGLProgram;
@@ -53,6 +62,10 @@ export class Program {
   prog!: WebGLProgram;
   private setters = new Map<string, (v: Value) => void>();
   private declared = new Set<string>();
+  private samplers: string[] = [];
+  /** the shared values it last set, and their touched() count then */
+  private shared: Values | null = null;
+  private written = 0;
   private linking: Linking | null;
 
   /** queues the compile and link; link() takes the outcome (programs() lets the driver finish first) */
@@ -98,20 +111,37 @@ export class Program {
     if (this.prog) gl.deleteProgram(this.prog);
     this.prog = l.prog;
     this.setters.clear();
+    this.samplers = [];
+    this.shared = null;
     this.declared = declared(l.stages.map(([, src]) => src.text).join('\n'));
     gl.useProgram(l.prog);
     const n = gl.getProgramParameter(l.prog, gl.ACTIVE_UNIFORMS) as number;
     for (let i = 0, unit = 0; i < n; i++) {
       const info = gl.getActiveUniform(l.prog, i);
       const loc = info && gl.getUniformLocation(l.prog, info.name);
-      if (info && loc) this.setters.set(info.name.replace(/\[0\]$/, ''), setter(gl, info.type, loc, SAMPLERS[info.type] ? unit++ : -1));
+      if (!info || !loc) continue;
+      const name = info.name.replace(/\[0\]$/, '');
+      if (SAMPLERS[info.type]) this.samplers.push(name);
+      this.setters.set(name, setter(gl, info.type, loc, SAMPLERS[info.type] ? unit++ : -1));
     }
   }
 
-  /** this program from now on, with the uniforms of `shared` it has (a frame's common values), then `own` */
+  /**
+   * This program from now on, with the uniforms of `shared` it has (a frame's common values), then `own`. A program
+   * keeps its uniforms, so the shared ones are set again only once touched(shared) says they were written (a shared
+   * object never touched: at every use); its shared textures are bound at every use, as the texture units are every
+   * program's. So a shared value a program's `own` overrides, it must override at every use.
+   */
   use(shared: Values | null, own?: Values): void {
     this.gl.useProgram(this.prog);
-    if (shared) for (const k in shared) this.setters.get(k)?.(shared[k]!);
+    if (shared) {
+      const n = writes.get(shared);
+      if (n === undefined || shared !== this.shared || n !== this.written) {
+        for (const k in shared) this.setters.get(k)?.(shared[k]!);
+        this.shared = shared;
+        this.written = n ?? 0;
+      } else for (const k of this.samplers) if (k in shared) this.setters.get(k)!(shared[k]!);
+    }
     if (own) this.set(own);
   }
 

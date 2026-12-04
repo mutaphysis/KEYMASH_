@@ -54,6 +54,7 @@ import type { Air, Climate, ClimateChange, ClimateNow, ClimateRates } from './cl
 import { windOf } from './wind';
 import { clearTarget, freeTarget, target } from './gl';
 import type { Target } from './gl';
+import { touched } from '../../engine/gl';
 import type { GL } from '../../engine/gl';
 import { programs, withWeather } from './shaders';
 import { PixelBudget } from '../../ui/budget';
@@ -548,6 +549,7 @@ export class ForestRenderer {
     const split = this.slices.length > 1 || this.slices.some((sl) => sl.split);
     this.common.uForward = this.forward;
     this.common.uReach = split ? 1 : 0;
+    touched(this.common);
     const draws: [Slice, Part][] = split
       ? [[current, 'back'], ...this.slices.map((sl): [Slice, Part] => [sl, 'fore'])]
       : this.slices.map((sl) => [sl, 'all']);

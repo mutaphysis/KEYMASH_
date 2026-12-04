@@ -24,6 +24,7 @@ import { CALM, weathered } from './climate';
 import type { ClimateNow, RGB } from './climate';
 import { clearTarget, texture, vao, vertexBuffer } from './gl';
 import type { Target } from './gl';
+import { touched } from '../../engine/gl';
 import type { GL, Program } from '../../engine/gl';
 import type { Programs } from './shaders';
 import { ANCHORS, TREE_ANCHORS, edges, freeMesh, isTreeAnchor } from './layer';
@@ -704,6 +705,7 @@ export class Slice {
     c.uFlecks[1] = fleckShare(flecks, climate.season);
     c.uFlecks[2] = fleckLight(climate.rain);
     for (const l of this.layers) l.bind?.(c);
+    touched(c);
     return ctx;
   }
 

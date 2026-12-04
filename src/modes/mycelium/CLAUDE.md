@@ -194,7 +194,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     slice's trunks and far woods) and frees its textures with the last, so `addTrunks()` before `setGround()`).
   - The one `ClimateNow` (`settled`, `stepClimate` toward the text's climate (`text`: the first forest's or an edit's; a journey's forest is `carried`, its climate a snapshot of the one going on, never a goal),
     `airOf`, `litOf` and `windOf` into `common`, the uniforms every program shares: `Shared` in layer.ts, one owner
-    per group); at `debug.rates ?? CLIMATE_RATES`; `ongoing(seasons)` the climate as a next slice reads it
+    per group; written in `frame()` and a slice's `look()`, each ending with `touched(common)`, as a program sets
+    them again only then); at `debug.rates ?? CLIMATE_RATES`; `ongoing(seasons)` the climate as a next slice reads it
     (`enterSlice`, `climateOf`: the player passes `JOURNEY_SEASON`), `passYear` the director's.
   - `slices` in drawing order, `current`, `setGround(g)` (shown alone: the start), `addSlice(g, from)` (far woods
     `onward`) / `dropSlice(s)`, `stand(s)` (the front row's forest, the same object while that row stands),
