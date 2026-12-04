@@ -144,6 +144,9 @@ const AROUND: readonly SoilKind[] = ['stone', 'treasure'];
  * SOFTEN times: a tip that steered round a stone or turned to fuse bent at once, and drawn that is a hard angle */
 const SHARP = 0.82;
 const SOFTEN = 3;
+/** floats per point while the strands are laid out and softened: x, depth, birth, arc, width, link, the rise it
+ * leads to, pinned */
+const ROW = 8;
 
 /** a sheathed root tip: where it is, the way the root ran (up is + sin), the root's path length there, its tree, its
  * sheath's threads' last points (what a strand setting out there is joined to) */
@@ -563,12 +566,18 @@ export function readHyphae(
         const cx = Math.floor(nx / CELL);
         const cd = Math.floor(nd / CELL);
         for (let a = -1; a <= 1 && fuse < 0; a++)
-          for (let b = -1; b <= 1 && fuse < 0; b++)
-            for (const j of grid.get((cx + a) * 4096 + cd + b) ?? [])
-              if (owner[j] !== p.strand && Math.hypot(X[j]! - nx, D[j]! - nd) < FUSE) {
-                fuse = j;
-                break;
-              }
+          for (let b = -1; b <= 1 && fuse < 0; b++) {
+            const cell = grid.get((cx + a) * 4096 + cd + b);
+            if (!cell) continue;
+            for (const j of cell) {
+              const dx = X[j]! - nx;
+              const dd = D[j]! - nd;
+              // most points in the cells are further: the square rules them out, hypot decides the rest as before
+              if (dx * dx + dd * dd > FUSE * FUSE * (1 + 1e-9) || owner[j] === p.strand || Math.hypot(dx, dd) >= FUSE) continue;
+              fuse = j;
+              break;
+            }
+          }
       }
       if (fuse >= 0) {
         pinned.add(fuse);
@@ -641,16 +650,27 @@ export function readHyphae(
     }
   }
   // strand after strand, each one's points consecutive, its sharp corners cut (as long as the buffer has room); each
-  // claims its threads' room in the soil. A row: x, depth, birth, arc, width, link, the rise it leads to, pinned
+  // claims its threads' room in the soil. A strand's rows: ROW floats each, as soften() reads them
   const keep = lists.map((l, s) => ({ l, lead: leads[s]! })).filter(({ l }) => l.length > 1);
   let rest = keep.reduce((s, { l }) => s + l.length, 0);
   let count = 0;
   const rows = keep.map(({ l }) => {
-    const raw = l.map((j) => [X[j]!, D[j]!, B[j]!, A[j]!, W[j]!, L[j]!, R[j]!, pinned.has(j) ? 1 : 0]);
-    rest -= raw.length;
+    const raw = new Float64Array(l.length * ROW);
+    l.forEach((j, k) => {
+      const q = k * ROW;
+      raw[q] = X[j]!;
+      raw[q + 1] = D[j]!;
+      raw[q + 2] = B[j]!;
+      raw[q + 3] = A[j]!;
+      raw[q + 4] = W[j]!;
+      raw[q + 5] = L[j]!;
+      raw[q + 6] = R[j]!;
+      raw[q + 7] = pinned.has(j) ? 1 : 0;
+    });
+    rest -= l.length;
     const soft = soften(raw);
-    const take = count + soft.length + rest <= HYPHAE_POINTS ? soft : raw;
-    count += take.length;
+    const take = count + soft.length / ROW + rest <= HYPHAE_POINTS ? soft : raw;
+    count += take.length / ROW;
     return take;
   });
   const pts = new Float32Array(count * HYPHA_STRIDE);
@@ -660,25 +680,30 @@ export function readHyphae(
   keep.forEach(({ lead }, s) => {
     const seed = (s * 0.618034) % 1;
     const strand = rows[s]!;
-    const chain = new Float32Array(strand.length * 3);
-    strands.push([o, strand.length]);
-    strand.forEach(([x, d, b, a, w, link, toward], k) => {
+    const n = strand.length / ROW;
+    const chain = new Float32Array(n * 3);
+    strands.push([o, n]);
+    for (let k = 0; k < n; k++) {
+      const q = k * ROW;
+      const x = strand[q]!;
       const v = (o + k) * HYPHA_STRIDE;
-      pts[v] = x!;
-      pts[v + 1] = d!;
-      pts[v + 2] = w! / 2;
-      pts[v + 3] = b!;
-      pts[v + 4] = a!;
+      pts[v] = x;
+      pts[v + 1] = strand[q + 1]!;
+      pts[v + 2] = strand[q + 4]! / 2;
+      pts[v + 3] = strand[q + 2]!;
+      pts[v + 4] = strand[q + 3]!;
       pts[v + 5] = seed;
-      pts[v + 6] = link!;
-      pts[v + 7] = soil.mossDepth(x!);
+      pts[v + 6] = strand[q + 5]!;
+      pts[v + 7] = soil.mossDepth(x);
       pts[v + 8] = lead;
-      pts[v + 9] = Math.round(toward!);
-      chain.set([x!, d!, w! / 2], k * 3);
-      births[o + k] = b!;
-    });
+      pts[v + 9] = Math.round(strand[q + 6]!);
+      chain[k * 3] = x;
+      chain[k * 3 + 1] = strand[q + 1]!;
+      chain[k * 3 + 2] = strand[q + 4]! / 2;
+      births[o + k] = strand[q + 2]!;
+    }
     soil.claim('hypha', 'hyphae', { kind: 'capsules', pts: chain });
-    o += strand.length;
+    o += n;
   });
   births.sort();
   // the last birth as the shader and coverage() read it: in 32-bit floats
@@ -774,32 +799,46 @@ function spreading(count: number, edges: readonly number[]): (seeds: readonly nu
   };
 }
 
-/** a strand's rows (x, depth, then what goes along, the last one 1 where another strand is joined) with its sharp
- * corners cut: each corner turning more than SHARP gives way to two points a quarter of the way to its neighbours
- * (Chaikin's corner cutting, only where it is sharp), up to SOFTEN times; a pinned one stays, so a join stays whole */
-function soften(rows: number[][]): number[][] {
-  const mix = (p: number[], q: number[]) => p.map((v, i) => (i === p.length - 1 ? 0 : v + (q[i]! - v) * 0.25));
+/** a strand's rows, ROW floats each (x, depth, then what goes along, the last one 1 where another strand is joined)
+ * with its sharp corners cut: each corner turning more than SHARP gives way to two points a quarter of the way to its
+ * neighbours (Chaikin's corner cutting, only where it is sharp), up to SOFTEN times; a pinned one stays, so a join
+ * stays whole */
+function soften(rows: Float64Array): Float64Array {
   for (let pass = 0; pass < SOFTEN; pass++) {
-    const out = [rows[0]!];
+    const n = rows.length / ROW;
+    // at most two rows for each but the ends
+    const out = new Float64Array(Math.max(2, 2 * n - 2) * ROW);
+    for (let i = 0; i < ROW; i++) out[i] = rows[i]!;
+    let m = ROW;
     let cut = false;
-    for (let k = 1; k + 1 < rows.length; k++) {
-      const [a, p, b] = [rows[k - 1]!, rows[k]!, rows[k + 1]!];
-      const ux = p[0]! - a[0]!;
-      const ud = p[1]! - a[1]!;
-      const vx = b[0]! - p[0]!;
-      const vd = b[1]! - p[1]!;
+    for (let k = 1; k + 1 < n; k++) {
+      const a = (k - 1) * ROW;
+      const p = k * ROW;
+      const b = (k + 1) * ROW;
+      const ux = rows[p]! - rows[a]!;
+      const ud = rows[p + 1]! - rows[a + 1]!;
+      const vx = rows[b]! - rows[p]!;
+      const vd = rows[b + 1]! - rows[p + 1]!;
       const lu = Math.hypot(ux, ud);
       const lv = Math.hypot(vx, vd);
-      if (p.at(-1) || lu < 1e-6 || lv < 1e-6 || (ux * vx + ud * vd) / (lu * lv) > SHARP) {
-        out.push(p);
+      if (rows[p + ROW - 1] || lu < 1e-6 || lv < 1e-6 || (ux * vx + ud * vd) / (lu * lv) > SHARP) {
+        for (let i = 0; i < ROW; i++) out[m + i] = rows[p + i]!;
+        m += ROW;
         continue;
       }
-      out.push(mix(p, a), mix(p, b));
+      // a quarter of the way to each neighbour, unpinned
+      for (let side = 0; side < 2; side++) {
+        const q = side ? b : a;
+        for (let i = 0; i < ROW - 1; i++) out[m + i] = rows[p + i]! + (rows[q + i]! - rows[p + i]!) * 0.25;
+        out[m + ROW - 1] = 0;
+        m += ROW;
+      }
       cut = true;
     }
-    out.push(rows.at(-1)!);
+    for (let i = 0; i < ROW; i++) out[m + i] = rows[(n - 1) * ROW + i]!;
+    m += ROW;
     if (!cut) break;
-    rows = out;
+    rows = out.subarray(0, m);
   }
   return rows;
 }
