@@ -8,3 +8,4 @@ scripts/forest/samples/
 __pycache__/
 scripts/perf/out/
 scripts/sound/raw/
+.claude/worktrees/
