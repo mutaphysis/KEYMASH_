@@ -295,9 +295,7 @@ export class Slice {
   /** whether its clock runs: one coming in on a journey holds its growth until it is in view */
   grows = true;
   /** its far woods' layer: the director changes them on its way (render.ts preview, mist, settle) */
-  get far(): FarLayer {
-    return this.layers.find((l): l is FarLayer => l instanceof FarLayer)!;
-  }
+  readonly far: FarLayer;
   /** how far it has come, by name ('<layer id>.<what>', 0 … 1), reported by its layers each frame (FrameCtx) */
   readonly metrics = new Map<string, number>();
 
@@ -360,6 +358,7 @@ export class Slice {
     this.layers = stage.kinds.map((k) => k.slice());
     this.layers.forEach((l, i) => this.ids.set(l, stage.kinds[i]!.id));
     this.trunks = this.layers.find((l) => l instanceof TrunkLayer)!;
+    this.far = this.layers.find((l) => l instanceof FarLayer)!;
     for (const a of ANCHORS) {
       if (a === 'tree.front') this.painted.push('canopy');
       stage.kinds.forEach((k, i) => {

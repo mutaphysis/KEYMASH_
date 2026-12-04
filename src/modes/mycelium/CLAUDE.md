@@ -215,7 +215,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   - Its `clock` (`age` while `grows`: all growth); `metrics` (named 0 … 1 values its layers report, e.g.
     `'hyphae.coverage'`, for whatever decides to move on); its forest's `view` (`SliceView`: scale about a focus,
     offset, opacity); `look()` turns it into `uCam`, the identity exactly the camera; `split` while a journey moves
-    it; `far` its far woods' layer (`FarLayer`: `woods`, `set()`, `mist` by row depth).
+    it; `far` its far woods' layer (`FarLayer`: `woods`, `set()`, `mist` by row depth; found once, in the
+    constructor: `stand()` asks for it every frame).
   - `draw(base, climate, into, part, clear)`: `'all'` its layers' `prepare` first (their own targets), then it binds
     `into` (and with `clear` clears its colour and depth: render.ts passes it for a target's first draw of the frame,
     so a tiled GPU loads nothing of the last frame, and after the prepare, so the clear isn't a pass of its own);
