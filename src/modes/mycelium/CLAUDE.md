@@ -43,6 +43,11 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
 - `buried.ts` — `readBuried()` → treasures (the treasure and crystals sheets, gems as likely as any piece) and bare
   stones as manifest frames at x + depth below the floor, sized by the manifest's `s`, never overlapping (`reach`),
   at most `BURIED_MAX` / `TREASURE_MAX`.
+- `glints.ts` — `Glints`: when each treasure glints (user, 4 Dec), pure: `step(time, dt, view, accent)` per frame (a
+  piece within `GLINT_MIDDLE` of the view's middle and at least `GLINT_SIZE` of it, held there `GLINT_SETTLE`; again
+  at a chord of accent `GLINT_ACCENT`, never within `GLINT_GAP`), `write(time, out)` what the glint pass reads
+  (`uGlint`: seconds since, how many). layers/buried.ts keeps one per slice, in its halo quads' order; buried.vert
+  finds a treasure's index from `gl_VertexID` past `uFirst`.
 - `far.ts` — `readFar(r, trees, x0, x1, terrainOf)` → `FarWoods`: `FAR_ROWS` depths back to front (6 … 2,
   `FAR_STEP` apart), each row a forest still to come: the row at depth 1 + k on slice k on's terrain (`FarRow.terrain`,
   `farFloorAt` its floor), its trees `readTrees` world-wide stretch by stretch across `farReach(depth)` (at most
@@ -412,7 +417,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   context needed; `PIANO_BYTES` from piano.json for the loading bar), `Music`: a piece per seed (`play`: the same seed
   takes season and night, a new one ends the old (`end`: its scheduled notes cancelled, the sounding ones ring out)
   and bridges when the journey leaves time, handing over on the old piece's bar line or next beat: `handover`), `tick()` schedules bars `AHEAD` of the audio clock (the pedal before the
-  notes), `swell(heard, out)` the notes as light per band, `answer(t)` a mushroom's chord rolled up high, `tempo`,
+  notes), `swell(heard, out)` the notes as light per band, `accent(from, to)` the strongest chord struck between (its
+  summed velocity over the chords' running mean: the treasure's glints), `answer(t)` a mushroom's chord rolled up high, `tempo`,
   `info()` (the sound lab's read-out: the bars scheduled, the last bridges as `BridgeLog`s; `ForestSound.musicInfo()`).
 - `sound/mood.ts` — `moodOf(Listening)` → `SoundMood`: the season (`seasonOfYear`), the `style` (Christmas while a
   Christmas text's year is in winter: `Listening.christmas`, which the player reads from the text), night, the music's level (per
@@ -420,7 +426,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   the rain, the crickets, `muffle` (the camera under the floor: y points up), `hush` (snow). Pure.
 - `sound/sound.ts` — `ForestSound`: the chain (a bus registered with the engine; above-ground sound crossfaded
   between open and through the earth; snow's lowpass over everything), `start` / `frame(l, src, slice, landsIn)` /
-  `stop`, `light(PianoLight)` (layer.ts: what the hyphae read), `beadRate()`. The player owns it (`listen()`: also
+  `stop`, `light(PianoLight)` (layer.ts: what the hyphae read, and `accent`, a chord struck since the last frame), `beadRate()`. The player owns it (`listen()`: also
   the growth's push per note and the beads' pace).
 - `sound/wind.ts` — `WindVoice` (roar, rustle per side, whistles, creaks), `windTextures()` (made once, while the
   user types: mode.ts), `rustle` / `addTick` (textures of short resonant ticks, pure), `TICKS`, `rng`, `RATE`.

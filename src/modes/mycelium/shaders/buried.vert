@@ -12,6 +12,7 @@ layout(location = 4) in float aReach; // how far the halo spreads the picture's 
 layout(location = 5) in float aGem;   // 1 for a gem: stained less, and it glints
 
 uniform vec2 uOffset; // world units the whole pass moves by: the shadow drops below the thing
+uniform int uFirst;   // the first halo quad: a treasure's index (its glints, uGlint) is how far its quad lies past it
 
 out vec2 vWorld;
 out vec2 vUV;
@@ -19,6 +20,7 @@ out float vDepth;
 flat out vec4 vRect;
 flat out float vReach;
 flat out float vGem;
+flat out int vPiece;
 
 void main() {
   vWorld = aPos;
@@ -27,5 +29,6 @@ void main() {
   vRect = aRect;
   vReach = aReach;
   vGem = aGem;
+  vPiece = gl_VertexID / 4 - uFirst;
   gl_Position = toClip(aPos + uOffset);
 }

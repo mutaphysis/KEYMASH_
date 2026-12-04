@@ -131,6 +131,13 @@ const SWELL_FADE = 0.25;
 const SWELL_KEEP = 3;
 /** a note this loud swells the light to 1 */
 const SWELL_VEL = 0.5;
+/** a chord as the light reads it: the notes struck within ACCENT_GAP seconds of its first; its accent is how loud
+ * they are together over the running mean of the chords before (each eases it by ACCENT_EASE; ACCENT_MEAN to start
+ * from), so a quiet night piece has its strong chords as a loud summer one does (accent 1.4 came every 2.4 to 3.8 s
+ * in every mood, at least 1.5 s apart) */
+const ACCENT_GAP = 0.05;
+const ACCENT_EASE = 0.08;
+const ACCENT_MEAN = 0.3;
 /** where the light's bands part (MIDI): the bass (the left hand's roots) under LOW, the tune from HIGH up */
 const LOW = 50;
 const HIGH = 69;
@@ -159,6 +166,8 @@ export class Music {
   /** the notes scheduled, for the light (swell): when each starts on the audio clock, how loud, its band (0 bass,
    * 1 middle, 2 high) */
   private onsets: { t: number; vel: number; band: number }[] = [];
+  /** the chords' running mean loudness (accent) */
+  private chordMean = ACCENT_MEAN;
   /** the bars scheduled: when each starts and ends on the audio clock, its beat (seconds), its chord's tones (a
    * mushroom's answer, a bridge's start) */
   private bars: {
@@ -289,6 +298,26 @@ export class Music {
     }
     // a soft ceiling: chords and quick runs swell more, never without end
     for (let k = 0; k < 4; k++) out[k] = 1.5 * (1 - Math.exp(-out[k]! / 1.5));
+  }
+
+  /** the strongest chord struck as heard between audio times `from` and `to` (at most a quarter second back), as
+   * its accent: its notes' summed velocity over the chords' running mean (1: as loud as usual), 0 if none was; each
+   * chord counts once, ask with `from` the last call's `to`. Called right after swell(), which trims what is gone */
+  accent(from: number, to: number): number {
+    from = Math.max(from, to - 0.25);
+    let most = 0;
+    const on = this.onsets;
+    for (let i = 0; i < on.length; i++) {
+      const o = on[i]!;
+      if (o.t > to) break;
+      // a chord starts where no note came just before it
+      if (o.t <= from || (i > 0 && o.t - on[i - 1]!.t < ACCENT_GAP)) continue;
+      let sum = 0;
+      for (let j = i; j < on.length && on[j]!.t - o.t < ACCENT_GAP; j++) sum += on[j]!.vel;
+      most = Math.max(most, sum / this.chordMean);
+      this.chordMean += (sum - this.chordMean) * ACCENT_EASE;
+    }
+    return most;
   }
 
   /** a mushroom comes up at audio time t: the piano answers with the chord sounding then, its tones rolled up high

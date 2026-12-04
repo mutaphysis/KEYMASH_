@@ -3,6 +3,7 @@
 import { CROWN_OPAQUE, CROWN_PIECES } from '../crown';
 import { FAR_BACK, FAR_RAG, FAR_SOFT } from '../far';
 import { RISES } from '../hyphae';
+import { TREASURE_MAX } from '../buried';
 import { WIND_DEFINES } from '../wind';
 import { shaders } from '../../../engine/shaders';
 import type { ProgramTable } from '../../../engine/shaders';
@@ -10,7 +11,7 @@ import type { Program } from '../../../engine/gl';
 
 /** ahead of every stage: crown.ts's array length, the share render.ts cuts the canopy's meshes at, the far floors'
  * shape (far.ts: how far their tops dip and soften, and the furthest row's depth, where the
- * sky's mist lies), how many places a net comes up at most (hyphae.ts), and the wind's tuning (wind.ts), so wind.glsl
+ * sky's mist lies), how many places a net comes up at most (hyphae.ts), how many treasures a ground holds (buried.ts), and the wind's tuning (wind.ts), so wind.glsl
  * and wind.ts blow the same wind */
 const HEAD = [
   '#version 300 es',
@@ -22,6 +23,7 @@ const HEAD = [
   `#define FAR_SOFT ${FAR_SOFT.toFixed(1)}`,
   `#define FAR_BACK ${FAR_BACK.toFixed(2)}`,
   `#define HYPHA_RISES ${RISES}`,
+  `#define TREASURE_MAX ${TREASURE_MAX}`,
   ...WIND_DEFINES,
 ];
 

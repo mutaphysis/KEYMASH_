@@ -1,9 +1,11 @@
 // Treasure and stones in the soil (buried.ts): one quad each from the library's atlases, in four passes over the same
-// buffer (shaders/buried.frag): the treasures' halos, every shadow, the pictures, the gems' glints.
+// buffer (shaders/buried.frag): the treasures' halos, every shadow, the pictures, the glints (glints.ts says when).
 import { ATLASES } from '../assets';
 import type { Assets, AtlasKey } from '../assets';
 import { atlases, frames } from '../assets/manifest.json';
-import { BURIED_MAX, TREASURE_MAX, isGem, isTreasure } from '../buried';
+import { BURIED_MAX, TREASURE_MAX, isGem, isTreasure, reach as reachOf } from '../buried';
+import { Glints } from '../glints';
+import type { Piece } from '../glints';
 import type { Buried } from '../buried';
 import { heightAt } from '../ground';
 import type { Ground } from '../ground';
@@ -67,6 +69,9 @@ class BuriedLayer implements Layer {
   private haloCounts: number[] = ATLASES.map(() => 0);
   private things = 0;
   private halos = 0;
+  /** when each treasure glints, in its halo quad's order; what the glint pass reads of it */
+  private glints = new Glints([]);
+  private glintOf = new Float32Array(TREASURE_MAX * 2);
 
   constructor(private kind: BuriedKind) {}
 
@@ -107,11 +112,13 @@ class BuriedLayer implements Layer {
       }
       this.counts[a] = n;
     });
+    const pieces: Piece[] = [];
     ATLASES.forEach((atlas, a) => {
       let n = 0;
       for (const b of g.buried) {
         const f = frames[b.frame];
         if (f.atlas !== atlas || !isTreasure(b.frame)) continue;
+        pieces.push({ x: b.x, y: heightAt(g, b.x) - b.depth, r: reachOf(b.frame, b.scale) });
         const k = f.s * b.scale;
         const reach = HALO_REACH * Math.min(f.w, f.h) + HALO_PAD / k;
         o = this.quad(g, b, reach, reach, o);
@@ -121,6 +128,8 @@ class BuriedLayer implements Layer {
     });
     this.things = this.counts.reduce((s, n) => s + n, 0);
     this.halos = this.haloCounts.reduce((s, n) => s + n, 0);
+    // built again after a lost context: what has glinted stays
+    if (this.glints.pieces.length !== pieces.length) this.glints = new Glints(pieces);
     if (!gl || !this.vbo) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.verts, 0, o);
@@ -162,12 +171,17 @@ class BuriedLayer implements Layer {
     return o;
   }
 
-  /** over the soil: the treasures' halos, every shadow (dropped a little, blurred), the pictures, then the gems'
-   * glints (on the halo quads, room for their rays; none with reduced motion); an atlas a draw */
+  /** over the soil: the treasures' halos, every shadow (dropped a little, blurred), the pictures, then the glints
+   * (on the halo quads, room for their rays; none with reduced motion); an atlas a draw */
   draw(_at: Anchor, ctx: DrawCtx): void {
     const gl = ctx.gl;
     const bu = ctx.p.buried;
-    bu.use(ctx.common, { uDim: DIM, uGemStain: GEM_STAIN, uGemLight: GEM_LIGHT, uTime: ctx.clock.time });
+    const { time, dt, gentle } = ctx.clock;
+    if (!gentle) {
+      this.glints.step(time, dt, ctx.view, ctx.piano.accent);
+      this.glints.write(time, this.glintOf);
+    }
+    bu.use(ctx.common, { uDim: DIM, uGemStain: GEM_STAIN, uGemLight: GEM_LIGHT, uTime: time, uGlint: this.glintOf, uFirst: this.things });
     gl.bindVertexArray(this.mesh);
     this.pass(ctx, PASS.halo, HALO_DARK, this.haloCounts, this.things);
     this.pass(ctx, PASS.shadow, SHADOW, this.counts, 0);

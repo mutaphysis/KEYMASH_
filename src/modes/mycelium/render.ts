@@ -145,7 +145,7 @@ export class ForestRenderer {
   };
   /** the piano as light, as it is heard now: the player sets it each frame (sound/), the mycelium's beads swell with
    * it */
-  readonly piano: PianoLight = { beat: 0, bands: new Float32Array(3), ahead: 0, mean: MEAN_BEAT, rate: BEAD_RUN, run: 0 };
+  readonly piano: PianoLight = { beat: 0, bands: new Float32Array(3), accent: 0, ahead: 0, mean: MEAN_BEAT, rate: BEAD_RUN, run: 0 };
   /** what the frame's programs share, each taking what it declares (layer.ts, Shared: who fills which) */
   private common: Shared = {
     uCam: new Float32Array(4),

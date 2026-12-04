@@ -69,6 +69,27 @@ test('the notes listed for the light stay few while nothing asks for it (muted: 
   expect((m as unknown as { onsets: unknown[] }).onsets.length).toBeLessThan(200);
 });
 
+test('accent: each chord once, as loud against the chords before; a strong one stands out of a quiet piece too', () => {
+  const { m } = music();
+  const on = (m as unknown as { onsets: { t: number; vel: number; band: number }[] }).onsets;
+  // a quiet piece: a soft chord of three every half second, then one chord twice as loud
+  for (let i = 0; i < 20; i++) for (let k = 0; k < 3; k++) on.push({ t: i * 0.5 + k * 0.01, vel: 0.1, band: 1 });
+  for (let k = 0; k < 3; k++) on.push({ t: 10 + k * 0.01, vel: 0.2, band: 1 });
+  const seen: number[] = [];
+  let last = 0;
+  for (let t = 1 / 60; t < 10.2; t += 1 / 60) {
+    const a = m.accent(last, t);
+    last = t;
+    if (a > 0) seen.push(a);
+  }
+  // every chord counted once (the first at 0 is before the first call)
+  expect(seen.length).toBe(20);
+  // by the end the usual chord reads about 1, the loud one about 2
+  expect(seen[18]!).toBeGreaterThan(0.85);
+  expect(seen[18]!).toBeLessThan(1.3);
+  expect(seen[19]!).toBeGreaterThan(1.6);
+});
+
 test('heard: never ahead of the audio clock, the output timestamp trusted only while the context runs and has rendered', () => {
   const now = performance.now();
   const at = (state: AudioContextState, contextTime: number, performanceTime: number) =>

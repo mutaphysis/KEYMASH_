@@ -61,6 +61,8 @@ export class ForestSound {
   private answeredIn = 0;
   private lastAnswer = -Infinity;
   private bands = new Float32Array(4);
+  /** when the light last read the notes (heard time; -Infinity while it didn't): its accents count each chord once */
+  private lit = -Infinity;
 
   constructor(private audio: AudioEngine) {}
 
@@ -141,11 +143,17 @@ export class ForestSound {
     if (!c || !this.running || this.audio.muted) {
       out.beat = 0;
       out.bands.fill(0);
+      out.accent = 0;
+      this.lit = -Infinity;
       return;
     }
     const b = this.bands;
-    c.music.swell(heard(c.ctx), b);
+    const now = heard(c.ctx);
+    c.music.swell(now, b);
     const k = Math.min(1, c.music.level.gain.value / MUSIC);
+    // a chord struck since the last frame; the first frame after a pause takes none of what went before
+    out.accent = this.lit === -Infinity ? 0 : c.music.accent(this.lit, now) * k;
+    this.lit = now;
     out.beat = b[3]! * k;
     for (let i = 0; i < 3; i++) out.bands[i] = b[i]! * k;
   }
