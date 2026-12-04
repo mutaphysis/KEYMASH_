@@ -63,7 +63,9 @@ export function readRoots(r: () => number, trees: readonly Tree[], soil: SoilSpa
       let [x, d, a, rad, len, , aim] = next;
       const along0 = len;
       pts.length = 0;
-      pts.push(x, d, rad, soil.mossDepth(x));
+      // the moss's depth at x: where the root keeps under, and what its point carries
+      let moss = soil.mossDepth(x);
+      pts.push(x, d, rad, moss);
       // a slow wander of its own: the bend keeps turning the same way a while, so the course curves instead of
       // jittering
       let bend = 0;
@@ -74,7 +76,7 @@ export function readRoots(r: () => number, trees: readonly Tree[], soil: SoilSpa
         // gravity on the course: thin ends droop, thick ones mostly hold it
         aim += turn(aim, Math.PI / 2) * 0.002 * (1 + 12 / rad);
         // keep under the moss: a course running up turns down near it
-        if (d - rad < soil.mossDepth(x) + CLEAR && Math.sin(aim) < 0.15) aim += turn(aim, Math.PI / 2) * 0.06;
+        if (d - rad < moss + CLEAR && Math.sin(aim) < 0.15) aim += turn(aim, Math.PI / 2) * 0.06;
         a += turn(a, aim) * 0.07 + bend * 0.5;
         // a stone in the way: along it, to the side the root already leans to, so it wraps the stone
         a = soil.steer(x, d, a, rad, AROUND);
@@ -85,7 +87,8 @@ export function readRoots(r: () => number, trees: readonly Tree[], soil: SoilSpa
         rad = rad * Math.exp(-step / decay) - step * 0.006;
         if (d > DEEPEST || x < WORLD.x0 || x > WORLD.x1) break;
         // the main roots flare where they leave the trunk, as a buttress does
-        pts.push(x, d, Math.max(rad, 0) * (1 + 0.8 * Math.exp(-len / 45)), soil.mossDepth(x));
+        moss = soil.mossDepth(x);
+        pts.push(x, d, Math.max(rad, 0) * (1 + 0.8 * Math.exp(-len / 45)), moss);
         // forks: a thinner root off to one side, the parent a little thinner for it
         if (rad > 2.2 && r() < step / 75) {
           const share = span(0.4, 0.72);
@@ -100,7 +103,9 @@ export function readRoots(r: () => number, trees: readonly Tree[], soil: SoilSpa
       }
       const count = Math.min(pts.length / ROOT_STRIDE, ROOT_POINTS - total);
       if (count < 2) continue;
-      const root: Root = { tree: n, pts: new Float32Array(pts.slice(0, count * ROOT_STRIDE)), along0 };
+      const own = new Float32Array(count * ROOT_STRIDE);
+      for (let i = 0; i < own.length; i++) own[i] = pts[i]!;
+      const root: Root = { tree: n, pts: own, along0 };
       total += count;
       out.push(root);
       soil.claim('root', 'roots', { kind: 'capsules', pts: capsules(root.pts) });
@@ -113,7 +118,11 @@ export function readRoots(r: () => number, trees: readonly Tree[], soil: SoilSpa
 function capsules(pts: Float32Array): Float32Array {
   const n = pts.length / ROOT_STRIDE;
   const c = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) c.set(pts.subarray(i * ROOT_STRIDE, i * ROOT_STRIDE + 3), i * 3);
+  for (let i = 0; i < n; i++) {
+    c[i * 3] = pts[i * ROOT_STRIDE]!;
+    c[i * 3 + 1] = pts[i * ROOT_STRIDE + 1]!;
+    c[i * 3 + 2] = pts[i * ROOT_STRIDE + 2]!;
+  }
   return c;
 }
 

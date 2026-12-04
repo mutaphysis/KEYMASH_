@@ -154,7 +154,12 @@ export function heightAt(g: Pick<Ground, 'waves' | 'bumps'>, x: number): number 
 export const MOSS_RANGE = [0.6, 1.45] as const;
 export function mossAt(g: Pick<Ground, 'moss'>, x: number): number {
   let s = 1;
-  for (const [a, f, p] of g.moss) s += a * Math.sin(x * f + p);
+  // (indexed, not destructured: the roots and the mycelium ask this some 70,000 times a text, and JavaScriptCore
+  // walks a destructured tuple with an iterator)
+  for (let i = 0; i < g.moss.length; i++) {
+    const m = g.moss[i]!;
+    s += m[0] * Math.sin(x * m[1] + m[2]);
+  }
   return Math.max(MOSS_RANGE[0], Math.min(MOSS_RANGE[1], s));
 }
 
