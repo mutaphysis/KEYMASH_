@@ -11,6 +11,9 @@ import { DEMOS } from './demos';
 import { SHEET } from './sheet';
 import { t, tn } from './messages';
 
+/** the key bar: emoji the forest listens to (lexicon.ts), the cheat sheet's words */
+const KEYS = ['🌙', '🌅', '🌇', '☀️', '☁️', '🌫️', '🌧️', '⛈️', '❄️', '🌸', '🍂', '🎄'];
+
 // the mode was picked: the pictures download while the user types, then the piano (it doesn't hold up RUN: the music
 // comes in when it is here); a failure is retried at RUN. One count of bytes for the bar under the header
 const parts = { pictures: [0, 0], piano: [0, PIANO_BYTES] };
@@ -48,7 +51,7 @@ export const mode: ModeCode = {
   runHint: t('runHint'),
   typing: 'lounge',
   demos: DEMOS,
-  keys: [],
+  keys: KEYS,
   codeview: false,
   sheet: SHEET,
   backdrop: () => new Spores(),

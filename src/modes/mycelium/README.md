@@ -4,7 +4,37 @@
 
 MYCELIUM_ is the forest floor seen from the side, drawn from photographs: moss on top, the soil below it,
 cut open like a trench wall, the trees' roots and the mycelium living on them growing through it. It is under
-construction: there is no language yet.
+construction: the text seeds the forest, and words and emoji in it (English or German, `lexicon.ts`) set the time
+of day, the weather and the season.
+
+## Cheat sheet
+
+The book button in the header shows these cards in the app; tap one to add its snippet as a new line. The pictures are real frames of the snippets, rendered by `bun scripts/sheet.ts`. The key bar has their emoji: 🌙 🌅 🌇 ☀️ ☁️ 🌫️ 🌧️ ⛈️ ❄️ 🌸 🍂 🎄.
+
+<!-- sheet:start (bun scripts/sheet.ts writes this table) -->
+<table>
+<tr>
+<td width="33%"><img src="sheet/night.webp" alt=""><br><b>Night</b> <code>moonlit night 🌙</code></td>
+<td width="33%"><img src="sheet/dusk.webp" alt=""><br><b>Dusk</b> <code>dusk 🌇</code></td>
+<td width="33%"><img src="sheet/morning.webp" alt=""><br><b>Morning</b> <code>morning 🌅</code></td>
+</tr>
+<tr>
+<td width="33%"><img src="sheet/sun.webp" alt=""><br><b>Sun</b> <code>sunny glade ☀️</code></td>
+<td width="33%"><img src="sheet/cloud.webp" alt=""><br><b>Clouds</b> <code>grey clouds ☁️</code></td>
+<td width="33%"><img src="sheet/fog.webp" alt=""><br><b>Fog</b> <code>fog 🌫️</code></td>
+</tr>
+<tr>
+<td width="33%"><img src="sheet/rain.webp" alt=""><br><b>Rain</b> <code>rain 🌧️</code></td>
+<td width="33%"><img src="sheet/storm.webp" alt=""><br><b>Storm</b> <code>thunderstorm ⛈️</code></td>
+<td width="33%"><img src="sheet/snow.webp" alt=""><br><b>Snow</b> <code>snow ❄️</code></td>
+</tr>
+<tr>
+<td width="33%"><img src="sheet/spring.webp" alt=""><br><b>Spring</b> <code>spring 🌸</code></td>
+<td width="33%"><img src="sheet/autumn.webp" alt=""><br><b>Autumn</b> <code>autumn 🍂</code></td>
+<td width="33%"><img src="sheet/christmas.webp" alt=""><br><b>Christmas</b> <code>snowy christmas 🎄</code></td>
+</tr>
+</table>
+<!-- sheet:end -->
 
 ## What the text does (so far)
 

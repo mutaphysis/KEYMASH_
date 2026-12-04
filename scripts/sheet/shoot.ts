@@ -14,6 +14,12 @@ import type { Cell } from '../../src/modes/petri/sim';
 import { DISH_R } from '../../src/modes/petri/sim';
 import { Bakery } from '../../src/modes/cookie/bakery';
 import { CookieRenderer } from '../../src/modes/cookie/render';
+import { RATES } from '../../src/modes/mycelium/climate';
+import { fetchAssets, fetchTrunks } from '../../src/modes/mycelium/assets';
+import { readGround } from '../../src/modes/mycelium/ground';
+import { ForestRenderer } from '../../src/modes/mycelium/render';
+import { trunksOf } from '../../src/modes/mycelium/world';
+import { PixelBudget } from '../../src/ui/budget';
 import { hash, mulberry32 } from '../../src/lang/rng';
 
 /** CSS pixels; the renderers draw at devicePixelRatio (capped at 1.5) */
@@ -97,7 +103,39 @@ async function cookie(card: SheetCard, cv: HTMLCanvasElement): Promise<void> {
   r.frame(0, b, 0.3);
 }
 
-const SHOOT: Record<string, (card: SheetCard, cv: HTMLCanvasElement) => void | Promise<void>> = { keymash, petri, cookie };
+/** one forest renderer for every MYCELIUM_ card (a WebGL2 context each would run out), drawn into the card's canvas */
+let forest: { r: ForestRenderer; cv: HTMLCanvasElement } | undefined;
+
+async function mycelium(card: SheetCard, cv: HTMLCanvasElement): Promise<void> {
+  if (!forest) {
+    const fcv = document.createElement('canvas');
+    const r = new ForestRenderer(fcv);
+    await r.ready;
+    r.upload(await fetchAssets());
+    // the text's climate stands still (the perf harness's RATES), and the scene target keeps its size however slow
+    // software GL is (budget is private: TS only)
+    r.debug.rates = RATES;
+    (r as unknown as { budget: PixelBudget }).budget = new PixelBudget([W * H * 4]);
+    r.resize(W, H);
+    forest = { r, cv: fcv };
+  }
+  const { r } = forest;
+  const g = readGround(card.code);
+  r.addTrunks(await fetchTrunks(trunksOf(g)));
+  r.setGround(g);
+  r.zoom = card.zoom;
+  r.home();
+  // RUN's view shows mostly soil; the words are in the air: the floor a quarter of the picture lower
+  r.cam.y += r.viewH * 0.25;
+  // what grows on the slice's clock in one step, then a second of frames, so leaves, rain and snow are falling
+  r.frame(card.at);
+  for (let i = 0; i < FPS; i++) r.frame(1 / FPS);
+  cv.width = forest.cv.width;
+  cv.height = forest.cv.height;
+  cv.getContext('2d')!.drawImage(forest.cv, 0, 0);
+}
+
+const SHOOT: Record<string, (card: SheetCard, cv: HTMLCanvasElement) => void | Promise<void>> = { keymash, petri, cookie, mycelium };
 
 export interface Shot {
   mode: string;

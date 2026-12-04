@@ -5,9 +5,14 @@ Under construction: the whole text → a photographic forest floor seen from the
 found still to fix or simplify (bugs, render engine, shaders, animation, layers, readers): `improvements.md`. Shared
 conventions: the root `CLAUDE.md`.
 
-No language and no cheat-sheet cards yet. A slice shows one ground all its life: another text, or the forest moving
-on, is a journey to another slice (`director.ts`: the camera rises, flies through a gap into the far woods, whose
-front row is the next forest, and lands in it), never an easing between grounds. Dev builds: Space starts a journey.
+Its words are `lexicon.ts`'s (time of day, weather, season); the cheat sheet (`sheet.ts`, 12 cards rendered by
+`bun scripts/sheet.ts`: `mycelium` in scripts/sheet/shoot.ts, one renderer for all cards, the text's climate held by
+`RATES`, the camera a quarter of the view above RUN's) shows them, the key bar has their emoji (`KEYS` in mode.ts).
+No code view while it plays (`codeview: false`): the text is read as a whole.
+
+A slice shows one ground all its life: another text, or the forest moving on, is a journey to another slice
+(`director.ts`: the camera rises, flies through a gap into the far woods, whose front row is the next forest, and
+lands in it), never an easing between grounds. Dev builds: Space starts a journey.
 
 A new feature: a file in `layers/` (kind + layer), one entry in `kinds`, its programs in `PROGRAMS`, its wire colour
 in its legend; it reads the season and the weather from `ctx.climate`, never from the ground, and the wind from

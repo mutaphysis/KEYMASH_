@@ -37,7 +37,20 @@ const en = {
   demoHill: '⛰️ mossy hill',
   demoDog: '🐾 dog on the keyboard',
   // ---- cheat sheet ----
-  sheetIntro: 'The text shapes the forest floor: the same text always gives the same ground. Drag to look around.',
+  sheetIntro:
+    'The text grows a forest: the same text, the same forest. Words and emoji (English or German) set the time of day, the weather and the season.',
+  cardNight: 'Night',
+  cardDusk: 'Dusk',
+  cardMorning: 'Morning',
+  cardSun: 'Sun',
+  cardCloud: 'Clouds',
+  cardFog: 'Fog',
+  cardRain: 'Rain',
+  cardStorm: 'Storm',
+  cardSnow: 'Snow',
+  cardSpring: 'Spring',
+  cardAutumn: 'Autumn',
+  cardChristmas: 'Christmas',
 };
 
 // casual "du", short
@@ -73,7 +86,21 @@ const de: Translation<typeof en> = {
   demoHollow: '🌲 Fichtensenke',
   demoHill: '⛰️ Mooshügel',
   demoDog: '🐾 Hund auf der Tastatur',
-  sheetIntro: 'Der Text formt den Waldboden: derselbe Text, derselbe Boden. Zieh, um dich umzusehen.',
+  sheetIntro:
+    'Der Text lässt einen Wald wachsen: derselbe Text, derselbe Wald. Wörter und Emoji (deutsch oder englisch) setzen Tageszeit, Wetter und Jahreszeit.',
+  cardNight: 'Nacht',
+  cardDusk: 'Abend',
+  cardMorning: 'Morgen',
+  cardSun: 'Sonne',
+  cardCloud: 'Wolken',
+  cardFog: 'Nebel',
+  cardRain: 'Regen',
+  cardStorm: 'Gewitter',
+  cardSnow: 'Schnee',
+  cardSpring: 'Frühling',
+  cardAutumn: 'Herbst',
+  cardChristmas: 'Weihnachten',
 };
 
 export const { t, tn } = defineMessages(en, de);
+export type MyceliumMsg = Parameters<typeof t>[0];
