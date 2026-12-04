@@ -260,13 +260,18 @@ function showLoading(c: ModeCode): void {
   unlisten?.();
   unlisten = null;
   const bar = $('loadbar');
-  bar.classList.remove('on');
+  // faded out, not hidden (that would cut the fade): screen readers are told it is gone
+  const show = (on: boolean) => {
+    bar.classList.toggle('on', on);
+    bar.setAttribute('aria-hidden', String(!on));
+  };
+  show(false);
   if (!c.loading) return;
   const fill = bar.firstElementChild as HTMLElement;
   unlisten = c.loading((loaded, total) => {
     const k = total > 0 ? Math.min(1, loaded / total) : 1;
     fill.style.transform = `scaleX(${k})`;
-    bar.classList.toggle('on', k < 1);
+    show(k < 1);
     bar.setAttribute('aria-valuenow', String(Math.round(k * 100)));
   });
 }
