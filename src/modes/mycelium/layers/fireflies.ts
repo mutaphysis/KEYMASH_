@@ -15,18 +15,23 @@ const LIGHT: RGB = [0.85, 1, 0.38];
 /** out from this much night on (dusk is 0.55: a few), all by full night */
 const DUSK = 0.4;
 /** their season, by the year (climate.ts YEAR: 0 summer … 3 winter, spring at 3.75): coming out from late spring,
- * all through summer, gone as the leaves turn */
-const SPRING = [3.4, 3.7] as const;
+ * once the crowns are green again (3.5) and the air has left winter's, all through summer, gone as the leaves turn.
+ * From 3.4 they were out at 3.5, where a journey from winter lands: a winter night still, its snow lying (user, 4 Dec) */
+const SPRING = [3.55, 3.85] as const;
 const TURN = [0.8, 1.3] as const;
-/** rain this hard keeps every fly down: a few out in a drizzle, none once the streaks show (layers/rain.ts) */
+/** rain this hard keeps every fly down: a few out in a drizzle, none once the streaks show (layers/rain.ts); and snow
+ * lying this deep, as long as it lies (the last of winter's melting into spring) */
 const RAIN_DOWN = 0.3;
+const PACK_DOWN = 0.2;
 const WIRE: RGBA = [1, 1, 0.3, 0.9];
 
-/** how much the flies are out in `now`: by the night, the season, not in rain (a few in a drizzle) or snow */
+/** how much the flies are out in `now`: by the night, the season, not in rain (a few in a drizzle), in snow falling or
+ * on snow lying */
 export function fliesOut(now: ClimateNow): number {
   const y = now.year;
   const season = y >= 3 ? smoothstep(SPRING[0], SPRING[1], y) : 1 - smoothstep(TURN[0], TURN[1], y);
-  return smoothstep(DUSK, 1, now.night) * season * (1 - smoothstep(0, RAIN_DOWN, now.rain)) * (1 - now.snow);
+  const weather = (1 - smoothstep(0, RAIN_DOWN, now.rain)) * (1 - now.snow) * (1 - smoothstep(0, PACK_DOWN, now.pack));
+  return smoothstep(DUSK, 1, now.night) * season * weather;
 }
 
 /** nothing to share: they are made of the climate and the floor */

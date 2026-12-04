@@ -610,6 +610,13 @@ test('fireflies: out on warm nights only, a few at dusk, none by day, in winter,
   expect(out('night', YEAR.winter)).toBe(0);
   expect(out('night rain')).toBe(0);
   expect(out('night snow')).toBe(0);
+  // where a journey from winter lands (half a season on): the crowns just green, winter's air and snow still there
+  expect(out('night', YEAR.winter + 0.5)).toBe(0);
+  // winter's snow still lying into spring, melting: none until it has gone
+  const melting = settled(read('night'));
+  melting.year = YEAR.spring;
+  melting.pack = 0.5;
+  expect(fliesOut(melting)).toBe(0);
 });
 
 test('setClock: the clock goes straight there, backwards too, and runs on from it; nothing eases or re-targets', () => {

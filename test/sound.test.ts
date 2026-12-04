@@ -275,6 +275,7 @@ test('the mood: crickets on warm nights, slower as it cools; not by day, in rain
   expect(moodOf(listening({ night: 0 })).crickets.out).toBe(0);
   expect(moodOf(listening({ night: 1, rain: 0.6 })).crickets.out).toBe(0);
   expect(moodOf(listening({ night: 1, year: 3 })).crickets.out).toBe(0);
+  expect(moodOf(listening({ night: 1, year: 3.5 })).crickets.out).toBe(0);
   expect(moodOf(listening({ night: 1, year: 1.1 })).crickets.warm).toBeLessThan(0.5);
 });
 

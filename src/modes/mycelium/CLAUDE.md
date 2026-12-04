@@ -271,7 +271,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     the sprites, each kind's season, `fallShare`; dropping on the slice's clock as the near ones do, swinging on the
     wind's), so leaves fall on through a journey.
   - `fireflies.ts` — `FireflyKind` at `air.front`: `fliesOut(climate)` (the night from `DUSK`, the season by the
-    year, a few in a drizzle, none from `RAIN_DOWN` of rain or in snow); `FLIES` quads from `gl_VertexID` (firefly.vert: homes across the world from the
+    year (`SPRING` from once the crowns are green), a few in a drizzle, none from `RAIN_DOWN` of rain, in snow, or on
+    snow lying (`PACK_DOWN`); the crickets sing by it too); `FLIES` quads from `gl_VertexID` (firefly.vert: homes across the world from the
     forest's seed, wandering over `floorAt`, flashing on their own beats), nothing drawn while none are out;
     `wireFly` their quads.
   - `snow.ts` — `SnowKind` (given the hill's kind: its tufts' lift) at `sky` (far flakes, `flakesFar`), `ridge`
