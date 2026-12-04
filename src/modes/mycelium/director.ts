@@ -18,9 +18,10 @@
 //              edit, once the typing has paused for EDIT_SETTLE: its forest is read, the front row sinks into the mist
 //              (EDIT_MIST), comes back as that forest and clears, and it moves on
 //   rising     the camera rises by LIFT of the view, so the floor is near the view's bottom, turns to the gap and
-//              zooms to JOURNEY_ZOOM
+//              zooms to JOURNEY_ZOOM, carrying on the story's motion as it sets out; longer than its tempo's where it
+//              has far to turn or much to zoom (RISE_MAX)
 //   flying     one row forward (far.ts FAR_STEP): the forest's view grows 1 / (1 - z) about the camera, fading out
-//              over PASS; the far woods come z closer (forward). At HANDOVER the next slice is the one shown: its far
+//              over Tempo.pass; the far woods come z closer (forward). At HANDOVER the next slice is the one shown: its far
 //              woods (the old ones a row on) take over, its forest fades in over the row that has come to stand there
 //              (Tempo.handFade, on into the landing, so its trunks come in with the ground). Meanwhile the year moves
 //              on by JOURNEY_SEASON (climate.ts; an edit's journey none), eased with the rows flown, so the air and the
@@ -33,6 +34,7 @@
 import { JOURNEY_SEASON } from './climate';
 import { ramp, smooth, smoothstep } from './ease';
 import { FAR_BACK, FAR_FRONT, FAR_STEP } from './far';
+import { WORLD } from './ground';
 import type { Ground } from './ground';
 import type { SliceView } from './slice';
 import type { Shot } from './story';
@@ -53,15 +55,20 @@ export const EDIT_MIST = 0.8;
  * handFade + rowGo must fit in what is left of the flight after HANDOVER plus land, or the camera waits on the floor
  * (test/director.test.ts holds every tempo to it) */
 export interface Tempo {
+  /** seconds at the least: a rise with far to turn or much zoom to shed takes longer (RISE_MAX) */
   readonly rise: number;
   readonly fly: number;
   readonly land: number;
   readonly handFade: number;
   readonly rowGo: number;
+  /** where in the flight the forest left behind fades out, in rows (FAR_STEP each), ending before HANDOVER as it is
+   * dropped there: the quicker the flight, the earlier, as it grows past the faster the further on */
+  readonly pass: readonly [number, number];
 }
-export const JOURNEY: Tempo = { rise: 2, fly: 5.5, land: 2.2, handFade: 2.2, rowGo: 0.4 };
-/** an edit's journey: quicker, the text's forest is what the user is waiting for */
-export const EDIT_JOURNEY: Tempo = { rise: 1.2, fly: 3, land: 1.4, handFade: 1.4, rowGo: 0.4 };
+export const JOURNEY: Tempo = { rise: 2, fly: 5.5, land: 2.2, handFade: 2.2, rowGo: 0.4, pass: [0.5, 0.8] };
+/** an edit's journey: quicker, the text's forest is what the user is waiting for; but not so quick the forest left
+ * behind rushes past (3 s with the journey's pass: it grew at 1.8 of its logarithm a second, the journey's 1) */
+export const EDIT_JOURNEY: Tempo = { rise: 1.2, fly: 4, land: 1.4, handFade: 1.4, rowGo: 0.4, pass: [0.35, 0.65] };
 /** seconds an edited text has to stay unchanged before its forest is read: the typing goes on meanwhile */
 export const EDIT_SETTLE = 0.5;
 /** how far the camera rises, a share of the view's height: the floor from FLOOR_AT (render.ts) to near the bottom;
@@ -73,10 +80,13 @@ export const JOURNEY_ZOOM = 1;
 export const RISE_LIFT: readonly [number, number] = [0, 1];
 export const RISE_TURN: readonly [number, number] = [0, 1];
 export const RISE_ZOOM: readonly [number, number] = [0, 1];
-/** how far through the flight the next slice takes over, and where the forest left behind fades out: in rows
- * (FAR_STEP each), PASS ending before HANDOVER, as the forest left behind is dropped there */
+/** how far through the flight the next slice takes over, in rows (FAR_STEP each); the forest left behind fades out
+ * before it (Tempo.pass) */
 export const HANDOVER = 0.85;
-export const PASS: readonly [number, number] = [0.5, 0.8];
+/** how fast the view's corners may move in the rise at most, in the view's shorter side a second, turning and zooming
+ * together (they peak together): a longer turn or more zoom to shed (an edit from close up: 1.9 in 1.2 s) takes the
+ * rise longer than its tempo's */
+export const RISE_MAX = 1;
 
 /** a slice's camera story (story.ts): the shot at an age of the slice */
 export interface CameraStory {
@@ -100,15 +110,20 @@ export interface Shown {
  * smooth too. There, give or take, in about 7 / CAM_SPRING seconds */
 export const CAM_SPRING = 2;
 /** a long pan is taken further out (user, 4 Dec: across the world to the first spore at the follow shot's zoom, the
- * picture rushed past): the zoom aims no further in than to keep the shot's point within PAN_REACH view heights of the
- * camera, PAN_OUT at the furthest, and comes in as the camera gets close. While the zoom is still further in than that
- * the pan is held back, PAN_HOLD more slowly per unit of the zoom's logarithm too far in, so the camera goes out
- * first; and the zoom follows at ZOOM_SPRING, so going out and in doesn't drag the pan on. A short pan is as before.
- * Across the world (2400 units) to the follow shot: 0.7 view heights a second at most, 2.4 before; 7.6 s, 6.2 before */
+ * picture rushed past): the zoom aims no further in than to keep the shot's point within PAN_REACH of the view's
+ * shorter side from the camera (a phone held upright: its width), PAN_OUT at the furthest, and comes in as the camera
+ * gets close. While the zoom is still further in than it aims the pan is held back, PAN_HOLD more slowly per unit of
+ * the zoom's logarithm too far in, so the camera goes out first; and the zoom follows at ZOOM_SPRING, so going out and
+ * in doesn't drag the pan on. A short pan is as before */
 export const PAN_REACH = 1.25;
 export const PAN_OUT = 0.5;
 const PAN_HOLD = 3;
 const ZOOM_SPRING = 3;
+/** how fast the eased shot may move at most, so the camera following it does too: PAN_MAX of the view's shorter side a
+ * second, ZOOM_MAX of the zoom's logarithm (a camera measured on every story the old one fell on: the view's corners
+ * crossed up to two view heights a second, an upright phone's screen 1.8 widths; user, 4 Dec) */
+export const PAN_MAX = 0.6;
+export const ZOOM_MAX = 0.6;
 
 /** what the director moves: the renderer. addSlice puts a new slice over the others and makes it current, taking
  * over the far woods of `from` a row on (null without WebGL2); dropSlice disposes of one; stand is what the next
@@ -129,6 +144,8 @@ export interface Forest<S extends Shown> {
   readonly cam: { x: number; y: number };
   zoom: number;
   readonly viewH: number;
+  /** the stage's width over its height */
+  readonly aspect: number;
   homeY(x: number): number;
   gapNear(x: number): number;
 }
@@ -170,6 +187,10 @@ export class Director<S extends Shown> {
   private coming: S | null = null;
   private from: [number, number, number] = [0, 0, 1];
   private gap = 0;
+  /** the rise: its seconds, and the camera's velocity as it set out (x, y, zoom: the story's spring was moving; the
+   * rise carries it on instead of stopping dead) */
+  private rise = 0;
+  private set = [0, 0, 0];
   /** seconds since the next forest took over */
   private handed = 0;
   /** how far this journey moves the year (seasons), and the share of it passed so far */
@@ -208,7 +229,7 @@ export class Director<S extends Shown> {
   /** seconds until the journey lands (the next forest is shown, the sound's next piece starts); none on, 0 */
   get landsIn(): number {
     const left = (sec: number) => Math.max(0, sec - this.t);
-    if (this.phase === 'rising') return left(this.tempo.rise) + this.tempo.fly;
+    if (this.phase === 'rising') return left(this.rise) + this.tempo.fly;
     return this.phase === 'flying' ? left(this.tempo.fly) : 0;
   }
 
@@ -244,11 +265,22 @@ export class Director<S extends Shown> {
     // where the view's middle stands at the shot's zoom: `lift` of the view's height then over its point
     const y = s.y + s.lift * ((f.viewH * f.zoom) / s.zoom);
     const now = [f.cam.x, f.cam.y, Math.log(f.zoom)];
-    // the zoom held out while the shot's point is far (in view units at zoom 1), the pan held back until it is out
-    const far = Math.max(1, Math.hypot(s.x - now[0]!, y - now[1]!)) / (f.viewH * f.zoom);
-    const out = Math.log(Math.max(PAN_OUT, PAN_REACH / far));
-    const to = [s.x, y, Math.min(Math.log(s.zoom), out)];
-    const pan = CAM_SPRING / (1 + PAN_HOLD * Math.max(0, now[2]! - out));
+    // the view's shorter side at zoom 1 and at the camera's: what distances and speeds are measured in
+    const short = f.viewH * f.zoom * Math.min(1, f.aspect);
+    const shortNow = short / f.zoom;
+    // where it goes, as far as the view at the zoom now can reach: it comes on as the zoom comes in, never pressed
+    // against the edge by the clamp
+    const [x0, x1, y0, y1] = this.bounds(f.zoom);
+    const tx = clamp(s.x, x0, x1);
+    const ty = clamp(y, y0, y1);
+    // the zoom held out while that is far, the pan held back until it is out; never so far out where the camera is
+    // that the world's edge would push it (pressed against a side, it zooms out only as it moves in: zooming out about
+    // the edge swept the far side of the view across at twice the speed). On the way to a shot by a side, the camera at
+    // the edge is as near as it can get: the zoom comes in, and the edge moves out with it
+    const far = Math.max(1, Math.hypot(tx - now[0]!, ty - now[1]!)) / short;
+    const zoom = Math.max(Math.min(s.zoom, Math.max(PAN_OUT, PAN_REACH / far)), this.fits(now[0]!, now[1]!));
+    const to = [tx, ty, Math.log(zoom)];
+    const pan = CAM_SPRING / (1 + PAN_HOLD * Math.max(0, now[2]! - to[2]!));
     // the eased shot starts where the camera is, at rest
     if (!this.aim) {
       this.aim = [...now];
@@ -256,16 +288,53 @@ export class Director<S extends Shown> {
       this.vel.fill(0);
     }
     const aim = this.aim;
+    const av = this.aimVel;
     for (let i = 0; i < 3; i++) {
       const w = i < 2 ? pan : ZOOM_SPRING;
-      this.aimVel[i]! += (w * w * (to[i]! - aim[i]!) - 2 * w * this.aimVel[i]!) * dt;
-      aim[i]! += this.aimVel[i]! * dt;
+      av[i]! += (w * w * (to[i]! - aim[i]!) - 2 * w * av[i]!) * dt;
+    }
+    // the eased shot no faster than PAN_MAX, ZOOM_MAX: the camera on its spring follows it no faster either
+    const speed = Math.hypot(av[0]!, av[1]!) / (PAN_MAX * shortNow);
+    if (speed > 1) [av[0], av[1]] = [av[0]! / speed, av[1]! / speed];
+    av[2] = clamp(av[2]!, -ZOOM_MAX, ZOOM_MAX);
+    for (let i = 0; i < 3; i++) {
+      const w = i < 2 ? pan : ZOOM_SPRING;
+      aim[i]! += av[i]! * dt;
       this.vel[i]! += (w * w * (aim[i]! - now[i]!) - 2 * w * this.vel[i]!) * dt;
       now[i]! += this.vel[i]! * dt;
+    }
+    // inside the world at its new zoom, as render.ts would put it: an axis held there stops (its springs too), so the
+    // camera never pushes on against the edge
+    const b = this.bounds(Math.exp(now[2]!));
+    for (let i = 0; i < 2; i++) {
+      const v = clamp(now[i]!, b[2 * i]!, b[2 * i + 1]!);
+      if (v === now[i]) continue;
+      now[i] = v;
+      aim[i] = clamp(aim[i]!, b[2 * i]!, b[2 * i + 1]!);
+      this.vel[i] = av[i] = 0;
     }
     f.cam.x = now[0]!;
     f.cam.y = now[1]!;
     f.zoom = Math.exp(now[2]!);
+  }
+
+  /** the world's edges keep the view inside (render.ts clamps the camera to them): how far the view's middle may go at
+   * zoom z, x then y, lo and hi (the world's middle when the view is wider) */
+  private bounds(z: number): [number, number, number, number] {
+    const f = this.forest;
+    const hh = (f.viewH * f.zoom) / z / 2;
+    const hw = hh * f.aspect;
+    const span = (lo: number, hi: number, h: number): [number, number] =>
+      hi - lo <= 2 * h ? [(lo + hi) / 2, (lo + hi) / 2] : [lo + h, hi - h];
+    return [...span(WORLD.x0, WORLD.x1, hw), ...span(WORLD.bottom, WORLD.top, hh)];
+  }
+
+  /** the least zoom at which a view centred on x, y stays in the world (the clamp would push it in further out) */
+  private fits(x: number, y: number): number {
+    const f = this.forest;
+    const VH = f.viewH * f.zoom;
+    const room = (lo: number, hi: number, v: number) => Math.max(1e-3, (hi - lo) / 2 - Math.abs(v - (lo + hi) / 2));
+    return Math.max((VH * f.aspect) / 2 / room(WORLD.x0, WORLD.x1, x), VH / 2 / room(WORLD.bottom, WORLD.top, y));
   }
 
   frame(dt: number): void {
@@ -278,11 +347,14 @@ export class Director<S extends Shown> {
         this.grow(dt);
         break;
       case 'rising': {
-        const k = Math.min(1, this.t / this.tempo.rise);
+        const k = Math.min(1, this.t / this.rise);
         const [x0, y0, z0] = this.from;
-        f.zoom = z0 + (JOURNEY_ZOOM - z0) * smoothstep(...RISE_ZOOM, k);
-        f.cam.x = x0 + (this.gap - x0) * smoothstep(...RISE_TURN, k);
-        f.cam.y = y0 + (f.homeY(this.gap) + LIFT * f.viewH - y0) * smoothstep(...RISE_LIFT, k);
+        // each eased to where it goes, plus the velocity it set out with, fading by the end (a Hermite start)
+        const carry = this.rise * k * (1 - k) * (1 - k);
+        const [vx, vy, vz] = this.set;
+        f.zoom = z0 + (JOURNEY_ZOOM - z0) * smoothstep(...RISE_ZOOM, k) + vz * carry;
+        f.cam.x = x0 + (this.gap - x0) * smoothstep(...RISE_TURN, k) + vx * carry;
+        f.cam.y = y0 + (f.homeY(this.gap) + LIFT * f.viewH - y0) * smoothstep(...RISE_LIFT, k) + vy * carry;
         if (k < 1) break;
         const s = f.addSlice(this.front!.ground!, this.leaving!);
         this.front = null;
@@ -321,7 +393,7 @@ export class Director<S extends Shown> {
         if (old) {
           old.view.scale = 1 / Math.max(0.05, 1 - z);
           old.view.focus = focus;
-          old.view.opacity = 1 - smoothstep(PASS[0], PASS[1], rows);
+          old.view.opacity = 1 - smoothstep(this.tempo.pass[0], this.tempo.pass[1], rows);
         }
         if (rows < HANDOVER) {
           f.forward = z;
@@ -448,7 +520,22 @@ export class Director<S extends Shown> {
       return;
     }
     this.from = [f.cam.x, f.cam.y, f.zoom];
-    this.gap = f.gapNear(f.cam.x);
+    // where the rise ends: over the gap, inside the world at the journey's zoom (the clamp grabbed it at a side), the
+    // floor near the view's bottom (worked out as the zoom goes: homeY and LIFT are shares of the view)
+    const [x0, x1] = this.bounds(JOURNEY_ZOOM);
+    this.gap = clamp(f.gapNear(f.cam.x), x0, x1);
+    // as long as its tempo's, or longer to keep the corners under RISE_MAX (smoothstep peaks at 1.5 times the mean
+    // speed): the turn (the lift as it would be at the journey's zoom) and the zoom, a corner standing half the view's
+    // diagonal out (both in the shorter side)
+    const VH = f.viewH * f.zoom;
+    const short = VH * Math.min(1, f.aspect);
+    const lift = f.homeY(this.gap) + (LIFT * VH) / JOURNEY_ZOOM - f.cam.y;
+    const turn = Math.hypot(this.gap - f.cam.x, lift) / short;
+    const corner = Math.hypot(f.aspect, 1) / 2 / Math.min(1, f.aspect);
+    this.rise = Math.max(this.tempo.rise, (1.5 * (turn + corner * Math.abs(Math.log(f.zoom / JOURNEY_ZOOM)))) / RISE_MAX);
+    // the story's spring as it was (none when the camera was the hand's)
+    const told = this.aim !== null;
+    this.set = told ? [this.vel[0]!, this.vel[1]!, f.zoom * this.vel[2]!] : [0, 0, 0];
     this.enter('rising');
   }
 
@@ -467,4 +554,8 @@ export class Director<S extends Shown> {
     this.phase = p;
     this.t = 0;
   }
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
 }

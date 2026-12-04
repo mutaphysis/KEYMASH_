@@ -351,10 +351,14 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   follows the current slice's `story` (`Shown.story`, a `CameraStory`: story.ts) on two critically damped springs one
   after the other (`CAM_SPRING`: the shot eased, the camera following it: no cut, no kink at a turn), x, y and the
   zoom's logarithm (`ZOOM_SPRING`; a long pan zoomed out: the zoom aims no further in than keeps the shot within
-  `PAN_REACH` view heights, `PAN_OUT` at most, the pan held back by `PAN_HOLD` while the zoom is further in), until `hand()` (the player, on a drag, wheel or pinch: the hand's until the next slice); none
+  `PAN_REACH` of the view's shorter side, `PAN_OUT` at most, the pan held back by `PAN_HOLD` while the zoom is further
+  in; the eased shot no faster than `PAN_MAX` / `ZOOM_MAX`; the world's edges its own: `bounds(z)`, `fits(x, y)` (the
+  least zoom the view stays in the world at), the zoom never below `fits` where the camera is, the shot clamped to
+  `bounds` at the zoom now, an axis the edge stops stopped with its springs; `Forest.aspect`), until `hand()` (the player, on a drag, wheel or pinch: the hand's until the next slice); none
   with reduced motion; `shot` names what the camera does (the debug menu). Phases `growing` → `rising`
-  (`LIFT`, to `gapNear`, zoom to `JOURNEY_ZOOM`, each over its own share of the rise: `RISE_LIFT`, `RISE_TURN`,
-  `RISE_ZOOM`) → `flying` (the forest's view 1 / (1 − z), fading over `PASS`; the far
+  (`LIFT`, to `gapNear` inside `bounds`, zoom to `JOURNEY_ZOOM`, each over its own share of the rise: `RISE_LIFT`,
+  `RISE_TURN`, `RISE_ZOOM`; the spring's velocity carried on (a Hermite start); `rise` seconds, longer than the tempo's
+  to keep the corners under `RISE_MAX`) → `flying` (the forest's view 1 / (1 − z), fading over `Tempo.pass`; the far
   woods `forward` z; the year `passYear` on by `JOURNEY_SEASON` with the rows flown, none on an edit's journey; at `HANDOVER` the next slice is current, `forward` z − 1, its forest fading in over `handFade`,
   on into the landing) → `landing` (down to `homeY`; the arrived row misted (`rowGo`) once the forest is wholly in
   and `settle`d, the new back row out of the mist; `grows` from then). Every duration of a journey is in its `Tempo`

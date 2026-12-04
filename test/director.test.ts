@@ -9,13 +9,16 @@ import {
   JOURNEY,
   JOURNEY_ZOOM,
   LIFT,
+  PAN_MAX,
   PAN_OUT,
+  RISE_MAX,
   PREFETCH,
   STAY,
 } from '../src/modes/mycelium/director';
 import type { CameraStory, Forest, Load, Shown } from '../src/modes/mycelium/director';
 import { JOURNEY_SEASON } from '../src/modes/mycelium/climate';
 import { FAR_BACK, FAR_FRONT, FAR_STEP } from '../src/modes/mycelium/far';
+import { WORLD } from '../src/modes/mycelium/ground';
 import type { Ground } from '../src/modes/mycelium/ground';
 import type { SliceView } from '../src/modes/mycelium/slice';
 import type { Stand } from '../src/modes/mycelium/world';
@@ -52,6 +55,7 @@ class FakeForest implements Forest<FakeSlice> {
   yearSteps = 0;
   cam = { x: 0, y: -86.4 };
   zoom = 2;
+  aspect = 16 / 9;
   get viewH() {
     return 720 / this.zoom;
   }
@@ -464,7 +468,7 @@ test('a shot to the other side turns the camera round smoothly: its acceleration
   f.current!.story = { at: () => ({ ...SHOT, x: 300 * side, y: -100, lift: 0, zoom: 2 }) };
   const d = new Director(f, loader().load, 'a', false);
   const xs: number[] = [];
-  for (let t = 0; t < 8; t += 1 / 60) {
+  for (let t = 0; t < 10; t += 1 / 60) {
     // moving right, then the shot jumps to the left while the camera is still on its way
     if (t > 1.2) side = -1;
     run(d, f, 1 / 60, 1 / 60);
@@ -515,4 +519,79 @@ test('a short pan keeps its zoom: it never goes out on the way', () => {
   }
   expect(least).toBeGreaterThan(2 - 1e-3);
   expect(Math.abs(f.cam.x - 150)).toBeLessThan(2);
+});
+
+/** how far the view's middle may go from the world's middle at zoom z, across (render.ts clamp) */
+const reach = (f: FakeForest, z: number) => (WORLD.x1 - WORLD.x0) / 2 - ((720 / z) * f.aspect) / 2;
+
+test("an upright phone: a long pan is measured in the view's width, never crossing the screen faster than PAN_MAX", () => {
+  const f = new FakeForest(ground('a0'));
+  f.aspect = 9 / 19.5;
+  f.zoom = 1;
+  f.cam.x = -1200;
+  const far = { ...SHOT, x: 1200, y: -100, lift: 0, zoom: 3 };
+  f.current!.story = { at: () => far };
+  const d = new Director(f, loader().load, 'a', false);
+  let fastest = 0;
+  for (let t = 0; t < 16; t += 1 / 60) {
+    const { x, y } = f.cam;
+    run(d, f, 1 / 60, 1 / 60);
+    // in screen widths a second
+    fastest = Math.max(fastest, (Math.hypot(f.cam.x - x, f.cam.y - y) * 60) / (f.viewH * f.aspect));
+  }
+  expect(fastest).toBeLessThan(PAN_MAX * 1.1);
+  expect(Math.abs(f.cam.x - far.x)).toBeLessThan(2);
+});
+
+test('pressed against a side, the camera zooms out only as it moves in: the edge never pushes it, the view never sweeps', () => {
+  const f = new FakeForest(ground('a0'));
+  f.aspect = 21 / 9;
+  f.zoom = 2;
+  f.cam.x = reach(f, 2);
+  // the net's middle, zoomed out
+  const net = { ...SHOT, name: 'net', x: 0, y: -250, lift: 0, zoom: 0.85 } as const;
+  f.current!.story = { at: () => net };
+  const d = new Director(f, loader().load, 'a', false);
+  let fastest = 0;
+  for (let t = 0; t < 14; t += 1 / 60) {
+    const { x, y } = f.cam;
+    const z = f.zoom;
+    run(d, f, 1 / 60, 1 / 60);
+    // inside the world at every zoom it passes, so render.ts' clamp has nothing to do
+    expect(Math.abs(f.cam.x)).toBeLessThanOrEqual(reach(f, f.zoom) + 1e-6);
+    // the view's corner (pan and zoom together), in view heights a second
+    const corner = Math.hypot(f.aspect, 1) / 2;
+    fastest = Math.max(fastest, (Math.hypot(f.cam.x - x, f.cam.y - y) / f.viewH + corner * Math.abs(Math.log(f.zoom / z))) * 60);
+  }
+  expect(fastest).toBeLessThan(1.2);
+  expect(Math.abs(f.zoom - net.zoom)).toBeLessThan(0.02);
+});
+
+test("a journey from close up rises longer, carrying the story's motion on: no stop as it sets out, the corners under RISE_MAX", async () => {
+  const { f, d } = await edited();
+  // the story still moving the camera, close up, when the edit's forest is there
+  f.zoom = 3;
+  f.current!.story = { at: (age) => ({ ...SHOT, x: 300 + 40 * age, y: -100, lift: 0, zoom: 3 }) };
+  let before = 0;
+  let after = -1;
+  let rose = 0;
+  let fastest = 0;
+  for (let t = 0; t < 8 && d.phase !== 'flying'; t += 1 / 60) {
+    const { x } = f.cam;
+    const z = f.zoom;
+    const phase = d.phase;
+    run(d, f, 1 / 60, 1 / 60);
+    const v = (f.cam.x - x) * 60;
+    if (phase === 'growing' && d.phase === 'growing') before = v;
+    if (phase === 'growing' && d.phase === 'rising') after = v;
+    if (d.phase === 'rising') {
+      rose += 1 / 60;
+      const short = f.viewH * Math.min(1, f.aspect);
+      fastest = Math.max(fastest, Math.abs(v) / short + (Math.hypot(f.aspect, 1) / 2) * Math.abs(Math.log(f.zoom / z)) * 60);
+    }
+  }
+  expect(before).toBeGreaterThan(5);
+  expect(Math.abs(after - before)).toBeLessThan(0.1 * before);
+  expect(rose).toBeGreaterThan(EDIT_JOURNEY.rise + 0.3);
+  expect(fastest).toBeLessThan(RISE_MAX * 1.1);
 });

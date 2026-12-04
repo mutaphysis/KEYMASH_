@@ -452,6 +452,11 @@ export class ForestRenderer {
     return VIEW_H / this.zoom;
   }
 
+  /** the stage's width over its height */
+  get aspect(): number {
+    return this.W / this.H;
+  }
+
   /** and from its left to its right */
   get viewW(): number {
     return (this.viewH * this.W) / this.H;

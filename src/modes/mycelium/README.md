@@ -192,8 +192,12 @@ the nearest to the net's middle), staying while it grows, then a tour above grou
 plants, each held 6 s, back and forth and clear of the world's sides (it got stuck against them), until the journey; the next forest tells it again. It glides from shot to shot on two springs
 one after the other (`CAM_SPRING`), so a new shot is never a cut and a turn never a kink. A long way (across the world
 to the first spore, after a journey) it takes zoomed out: out first, over, and in only once close (`PAN_REACH`,
-`PAN_OUT`), so the picture never rushes past. With reduced motion the
-camera stays where it is.
+`PAN_OUT`), so the picture never rushes past; and no shot moves faster than `PAN_MAX` of the view's shorter side a
+second, nor zooms faster than `ZOOM_MAX` (an upright phone measured by its width, not its height: it crossed the
+screen twice as fast). The world's edges are the director's too: it never zooms out where the view would have to
+leave the world (pressed against a side it zooms out as it moves in; the edge pushing it in swept the view's far
+side across at twice the speed), and heads for a shot by a side only as far as the view can stand, coming in as it
+gets there. With reduced motion the camera stays where it is.
 
 **The forest moves on** (`director.ts`). Once the mycelium has filled the soil and fruited (whole, its mushrooms up,
 for 8 s, the forest shown 30 s at least), the camera rises out of the soil, turns to the widest gap between two trunks and flies
@@ -376,18 +380,20 @@ the front row: the player reads it with `readGround(src, { slice, ongoing, stand
 the world and its terrain (`Stand` in `world.ts`), the text giving the rest. The director watches the current
 slice's `hyphae.coverage`, `growth.fruit` and age; past `PREFETCH` it asks for the next slice; whole, fruited for `FULL_DWELL` and shown
 `STAY`, or at `moveOn()` (Space), it moves on: `growing` → `rising` (the camera rises by `LIFT`, turns to the gap
-`gapNear` and zooms to `JOURNEY_ZOOM`, each over its own share of the rise: `RISE_LIFT`, `RISE_TURN`, `RISE_ZOOM`;
-input is ignored while `travelling`) → `flying` (`addSlice` puts the next in,
+`gapNear`, kept inside the world, and zooms to `JOURNEY_ZOOM`, each over its own share of the rise: `RISE_LIFT`,
+`RISE_TURN`, `RISE_ZOOM`, carrying on the motion the story's spring had as it set out; a rise with far to turn or much
+zoom to shed takes longer than its tempo's, its corners no faster than `RISE_MAX`; input is ignored while `travelling`) → `flying` (`addSlice` puts the next in,
 unseen and not growing, taking the far woods over a row on: `onward`; the forest's view scales 1 / (1 − z) about
-the camera, fading over `PASS`; the far woods come z closer, `forward` → `uForward`; the year moves on `JOURNEY_SEASON` with the rows flown,
+the camera, fading over the tempo's `pass`; the far woods come z closer, `forward` → `uForward`; the year moves on `JOURNEY_SEASON` with the rows flown,
 `passYear`, none on an edit's journey; at `HANDOVER` the next slice is
 `current`, the old dropped, `forward` z − 1, and its forest fades in at 1 / (2 − z) over `handFade`, on into the
 landing, so its trunks come in with the ground) → `landing` (the camera comes down; once the forest is wholly in, the
 row it came as sinks into the mist and goes, `settle`; the new back row comes out of the mist; its clock
 starts) → `growing`. An edit's text (once unchanged for `EDIT_SETTLE`) is read on its own, and the front row sinks
 into the mist (`mist`, `uMist`), comes back as that forest (`preview`, `ahead`) and clears before the journey. A
-journey's seconds (rise, fly, land, `handFade`, `rowGo`) are its `Tempo`: `JOURNEY`, or an edit's quicker
-`EDIT_JOURNEY`.
+journey's seconds (rise, fly, land, `handFade`, `rowGo`) and where the forest left behind fades (`pass`) are its
+`Tempo`: `JOURNEY`, or an edit's quicker `EDIT_JOURNEY` (its flight 4 s, its fade earlier: at 3 s the forest left
+behind grew past nearly twice as fast).
 
 **Layers and anchors.** A layer (`layer.ts`, `layers/*.ts`) comes in two halves: its kind, once per renderer
 (`LayerKind`: where it draws, and what every slice's layer of it shares: its pictures as textures), and its layer
