@@ -4,7 +4,7 @@
 import { expect, test } from 'bun:test';
 import { CALM, settled } from '../src/modes/mycelium/climate';
 import type { ClimateNow } from '../src/modes/mycelium/climate';
-import { CAROLS, Composer, bridge } from '../src/modes/mycelium/sound/composer';
+import { CAROLS, Composer, MOODS, bridge } from '../src/modes/mycelium/sound/composer';
 import type { Bar, Season } from '../src/modes/mycelium/sound/composer';
 import { moodOf, seasonOfYear } from '../src/modes/mycelium/sound/mood';
 import type { Listening } from '../src/modes/mycelium/sound/mood';
@@ -117,6 +117,21 @@ test('the composer: a new season or time of day waits for the next phrase, a phr
     expect(played(b)).toBe(played(a));
     // the next phrase is winter's, at night
     expect(turned.next().bpm).toBeLessThan(plain.next().bpm);
+  }
+});
+
+test('the composer: a new season mid-song starts a song of its own at the next phrase, at the new season’s tempo', () => {
+  for (const seed of SEEDS.slice(0, 20)) {
+    const c = new Composer(seed, 'winter', 0);
+    // into the song's second phrase, where the old song's next three phrases would follow
+    bars(c, 11);
+    c.season = 'spring';
+    bars(c, 5);
+    const [lo, hi] = MOODS.spring.bpm;
+    for (const b of bars(c, 8)) {
+      expect(b.bpm).toBeGreaterThan(lo * 0.98);
+      expect(b.bpm).toBeLessThan(hi * 1.02);
+    }
   }
 });
 

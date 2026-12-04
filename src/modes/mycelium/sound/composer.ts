@@ -752,7 +752,8 @@ export class Composer {
     from: number;
     shift: number;
   } | null = null;
-  private song: { A: Material; B: Material; bpm: number; meter: Meter } | null = null;
+  /** the song playing, and the style it was written in */
+  private song: { A: Material; B: Material; bpm: number; meter: Meter; style: Style } | null = null;
   /** the scale's steps altered while the bar's chord sounds (Chord) */
   private alter = NONE;
   private phrase = 0;
@@ -824,6 +825,9 @@ export class Composer {
   private startPhrase(): void {
     const mood = MOODS[this.season];
     const night = Math.max(0, Math.min(1, this.night));
+    // a new style (season, Christmas) starts a song of its own: its scale over the old song's chords, figures and
+    // tempo played minor chords in spring at winter's pace for up to three phrases
+    if (this.song && this.song.style !== this.season) this.phrase -= this.phrase % 4;
     const at = this.phrase % 4;
     if (at === 0 || !this.song) {
       // a new song: perhaps a carol for its A (its meter the song's), else a meter of the mood's
@@ -840,7 +844,7 @@ export class Composer {
         motif: this.newMotif(mood, night, meter),
         lift: 3,
       };
-      this.song = { A, B, bpm: mood.bpm[0] + this.r() * (mood.bpm[1] - mood.bpm[0]), meter };
+      this.song = { A, B, bpm: mood.bpm[0] + this.r() * (mood.bpm[1] - mood.bpm[0]), meter, style: this.season };
     }
     const S = this.song;
     // A A B A, the last A varied: its motif turned a little, its figure perhaps of another family
