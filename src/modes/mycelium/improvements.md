@@ -23,13 +23,15 @@ clock, `onsets` while muted, the voices disconnected, the loading bar's role.
 test/director.test.ts ("an edit back to the text shown is no edit"): the next forest is whatever the front row shows.
 The leaf prewarm stalled every journey's start (Chromium, M4: 90 ms in an autumn storm, 56 in a gusty autumn, 13 at
 home): it now runs a few ms a frame while the next forest is unseen.
+Then: the falling leaves one instance each, filled and uploaded only when they move; the plants bent in growth.vert,
+their columns rebuilt only when the season or the ground changes; the scene target cleared at its first draw and its
+depth invalidated; `Slice.far` found once; the snow packs' plain programs, never drawn, gone.
 
 ## Where to start
 
-1. Measure the two big unknowns: dropping the `WEATHER` program variants, and a uniform buffer (or a frame stamp) for
-   `Shared`.
+1. Measure a uniform buffer (or a frame stamp) for `Shared`.
 2. Split `Canopy` and `ShadeMap` out of `slice.ts`; collapse the depth slots to back / per step / front.
-3. Falling leaves and plants built in the vertex shader; the journey as one timeline.
+3. The journey as one timeline.
 
 ## Bugs
 
@@ -69,13 +71,11 @@ home): it now runs a few ms a frame while the next forest is unseen.
   `look()`, or a frame stamp a program checks first. It would also make "one owner per group" the code's, not a
   comment's: today `GroundKind` gets `common` in its constructor, layers write through `bind`, the slice and the
   renderer directly, and render.ts' 45-entry default holds other owners' defaults.
-- **The renderer reaches into layers.** *(checked)* `Slice.far` runs `find(instanceof FarLayer)` on every call, and
-  the director calls `stand()` every frame past `PREFETCH`: cache it as `trunks` is.
 - **`draw()` mixes three paths** by `part`. `drawBack(ctx, tested)` + `drawFore(ctx)` (`'all'`: the canopy, the back
   tested, the rest; early-z under the leaves kept). The "bind target, viewport, depth off, premultiplied" block is
   written four times (slice.ts, render.ts): one `overlay(gl, target)`.
-- **The scene target's colour is never cleared**, only depth: a tiled GPU loads last frame's colour. Clear both at the
-  pass's start, `invalidateFramebuffer` depth before post. A hidden sky (debug) then leaves nothing behind.
+- **The sky's own target is never cleared.** It is drawn over whole, but a tiled GPU still loads it each frame: a
+  clear (or an invalidate) after binding it in sky's `prepare`.
 - **`follows` is fragile.** `last = l` is set even when a layer drew nothing, or with another program than its next
   call expects (rain and snow use several). Document it as "nothing else drew", or drop it unless perf.ts shows a
   gain.
@@ -85,12 +85,11 @@ home): it now runs a few ms a frame while the next forest is unseen.
 
 ## Shaders
 
-- **The `WEATHER` variants double the lit programs** (13 → 26 of 48). For them: a calm forest runs none of their code
-  and stays byte-identical. Against: `weather()` already branches on `uWet`, `uPack`, `uNight`; it leaks into a layer
-  (`hyphae.frag`); buried's three unlit passes compile twice; the plain `snowpack` and `snowHill` are never drawn
-  (snow draws only while `pack > 0`, which makes `weathered()` true). Measure always-`WEATHER` against now on calm
-  views; within noise, collapse them to uniform branches and re-baseline the pictures once. At least drop the dead
-  ones.
+- **The `WEATHER` variants double the lit programs** (11, a twin each). Measured (M4): with the weather always
+  compiled in, calm views kept their pictures (1 level on a few pixels) and the programs compiled about 30 ms faster,
+  but the crown fringe paid 0.3–0.6 ms a frame in the canopy views (crowns 0.3); every other lit group within noise.
+  So the twins stay. Open: twins only for `crown` / `crownFringe`, one weathered copy of the rest (measure first);
+  buried's three unlit passes compile twice, only a split of `buried.frag` into a lit and an unlit program avoids it.
 - **Derivatives in a per-pixel branch:** `fog.frag` calls `groundAt()` (dFdx inside `strip()`) under
   `if (vWorld.y < floorY + uLift)`. Its weight is 0 at that edge, so nothing shows; hoisting costs a texture lookup on
   every veil pixel. Left as is on purpose.
@@ -133,14 +132,6 @@ All clocks come from one `dt` (player.ts caps it at 0.1 s: the director's spring
   a pure `journeyAt(T, tempo)` → phase, camera, rows, both opacities, the mists, the year's share; the events
   (`addSlice`, `dropSlice`, `settle`, `grows`) fired as T crosses fixed thresholds; the journey's state one object made
   in `depart()`, dropped in `land()`. Testable without fakes.
-- **Falling leaves on the GPU.** Every frame each leaf's 4 vertices × 13 floats are rebuilt and uploaded (about
-  230 KB at `FALL_MAX`), with a new 9-float `look` array per leaf *(checked)*, `floor` and `quad` closures, and the same
-  with reduced motion, where nothing moves. One instance per leaf, its corners built in fall.vert from `gl_VertexID`;
-  upload only after `step` or `reset`.
-- **Plants bent on the GPU.** growth.ts rebuilds every plant's column each frame for the sway alone, which wind.glsl
-  has (`swayAt`): pass sway and phase per plant, bend in growth.vert, rebuild on a season change only; keep the CPU
-  path for the mushrooms. Its "reused frame to frame" comment holds for the array only: `look`, `sides` and a
-  `standing` entry are new each frame.
 - **Dead or roundabout code:** `ClimatePush` is never passed outside a test (about 50 lines with `FELT`, `felt()`,
   `PUSH_EASE`); `AIR_STAGES` is an array of closures for four fixed steps (and a stale "Phase 1 port" comment), its day
   stage looking itself up again through the module-level `SEG` scratch: four plain lines, `seek` returning its result.
@@ -158,7 +149,7 @@ climate from `ctx.climate`, and only sky's `prepare` changes GL state, which the
 
 - **One mesh helper.** "vbo + triangle vao + wire vao over the same buffer, `freeMesh(gl, vbo, mesh, wireVao)`" in
   ridge, ground, trunks, far (twice), buried, fall, snow, growth; the quad indices (`a, a+2, a+1, a+1, a+2, a+3`)
-  copied into buried, fall (far now lays its trees with trunks.ts `treeIndices`); two vertices a row into snow, growth; ridge and ground's `setup()` and their
+  copied into buried (far now lays its trees with trunks.ts `treeIndices`, fall draws one instanced quad); two vertices a row into snow, growth; ridge and ground's `setup()` and their
   arc / u0 / `inward` / `STRIP_TILE` loop nearly the same. A `Mesh` (`mesh(gl, …)`, `freeMesh(gl, m)`),
   `quadIndices(n)`, `stripIndices(n, rows)` and a `stripAlong()` in curve.ts: about 150 lines.
 - **Optional lifecycles.** 9 of 15 kinds have empty `setup()` and `upload()` (sky, rays, rain, fireflies, fog, hyphae,
@@ -239,4 +230,7 @@ reaches an AudioParam, and reduced motion stops the hyphae's beat.
 - A net with no sheath or no spore.
 - "the season decides how much fruits" (test/undergrowth.test.ts) takes about 6 s under load, over bun's 5 s default: it
   failed once in a full run (4 Dec). Fewer texts, or a timeout of its own.
+- "readGround stays within its budget: 20 ms" took 33–92 ms while perf runs shared the machine (4 Dec): a wall-clock
+  budget fails under load. The same for world.test and mycelium.test's 5 s timeouts.
+- perf.ts' header names the sky's target (1/`SKY_DOWN`) as the scene target's size; the groups show the real one.
 - Journey chains beyond the trunks (`test/world.test.ts` chains 24 for them): timing, finite births.
