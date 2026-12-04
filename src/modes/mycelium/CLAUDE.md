@@ -80,8 +80,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   carried the air), called by stepClimate, never with reduced motion; `windOf` the uniforms; `WIND_DEFINES` its
   tuning as #defines; `test/wind.test.ts` reads wind.glsl's functions and holds them to wind.ts'.
 - `fall.ts` — `Fall`: the falling leaves' simulation (02's, on the one wind: `windAt`, `gustAt` of a `FallAir`,
-  the climate's wind, rain and season). `reset(spawns, seed, air, floor, still)` runs `PREWARM` s first (`still`: only
-  lying leaves), `step(dt, air, floor)`; `Spawn` a crown piece's underside (slice.ts `placePieces`), `Leaf`; spawn rate
+  the climate's wind, rain and season). `reset(spawns, seed, air, floor, still, later)` runs `PREWARM` s first (`still`: only
+  lying leaves; `later`: as `warm(ms)` is called, `ready` once done), `step(dt, air, floor)` (what is left of a prewarm first); `Spawn` a crown piece's underside (slice.ts `placePieces`), `Leaf`; spawn rate
   by season (`RATE`), gust (`GUST_RATE`) and storm (`FLURRY`), none in snow (`SNOW_STOP` of `snow` or `pack`), rain drops them faster (`RAIN_DROP`, `RAIN_SWING`),
   `NEAR` close to the eye (fading over `NEAR_FADE`); landed leaves settle (`SETTLE`: `Leaf.settle`, `landed` → `lies`),
   lie `REST` then sink away; at most `FALL_MAX`, the oldest lying hastened within `ROOM` of it; `shed` counts.
@@ -256,7 +256,8 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
     soil (`NIGHT_SPILL`).
   - `fall.ts` — `FallKind` (given the buried kind: the ground atlas is its texture; `luma` each sprite's mean
     brightness) at `air.back` (leaves behind the trunks) and `air.front` (the rest): per slice a `Fall` from the
-    pieces of layer `SHEDDING` on, stepped in `frame()` with each tree's season now (`treeSeason`), its quads refilled
+    pieces of layer `SHEDDING` on, its prewarm run `WARM_MS` a frame while the slice is unseen and the rest at its first
+    draw (a journey's next forest: no stall as the flight begins), then stepped in `frame()` with each tree's season now (`treeSeason`), its quads refilled
     and uploaded at the first draw; `fall.frag` lit as `LEAVES`, eased into lying by `aLie`. At `far` too (`fallFar`) and
     in `journey()` (`fallJourney`): `fallfar.frag`'s cell grids of leaves with no forest under them (`FallKind.air()`:
     the sprites, each kind's season, `fallShare`; dropping on the slice's clock as the near ones do, swinging on the

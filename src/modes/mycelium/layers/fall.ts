@@ -33,6 +33,9 @@ const NEAR_BLUR = 2.2;
 /** leaves let go of the pieces from this layer of a crown on (crown.ts: the lower ones, which show; the higher ones
  * hang behind them) */
 const SHEDDING = 2;
+/** milliseconds a frame a new forest's leaf prewarm (Fall.warm) may take while the forest is unseen: an autumn storm's
+ * 90 ms (M4) spread over a third of a second, a phone's over a second or two, both well before the handover */
+const WARM_MS = 4;
 /** the sprites falling leaves are drawn with (fall.ts: Leaf.kind, frame): per kind its leaf and its dry one (the same
  * if it has none), then the maple's seed */
 const SPRITES: (keyof typeof frames)[][] = [
@@ -165,9 +168,12 @@ class FallLayer implements Layer {
     if (this.fresh) {
       this.fresh = false;
       const seed = Math.round(g.drift[0] * 1000 + g.drift[1] * 7919);
-      this.fall.reset(this.spawns, seed, f.climate, floor, f.clock.gentle);
-    } else if (!f.clock.gentle) this.fall.step(f.clock.dt, f.climate, floor);
-    this.quads(g);
+      // warmed a few ms a frame while unseen, the rest at its first draw (a journey's next forest is unseen until the
+      // handover, seconds later; the first forest draws in this frame)
+      this.fall.reset(this.spawns, seed, f.climate, floor, f.clock.gentle, true);
+    } else if (!this.fall.ready) this.fall.warm(WARM_MS);
+    else if (!f.clock.gentle) this.fall.step(f.clock.dt, f.climate, floor);
+    if (this.fall.ready) this.quads(g);
   }
 
   /**
@@ -230,6 +236,10 @@ class FallLayer implements Layer {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       this.far = 1;
       return;
+    }
+    if (!this.fall.ready && this.ground) {
+      this.fall.warm();
+      this.quads(this.ground);
     }
     if (this.dirty && this.vbo) {
       this.dirty = false;

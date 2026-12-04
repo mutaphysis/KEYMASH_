@@ -95,3 +95,30 @@ test('no leaves let go while it snows or snow lies, neither near nor far; those 
   expect(dusting).toBeGreaterThan(0);
   expect(dusting).toBeLessThan(shed({ ...winter }));
 });
+
+test('a prewarm run later, a step at a time, ends as the one run at once', () => {
+  for (const src of ['autumn storm', 'summer', 'autumn rain']) {
+    const a = air(src, 2);
+    const now = new Fall();
+    now.reset(spawns, 11, { ...a }, floor, false);
+    const later = new Fall();
+    later.reset(spawns, 11, { ...a }, floor, false, true);
+    expect(later.ready).toBe(false);
+    expect(later.leaves.length).toBe(0);
+    let calls = 0;
+    while (!later.ready) {
+      later.warm(0);
+      calls++;
+    }
+    expect(calls).toBeGreaterThan(100);
+    expect(later.shed).toBe(now.shed);
+    expect(JSON.stringify(later.leaves)).toBe(JSON.stringify(now.leaves));
+    // a step finishes what is left of a prewarm first
+    const stepped = new Fall();
+    stepped.reset(spawns, 11, { ...a }, floor, false, true);
+    stepped.warm(0);
+    stepped.step(1 / 30, { ...a }, floor);
+    now.step(1 / 30, { ...a }, floor);
+    expect(JSON.stringify(stepped.leaves)).toBe(JSON.stringify(now.leaves));
+  }
+});

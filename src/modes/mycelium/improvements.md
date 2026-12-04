@@ -21,14 +21,15 @@ Fixed after it (4 Dec): the far leaves on the wind's clock (81adc4a), rain's clo
 clock (1d7cb82), `onsets` while muted (aaca524), the voices disconnected (4bd4a57), the loading bar's role (36a9cc3).
 "An edit reverted after its preview keeps its forest in front" was traced: it is the design, tested in
 test/director.test.ts ("an edit back to the text shown is no edit"): the next forest is whatever the front row shows.
+The leaf prewarm stalled every journey's start (Chromium, M4: 90 ms in an autumn storm, 56 in a gusty autumn, 13 at
+home): it now runs a few ms a frame while the next forest is unseen.
 
 ## Where to start
 
-1. The leaf prewarm at a journey's start (Animation and time): measure it, it may stall every journey.
-2. Measure the two big unknowns: dropping the `WEATHER` program variants, and a uniform buffer (or a frame stamp) for
+1. Measure the two big unknowns: dropping the `WEATHER` program variants, and a uniform buffer (or a frame stamp) for
    `Shared`.
-3. Split `Canopy` and `ShadeMap` out of `slice.ts`; collapse the depth slots to back / per step / front.
-4. Falling leaves and plants built in the vertex shader; the journey as one timeline.
+2. Split `Canopy` and `ShadeMap` out of `slice.ts`; collapse the depth slots to back / per step / front.
+3. Falling leaves and plants built in the vertex shader; the journey as one timeline.
 
 ## Bugs
 
@@ -140,9 +141,6 @@ All clocks come from one `dt` (player.ts caps it at 0.1 s: the director's spring
   has (`swayAt`): pass sway and phase per plant, bend in growth.vert, rebuild on a season change only; keep the CPU
   path for the mushrooms. Its "reused frame to frame" comment holds for the array only: `look`, `sides` and a
   `standing` entry are new each frame.
-- **The leaf prewarm may hitch a journey's start.** `Fall.reset` runs `PREWARM` (70 s at 1/15 s, about 1050 steps)
-  over up to 1100 leaves, synchronously in the first `frame()` after `addSlice`, as the flight begins. Measure; a
-  coarser step, or the lying leaves placed directly (as reduced motion does) and only the last ~10 s simulated.
 - **Dead or roundabout code:** `ClimatePush` is never passed outside a test (about 50 lines with `FELT`, `felt()`,
   `PUSH_EASE`); `AIR_STAGES` is an array of closures for four fixed steps (and a stale "Phase 1 port" comment), its day
   stage looking itself up again through the module-level `SEG` scratch: four plain lines, `seek` returning its result.

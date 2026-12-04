@@ -147,15 +147,18 @@ export class Fall {
   private spawns: Spawn[] = [];
   private r = mulberry32(1);
   private due = 0;
+  /** the prewarm still to run: the air it runs in, the floor, how far it has got (s) */
+  private warming: { air: FallAir; floor: (x: number) => number; t: number } | null = null;
 
-  /** a new forest: its crowns' undersides; runs PREWARM seconds of `air` so leaves lie and fall already. `still`
-   * (reduced motion): only leaves lying on the floor, none falling */
-  reset(spawns: Spawn[], seed: number, air: FallAir, floor: (x: number) => number, still: boolean): void {
+  /** a new forest: its crowns' undersides; runs PREWARM seconds of `air` so leaves lie and fall already, at once or,
+   * `later`, as warm() is called. `still` (reduced motion): only leaves lying on the floor, none falling */
+  reset(spawns: Spawn[], seed: number, air: FallAir, floor: (x: number) => number, still: boolean, later = false): void {
     this.spawns = spawns;
     this.r = mulberry32(seed);
     this.leaves.length = 0;
     this.due = 0;
     this.shed = 0;
+    this.warming = null;
     if (!spawns.length) return;
     if (still) {
       const n = Math.round(rateOf(air, 0) * (REST[0] + REST[1]) * 0.5);
@@ -169,14 +172,38 @@ export class Fall {
       return;
     }
     // the wind as it blew before: the same, its clock run back
-    const past = { ...air, windTime: air.windTime - PREWARM };
-    for (let t = 0; t < PREWARM; t += STEP) {
-      past.windTime += STEP;
-      this.step(STEP, past, floor);
-    }
+    this.warming = { air: { ...air, windTime: air.windTime - PREWARM }, floor, t: 0 };
+    if (!later) this.warm();
   }
 
+  /** whether the prewarm has run */
+  get ready(): boolean {
+    return this.warming === null;
+  }
+
+  /** runs the prewarm on for about `ms` milliseconds (at least a step; all of it without). A journey's next forest
+   * warms a few ms a frame while it is still unseen: all at once, as its flight began, it took up to 90 ms in an
+   * autumn storm (M4), a stall right as the camera moved fastest */
+  warm(ms = Infinity): void {
+    const w = this.warming;
+    if (!w) return;
+    const end = performance.now() + ms;
+    while (w.t < PREWARM) {
+      w.air.windTime += STEP;
+      this.advance(STEP, w.air, w.floor);
+      w.t += STEP;
+      if (performance.now() >= end) break;
+    }
+    if (w.t >= PREWARM) this.warming = null;
+  }
+
+  /** dt seconds on (what is left of the prewarm first: a fall half warmed never goes on) */
   step(dt: number, air: FallAir, floor: (x: number) => number): void {
+    this.warm();
+    this.advance(dt, air, floor);
+  }
+
+  private advance(dt: number, air: FallAir, floor: (x: number) => number): void {
     if (!this.spawns.length) return;
     // a leaf now and then, more in a gust (the gust where the crowns are: the middle of the world will do)
     this.due += dt * rateOf(air, gust(air, 0) * 0.6 + gust(air, WORLD.x0 * 0.5) * 0.4);
