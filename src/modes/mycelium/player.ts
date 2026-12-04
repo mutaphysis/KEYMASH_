@@ -64,6 +64,9 @@ export class ForestPlayer implements ModePlayer {
   private sound: ForestSound;
   /** whether the text playing names Christmas (read once per text: the sound's carols) */
   private christmas = { src: '', named: false };
+  /** the mushrooms coming up in view (blooms()) and a mushroom's lives starting in the window, filled every frame */
+  private bloomed: { id: string; in: number }[] = [];
+  private starts: { n: number; t: number; x: number }[] = [];
 
   constructor(audio: AudioEngine, _host: PlayerHost) {
     this.sound = new ForestSound(audio);
@@ -320,15 +323,18 @@ export class ForestPlayer implements ModePlayer {
 
   /** the mushrooms coming up in view around now (none with reduced motion: they stand grown), for the sound */
   private blooms(): { id: string; in: number }[] {
+    // filled again each frame, never made anew: the sound reads it within the frame; only a life coming up in the
+    // window makes anything (its start, its id)
+    const out = this.bloomed;
+    out.length = 0;
     const cur = this.r.current;
-    if (!cur || this.r.gentle) return [];
+    if (!cur || this.r.gentle) return out;
     const age = cur.clock.age;
     const half = this.r.viewW / 2 + BLOOM_MARGIN;
-    const out: { id: string; in: number }[] = [];
-    partOf(cur.ground, MUSHROOMS).forEach((m, i) => {
-      for (const s of lifeStarts(m, age + BLOOM_SPAN[0], age + BLOOM_SPAN[1]))
+    const shrooms = partOf(cur.ground, MUSHROOMS);
+    for (let i = 0; i < shrooms.length; i++)
+      for (const s of lifeStarts(shrooms[i]!, age + BLOOM_SPAN[0], age + BLOOM_SPAN[1], this.starts))
         if (Math.abs(s.x - this.r.cam.x) < half) out.push({ id: `${i}:${s.n}`, in: s.t - age });
-    });
     return out;
   }
 

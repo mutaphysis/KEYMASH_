@@ -366,9 +366,14 @@ function lifeBy(m: Shroom, t: number): { n: number; t: number } | null {
 }
 
 /** when a mushroom's lives start between `from` and `to` (seconds of its slice's life), and where: the moments it
- * comes up (the sound answers them) */
-export function lifeStarts(m: Shroom, from: number, to: number): { n: number; t: number; x: number }[] {
-  const out: { n: number; t: number; x: number }[] = [];
+ * comes up (the sound answers them). Into `out` if given (emptied first): asked every frame, it makes no array */
+export function lifeStarts(
+  m: Shroom,
+  from: number,
+  to: number,
+  out: { n: number; t: number; x: number }[] = [],
+): { n: number; t: number; x: number }[] {
+  out.length = 0;
   if (!(from < to)) return out;
   const first = from > m.delay ? lifeBy(m, from) : null;
   let n = first?.n ?? 0;

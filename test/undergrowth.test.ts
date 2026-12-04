@@ -208,6 +208,10 @@ test('lifeAt and lifeStarts as before: frame by frame, jumping back and ahead, o
         expect(lifeStarts(m, from, to)).toEqual(lifeStartsBefore(m, from, to));
       }
       expect(lifeStarts(m, 0, 400)).toEqual(lifeStartsBefore(m, 0, 400));
+      // into an array of the caller's (the player's, every frame): emptied first
+      const out = [{ n: -1, t: -1, x: -1 }];
+      expect(lifeStarts(m, 0, 400, out)).toBe(out);
+      expect(out).toEqual(lifeStartsBefore(m, 0, 400));
       expect(lifeStarts(m, -Infinity, 400)).toEqual(lifeStartsBefore(m, -Infinity, 400));
     }
   expect(asked).toBeGreaterThan(30000);
