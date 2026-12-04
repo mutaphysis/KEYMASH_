@@ -56,13 +56,17 @@ void main() {
   fog = mix(fog, 1.0, 1.0 - smoothstep(0.0, 0.4, vDown));
   fog = mix(fog, 1.0, farMist(vRow, vRow.y - vGround, vLook.x));
   fog = mix(fog, 1.0, farSunk(uMist));
-  vec3 shown = mix(rgb, skyBehind(vScreen), fog);
+  vec3 sky = skyBehind(vScreen);
+  vec3 shown = mix(rgb, sky, fog);
   // its foot in its floor: below a ragged line a little over the floor's top it takes the floor's own look, as the
   // forest lays its ground over a tree's foot (tree.frag), so root tips reaching up out of the floor melt into it
-  // instead of ending in front of it (user, 3 Dec)
+  // instead of ending in front of it (user, 3 Dec). Only under the highest that line comes: worked out on every far
+  // pixel, the floor's look nearly tripled the far trees' cost (perf.ts, M4: 0.29 → 0.79 ms at home)
   float above = vRow.y - vGround - FAR_PACK * uPack;
-  float edge = 0.6 * vnoise(vec2(vRow.x / 31.0, vLook.x * 17.0 + 9.0)) + 0.4 * vnoise(vec2(vRow.x / 11.0, vLook.x * 17.0 + 3.0));
-  edge *= FOOT_RISE;
-  shown = mix(shown, farFloor(vRow, vWorld, vScreen, -above, vLook), 1.0 - smoothstep(edge - FOOT_SOFT, edge, above));
+  if (above < FOOT_RISE) {
+    float edge = 0.6 * vnoise(vec2(vRow.x / 31.0, vLook.x * 17.0 + 9.0)) + 0.4 * vnoise(vec2(vRow.x / 11.0, vLook.x * 17.0 + 3.0));
+    edge *= FOOT_RISE;
+    shown = mix(shown, farFloor(vRow, vWorld, sky, -above, vLook), 1.0 - smoothstep(edge - FOOT_SOFT, edge, above));
+  }
   o = vec4(shown * a, a);
 }

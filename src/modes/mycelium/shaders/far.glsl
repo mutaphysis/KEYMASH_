@@ -50,11 +50,11 @@ const float FLOOR_TONE = 0.3;
  * white */
 const vec3 FAR_SNOW = vec3(0.9, 0.92, 0.96);
 
-/** a row's floor as it shows at row point p (world: where that is in view units, screen: on the screen), `down` how
+/** a row's floor as it shows at row point p (world: where that is in view units, sky: skyBehind there), `down` how
  * far under its top (its line, risen with the pack), look its row's depth, blur and fog (far.vert): a dark tone with a
  * little noise, snowed in under a pack, fogged toward the sky behind by its depth and by the mist lying on it. The
  * floor (farfloor.frag) and its trees' feet in it (far.frag) */
-vec3 farFloor(vec2 p, vec2 world, vec2 screen, float down, vec3 look) {
+vec3 farFloor(vec2 p, vec2 world, vec3 sky, float down, vec3 look) {
   float d = look.x;
   vec3 rgb = vec3(FLOOR_TONE * (0.8 + 0.4 * vnoise(p / 90.0))) * airAt(world.y + 900.0) * 1.5;
   if (uPack > 0.0) {
@@ -67,5 +67,5 @@ vec3 farFloor(vec2 p, vec2 world, vec2 screen, float down, vec3 look) {
   float fog = min(1.0, look.z * 1.15);
   fog = mix(fog, 1.0, farMist(p, -down, d));
   fog = mix(fog, 1.0, farSunk(uMist));
-  return mix(rgb, skyBehind(screen), fog);
+  return mix(rgb, sky, fog);
 }

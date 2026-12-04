@@ -19,5 +19,5 @@ void main() {
   float rag = FAR_RAG * (0.6 * vnoise(vec2(vRow.x / 70.0, d * 17.0)) + 0.4 * vnoise(vec2(vRow.x / 23.0, d * 17.0 + 5.0)));
   float a = smoothstep(-FAR_SOFT, 0.0, vDown + rag);
   if (a < 0.004) discard;
-  o = vec4(farFloor(vRow, vWorld, vScreen, vDown, vLook) * a, a);
+  o = vec4(farFloor(vRow, vWorld, skyBehind(vScreen), vDown, vLook) * a, a);
 }
