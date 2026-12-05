@@ -14,7 +14,7 @@
 //   tour     above ground, zoomed out a little: from mushroom to mushroom and the plants, the nearest next, each held a
 //            while
 //   trees    above ground, zoomed out wide: from tree to tree, several standing in the view at once
-//   treasure under the floor, close: from one buried treasure to the next
+//   treasure under the floor, close: from one buried treasure to the next (only with TREASURE_LEAST of them to visit)
 //   web      zoomed out wide over the whole net, drifting slowly, so its threads can be seen answering the music
 // The director waits for a finale's FINALE_LEAST before it moves on (done()), unless a hand has the camera.
 //
@@ -32,10 +32,11 @@ import { ramp } from './ease';
 /** how a slice's story ends, until the journey */
 export type Finale = 'tour' | 'trees' | 'treasure' | 'web';
 export type ShotName = 'follow' | 'net' | 'bloom' | Finale;
-/** the finales, each as likely; one the forest has nothing for is left out (no treasure in reach, no net) */
+/** the finales, each as likely; one the forest has nothing for is left out (fewer than TREASURE_LEAST treasures to
+ * visit, no net) */
 export const FINALES: readonly Finale[] = ['tour', 'trees', 'treasure', 'web'];
 /** seconds a finale is shown at the least before the journey (the treasure's: TREASURE_HOLD a stop, TREASURE_LEAST
- * stops at most); the tour's none, as before the others came */
+ * stops); the tour's none, as before the others came */
 export const FINALE_LEAST: Readonly<Record<Finale, number>> = { tour: 0, trees: 18, treasure: 0, web: 24 };
 
 /** where the camera wants to be: the world point x, y it looks at, its zoom (render.ts: 1 is VIEW_H tall), and how
@@ -88,7 +89,8 @@ const TREES_EDGE = 1000;
  * geode: a small gem's drawing is a fraction of its frame, a speck even at the closest zoom), each close enough to fill about a third of the view's
  * height (its reach times the zoom: TREASURE_FIT, of render.ts' VIEW_H 720 at zoom 1), within TREASURE_ZOOM (the
  * renderer's closest at most), pushing in by TREASURE_PUSH over its TREASURE_HOLD; TREASURE_LEAST of them shown at the
- * least. A coin or a small gem was a speck at one zoom for all */
+ * least, and none of the finale with fewer (user, 6 Dec: one or two pieces were no tour of treasure). A coin or a small
+ * gem was a speck at one zoom for all */
 export const TREASURE_ZOOM: readonly [number, number] = [1.2, 4];
 const TREASURE_PUSH = 0.15;
 const TREASURE_FIT = 110;
@@ -206,7 +208,7 @@ export class Story {
       (t) => t[0],
       TREASURE_APART,
     );
-    const can = FINALES.filter((f) => (f !== 'treasure' || this.treasures.length > 0) && (f !== 'web' || n > 0));
+    const can = FINALES.filter((f) => (f !== 'treasure' || this.treasures.length >= TREASURE_LEAST) && (f !== 'web' || n > 0));
     this.finale = finale && can.includes(finale) ? finale : can[Math.min(can.length - 1, Math.floor(sights.pick * can.length))]!;
     if (n) this.web = this.middle(Infinity);
   }
@@ -218,7 +220,7 @@ export class Story {
 
   /** whether the story has had its say at `age`: its finale shown FINALE_LEAST (the director waits for it) */
   done(age: number): boolean {
-    const least = this.finale === 'treasure' ? TREASURE_HOLD * Math.min(TREASURE_LEAST, this.treasures.length) : FINALE_LEAST[this.finale];
+    const least = this.finale === 'treasure' ? TREASURE_HOLD * TREASURE_LEAST : FINALE_LEAST[this.finale];
     return age - this.finaleAt >= least;
   }
 

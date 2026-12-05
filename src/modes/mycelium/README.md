@@ -50,7 +50,7 @@ The whole text seeds the ground. The same text always gives the same ground; any
   0.8 m wide; between every two a smaller one (0.35–0.55 m, 20–50 units over the floor), so the hill never runs
   flat. Where cushions meet they nestle with a soft crease (a smooth maximum, not a sum: no dips on top). Together
   they show over the floor along about three quarters of it.
-- **What lies buried**: 6–9 treasures, each a different one off the library's treasure and crystals sheets, every piece
+- **What lies buried**: 7–11 treasures, each a different one off the library's treasure and crystals sheets, every piece
   as likely as any other (a chest of coins, pots, an amphora, a sword, a helmet, a crown, a lantern…; raw gems: an
   amethyst geode, a ruby, an emerald, quartz, opal, lapis…, so about half the finds are gems), well apart, shallow
   ones likelier so a few show from where the camera starts; and about 150 bare stones and pebbles (the library's
@@ -231,7 +231,8 @@ next slice likely another; one the forest has nothing for is left out):
   - **trees**: zoomed out wide (0.6) over the floor, three or four trees in view, from tree to tree, 9 s each;
   - **treasure**: under the floor, from one of the four biggest buried pieces in reach to the next (a chest, a pot, a
     sword, a lantern, a geode: none under 40 units' reach, a small gem is a speck even at the closest zoom), each
-    filling about a third of the view, pushing in a little over its 6 s;
+    filling about a third of the view, pushing in a little over its 6 s; only with three such pieces at the least to
+    visit (user, 6 Dec: one or two were no tour of treasure);
   - **web**: zoomed out wide (0.6) over the whole net's middle, drifting 150 units either way over 48 s, so its threads
     can be watched answering the piano.
 

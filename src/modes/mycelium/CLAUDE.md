@@ -42,7 +42,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   their light, none in rain.
 - `buried.ts` — `readBuried()` → treasures (the treasure and crystals sheets, gems as likely as any piece) and bare
   stones as manifest frames at x + depth below the floor, sized by the manifest's `s`, never overlapping (`reach`),
-  at most `BURIED_MAX` / `TREASURE_MAX`.
+  `TREASURE_FEW`–`TREASURE_MAX` treasures, at most `BURIED_MAX` in all.
 - `glints.ts` — `Glints`: when each treasure glints (user, 4 Dec), pure: `step(time, dt, view, accent)` per frame (a
   piece within `GLINT_MIDDLE` of the view's middle and at least `GLINT_SIZE` of it, held there `GLINT_SETTLE`; again
   at a chord of accent `GLINT_ACCENT`, never within `GLINT_GAP`), `write(time, out)` what the glint pass reads
@@ -388,7 +388,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   nothing for left out; `new Story(sights, finale)` forces one, for tests): `tour` (mushrooms up by then and the
   floor's plants, nearest next, `TOUR_APART` apart and `TOUR_EDGE` off the world's sides, back and forth from the
   bloom's, `TOUR_HOLD` each), `trees` (`TREES_ZOOM`, tree to tree), `treasure` (the `TREASURE_STOPS` biggest of at
-  least `TREASURE_MIN` reach, zoom `TREASURE_FIT` / reach within `TREASURE_ZOOM`, pushing in), `web` (`WEB_ZOOM` over
+  least `TREASURE_MIN` reach, only with `TREASURE_LEAST` of them, zoom `TREASURE_FIT` / reach within `TREASURE_ZOOM`, pushing in), `web` (`WEB_ZOOM` over
   the whole net's middle, drifting); stops back and forth by `backAndForth`, kept apart by `spaced`. `done(age)`: its
   `FINALE_LEAST` shown; the director's `CameraStory.done` holds the journey for it (not once a hand has the camera).
   `slice.ts` makes one per slice (`story`). `test/story.test.ts` (four forests).

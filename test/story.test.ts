@@ -76,6 +76,17 @@ test.each(TEXTS)('%s: the trees finale is wide over the floor; the treasure clos
   }
 });
 
+test('the treasure finale is told only with three pieces at the least to visit', () => {
+  let told = 0;
+  for (let i = 0; i < 40; i++) {
+    const { at, story } = shots(`forest ${i}`, 'treasure', 120);
+    const stops = new Set(at.filter((s) => s.name === 'treasure').map((s) => s.x));
+    if (story.finale === 'treasure') told++;
+    expect(stops.size === 0 || stops.size >= 3).toBe(true);
+  }
+  expect(told).toBeGreaterThan(0);
+});
+
 test.each(TEXTS)('%s: a finale is told its while before the story is done (the web longest), the tour at once', (src) => {
   for (const f of FINALES) {
     const { at, story } = shots(src, f, 150);

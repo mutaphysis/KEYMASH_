@@ -38,9 +38,11 @@ const STONES: BuriedFrame[] = [
   'inclusions/01',
 ];
 
-/** at most this many things buried in one ground (the renderer's buffers hold this many), at most this many treasures */
+/** at most this many things buried in one ground (the renderer's buffers hold this many); TREASURE_FEW … TREASURE_MAX
+ * treasures (7–11, user, 6 Dec: 6–9 left most forests too few big pieces for the treasure finale's three stops) */
 export const BURIED_MAX = 160;
-export const TREASURE_MAX = 9;
+export const TREASURE_FEW = 7;
+export const TREASURE_MAX = 11;
 /** no top comes closer to the floor than this: below the moss, where the strip is soil already (view units) */
 const TOP = 150;
 /** and no centre deeper than this: the world's bottom is about 2000 under the floor */
@@ -57,7 +59,7 @@ export function reach(frame: BuriedFrame, scale: number): number {
 
 /**
  * Treasure and stones for a ground: `r` the text's own random stream, `bands` its horizon depths, the world's sides
- * x0 … x1, the soil they claim their discs in (keeping clear of whatever it holds already). Treasure first (6–9
+ * x0 … x1, the soil they claim their discs in (keeping clear of whatever it holds already). Treasure first (7–11
  * pieces, each a different one, shallow ones likelier, so some show from where the camera starts), then stones around
  * them, most in the stony horizon.
  */
@@ -82,7 +84,7 @@ export function readBuried(r: () => number, bands: readonly [number, number, num
     const j = Math.floor(r() * (i + 1));
     [pick[i], pick[j]] = [pick[j]!, pick[i]!];
   }
-  const n = 6 + Math.floor(r() * (TREASURE_MAX - 5));
+  const n = TREASURE_FEW + Math.floor(r() * (TREASURE_MAX - TREASURE_FEW + 1));
   for (let i = 0; i < n; i++) {
     // a few tries for a free spot, well apart from the others: finds, not a hoard
     for (let k = 0; k < 24; k++) if (place(pick[i]!, span(0.9, 1.1), 0.35, 90, (lo) => lo + (DEEP - lo) * r() ** 1.7)) break;
