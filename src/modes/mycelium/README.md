@@ -164,8 +164,10 @@ The whole text seeds the ground. The same text always gives the same ground; any
   along the tree's roots, through the trunk and out along the others, and on over the links to the neighbouring
   trees; a tree nothing reaches that way is reached late, through the soil out of sight. The fungus
   sheathes the last stretch of each tree's longest fine roots in two pale threads
-  wound round it; from those tips strands spread into the soil, wandering, forking and fusing where they meet another
-  (a net, not a tree), keeping to the upper horizons under the moss and going around what lies buried. Between every
+  wound round it; from each of those tips a strand spreads into the soil, wandering, forking and fusing where they meet another
+  (a net, not a tree), keeping to the upper horizons under the moss and going around what lies buried. A piece of the
+  net that touches nothing a spore started (a tree's sheaths and their strands, reached only along its dark roots)
+  sends a strand from its point nearest the rest of the net over to it, so no piece lights up on its own. Between every
   two neighbouring trees a thicker cord sets out from each one's root tip nearest the gap, and the two steer toward
   each other until they meet: a link carrying a warm train of sap-gold beads from the bigger tree to the smaller,
   against the cold glow and the beads running along the rest (each bead a soft swell, rising as gently as it fades).

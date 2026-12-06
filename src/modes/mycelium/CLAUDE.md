@@ -107,7 +107,10 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   trees, `SPORES` just under the moss (one per stretch of the world, from `SPORE_FIRST` every `SPORE_GAP`, best dig first, each
   `SPORE_DIG` from its nearest sheath: a strand guided down to it (`onto`) and `SPORE_LOOSE` loose ones, all at
   `SPORE_SPEED`), strands rising under the moss: `rises`, where F2's mushrooms go; 3–6 loose `deep` strands from the
-  net's lower part down to `HYPHAE_DEEPEST`, steered down, never fusing, rarely forking; a free strand within `SIDE` of a side bends back in).
+  net's lower part down to `HYPHAE_DEEPEST`, steered down, never fusing, rarely forking; a free strand within `SIDE` of a side bends back in;
+  a strand from every sheathed tip, then a piece of the net in sight joined to none a spore started (`piecesOf`) grows
+  a guided strand from its point nearest the rest, within `JOIN_REACH`, up to `JOIN_ROUNDS` rounds, the pair found
+  ring by ring over `JOIN_CELL` cells: no sheath lights up alone, user, 6 Dec).
   The shape is grown first with no time; every point's `birth` comes after, from `spreading()` (Dijkstra, a bucket queue in `SLOT`s) from the
   spores: along each strand at its pace, across its joins (forks, fusions, a link's meeting, a strand set out from a
   root tip and its sheath, a knot's wait), through a tree's roots (a node per tree, each sheath's start `ALONG` from

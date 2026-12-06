@@ -3,7 +3,8 @@
 // they grow: it sheathes each fine root's last stretch in a weave of threads, and from its tip strands spread into
 // the soil. It starts from a few spores: each lands just under the moss and digs down to the nearest sheathed root,
 // and from there the fungus spreads, along that tree's roots, over the links to its neighbours, through every strand
-// it is joined to (spreading()). Each strand is a wandering walk that branches as it goes, keeps to the upper
+// it is joined to (spreading()); a piece of the net joined to none a spore started grows a strand to it, so every
+// piece in sight is reached through threads that show. Each strand is a wandering walk that branches as it goes, keeps to the upper
 // horizons where the humus is, slides along what lies buried (the soil's one rule, SoilSpace.steer), and fuses into another strand when it runs
 // into one (anastomosis: what turns threads into a net). Between neighbouring trees two cords grow toward each other
 // from facing root tips until they meet: the links of the wood wide web, along which the bigger tree feeds the
@@ -39,7 +40,7 @@ export interface Hyphae {
 /** floats per point in Hyphae.pts */
 export const HYPHA_STRIDE = 10;
 /** at most this many points and strands: a ribbon buffer of their own, two vertices a point and two more pairs a
- * strand (its caps: its glow ends round), in 16-bit indices. The largest of 300 nets had 957 strands, 23,912 points */
+ * strand (its caps: its glow ends round), in 16-bit indices. The largest of 300 nets had 1005 strands, 23,565 points (6 Dec) */
 export const HYPHAE_POINTS = 28000;
 export const HYPHAE_STRANDS = 2300;
 /** at most this many places the net comes up, this far apart at the least */
@@ -126,6 +127,13 @@ const BARE = 50;
 /** a guided strand steers this much of the way to its goal per step, and gives up after this many steps */
 const STEER = 0.16;
 const GUIDED = 260;
+/** a piece of the net in sight that nothing joins to what a spore started grows a guided strand to the nearest point
+ * of the rest within JOIN_REACH (view units), in at most JOIN_ROUNDS rounds: one may stop short, or reach another
+ * piece on its own */
+const JOIN_REACH = 600;
+const JOIN_ROUNDS = 3;
+/** the cells the search for the nearest pair goes through, ring by ring (view units) */
+const JOIN_CELL = 32;
 /** a sheathed tip at most this deep can send a strand up; none this close to a trunk (it would hide the mushrooms) */
 const RISE_DEEP = 330;
 const RISE_TRUNK = 130;
@@ -211,8 +219,9 @@ export function readHyphae(
     /** a knot's thread: it climbs up toward the moss, the band doesn't bend it back, and fuses into nothing */
     up?: boolean;
     lead?: number;
-    /** a spore's strand or a fork of one (it grows at SPORE_SPEED); the one digging down: the sheath's point it goes
-     * to, joined to it once there */
+    /** a spore's strand or a fork of one (it grows at SPORE_SPEED); a strand guided onto a point of the net (a
+     * spore's digging down to its sheath, one joining a piece on its own to the rest): that point, joined to it once
+     * there */
     spore?: boolean;
     onto?: number;
   }
@@ -353,8 +362,9 @@ export function readHyphae(
       });
     }
   });
-  // from most sheathed tips, a strand on into the soil: the net between the roots
-  for (const e of ends) if (r() < 0.7) sprout(e.at, e.x, e.d, e.heading + span(-0.6, 0.6), e.arc, THICK * span(0.8, 1.1), 2);
+  // from every sheathed tip, a strand on into the soil: the net between the roots. Not from most: a sheath with none,
+  // that nothing fused into, lit up all alone as the fungus reached its tree along the roots (user, 6 Dec)
+  for (const e of ends) sprout(e.at, e.x, e.d, e.heading + span(-0.6, 0.6), e.arc, THICK * span(0.8, 1.1), 2);
   // the links: between each two neighbouring trees, a cord from each one's root tip nearest the gap between them
   // (on its own side of it, if it has one there: so the cords bridge it), the two growing to meet; the arc of both runs
   // from the bigger tree (it feeds the smaller) to the other
@@ -457,164 +467,229 @@ export function readHyphae(
   // when corners are cut, so the joins stay whole
   const pinned = new Set<number>();
   // every live tip steps once per round, so strands grown earlier are there to fuse into
-  while (tips.length && X.length < HYPHAE_POINTS - 2) {
-    for (let i = tips.length - 1; i >= 0; i--) {
-      const p = tips[i]!;
-      if (p.done) {
-        tips.splice(i, 1);
-        continue;
-      }
-      p.turn = Math.max(-TURN, Math.min(TURN, p.turn * 0.9 + (r() - 0.5) * 2 * WANDER));
-      let h = p.heading + p.turn;
-      const goal = p.partner ? ([p.partner.x, p.partner.d] as const) : p.goal;
-      const shallow = top(p.x);
-      if (goal) {
-        // steered toward its goal, still wandering a little; harder when close, so it can't circle round it
-        const want = Math.atan2(-(goal[1] - p.d), goal[0] - p.x);
-        const near = Math.hypot(goal[0] - p.x, goal[1] - p.d) < 80 ? 0.6 : STEER;
-        h += Math.atan2(Math.sin(want - h), Math.cos(want - h)) * near;
-      } else {
-        // keep to the band: bend back near its edges (up is +sin), and level out a little: hyphae spread more than dive.
-        // A loose strand below the net keeps going down a little instead
-        let dy = Math.sin(h) * 0.96;
-        if (p.d < shallow + 25 && !p.up) dy -= 0.3 * (1 - (p.d - shallow) / 25);
-        if (p.deep) dy -= 0.15;
-        else if (p.d > DEEP - 200) dy += 0.25 * ((p.d - DEEP + 200) / 200);
-        // and back in from the world's sides
-        let dx = Math.cos(h);
-        if (p.x < x0 + SIDE) dx += SIDE_BEND * (1 - (p.x - x0) / SIDE);
-        else if (p.x > x1 - SIDE) dx -= SIDE_BEND * (1 - (x1 - p.x) / SIDE);
-        h = Math.atan2(dy, dx);
-      }
-      // something buried in the way: along it, toward whichever way the tip already leans (steer's angles point
-      // down, these up)
-      h = -soil.steer(p.x, p.d, -h, p.w / 2 + KEEP, AROUND);
-      const nx = p.x + Math.cos(h) * STEP;
-      let nd = p.d - Math.sin(h) * STEP;
-      // a guided strand is not stopped by the band (it stays in it) nor by a stone (it tries again next round)
-      if (goal) nd = Math.max(top(nx) - 10, Math.min(DEEP, nd));
-      const stuck = nx < x0 || nx > x1 || !soil.free(nx, nd, p.w / 2, AROUND);
-      const ceiling = p.up ? shallow - UNDER_MOSS + 1 : shallow - 15;
-      const dead = p.left <= 0 || (goal ? false : stuck || nd < ceiling || nd > (p.deep ? HYPHAE_DEEPEST : DEEP));
-      if (dead) {
-        tips.splice(i, 1);
-        continue;
-      }
-      if (goal && stuck) {
+  const grow = () => {
+    while (tips.length && X.length < HYPHAE_POINTS - 2) {
+      for (let i = tips.length - 1; i >= 0; i--) {
+        const p = tips[i]!;
+        if (p.done) {
+          tips.splice(i, 1);
+          continue;
+        }
+        p.turn = Math.max(-TURN, Math.min(TURN, p.turn * 0.9 + (r() - 0.5) * 2 * WANDER));
+        let h = p.heading + p.turn;
+        const goal = p.partner ? ([p.partner.x, p.partner.d] as const) : p.goal;
+        const shallow = top(p.x);
+        if (goal) {
+          // steered toward its goal, still wandering a little; harder when close, so it can't circle round it
+          const want = Math.atan2(-(goal[1] - p.d), goal[0] - p.x);
+          const near = Math.hypot(goal[0] - p.x, goal[1] - p.d) < 80 ? 0.6 : STEER;
+          h += Math.atan2(Math.sin(want - h), Math.cos(want - h)) * near;
+        } else {
+          // keep to the band: bend back near its edges (up is +sin), and level out a little: hyphae spread more than dive.
+          // A loose strand below the net keeps going down a little instead
+          let dy = Math.sin(h) * 0.96;
+          if (p.d < shallow + 25 && !p.up) dy -= 0.3 * (1 - (p.d - shallow) / 25);
+          if (p.deep) dy -= 0.15;
+          else if (p.d > DEEP - 200) dy += 0.25 * ((p.d - DEEP + 200) / 200);
+          // and back in from the world's sides
+          let dx = Math.cos(h);
+          if (p.x < x0 + SIDE) dx += SIDE_BEND * (1 - (p.x - x0) / SIDE);
+          else if (p.x > x1 - SIDE) dx -= SIDE_BEND * (1 - (x1 - p.x) / SIDE);
+          h = Math.atan2(dy, dx);
+        }
+        // something buried in the way: along it, toward whichever way the tip already leans (steer's angles point
+        // down, these up)
+        h = -soil.steer(p.x, p.d, -h, p.w / 2 + KEEP, AROUND);
+        const nx = p.x + Math.cos(h) * STEP;
+        let nd = p.d - Math.sin(h) * STEP;
+        // a guided strand is not stopped by the band (it stays in it) nor by a stone (it tries again next round)
+        if (goal) nd = Math.max(top(nx) - 10, Math.min(DEEP, nd));
+        const stuck = nx < x0 || nx > x1 || !soil.free(nx, nd, p.w / 2, AROUND);
+        const ceiling = p.up ? shallow - UNDER_MOSS + 1 : shallow - 15;
+        const dead = p.left <= 0 || (goal ? false : stuck || nd < ceiling || nd > (p.deep ? HYPHAE_DEEPEST : DEEP));
+        if (dead) {
+          tips.splice(i, 1);
+          continue;
+        }
+        if (goal && stuck) {
+          p.left--;
+          p.heading += (r() < 0.5 ? -1 : 1) * 0.5;
+          continue;
+        }
+        p.arc += STEP;
+        p.x = nx;
+        p.d = nd;
+        p.heading = h;
         p.left--;
-        p.heading += (r() < 0.5 ? -1 : 1) * 0.5;
-        continue;
-      }
-      p.arc += STEP;
-      p.x = nx;
-      p.d = nd;
-      p.heading = h;
-      p.left--;
-      p.since++;
-      if (p.partner && Math.hypot(p.partner.x - nx, p.partner.d - nd) < STEP * 2.5) {
-        // the two cords meet: both end at the other's tip, a link between two trees
-        const q = p.partner;
-        const met = lists[q.strand]!.at(-1)!;
-        pinned.add(met);
-        push(p.strand, q.x, q.d, p.arc, p.w, 1);
-        join(X.length - 1, met);
-        p.done = q.done = true;
-        continue;
-      }
-      if (p.goal && Math.hypot(p.goal[0] - nx, p.goal[1] - nd) < STEP * 2) {
-        const [gx, gd] = p.goal;
-        push(p.strand, gx, gd, p.arc, p.rise ? RISE_CORD : p.w);
-        p.done = true;
-        // a spore's strand has reached a root: joined to its sheath there
-        if (p.onto !== undefined) {
-          join(X.length - 1, p.onto);
-          pinned.add(p.onto);
+        p.since++;
+        if (p.partner && Math.hypot(p.partner.x - nx, p.partner.d - nd) < STEP * 2.5) {
+          // the two cords meet: both end at the other's tip, a link between two trees
+          const q = p.partner;
+          const met = lists[q.strand]!.at(-1)!;
+          pinned.add(met);
+          push(p.strand, q.x, q.d, p.arc, p.w, 1);
+          join(X.length - 1, met);
+          p.done = q.done = true;
+          continue;
         }
-        if (!p.rise) continue;
-        // (when, once the spread is known)
-        rises.push({ x: gx, birth: 0 });
-        risesAt.push(X.length - 1);
-        // the cord leads to this rise, all of it; and from its top stretch fine threads climb up toward the moss, each
-        // leaning a little out to its side, born after the cord has arrived: the knot it fruits from
-        const toward = rises.length;
-        const cord = lists[p.strand]!;
-        for (const j of cord) R[j] = toward;
-        pinned.add(X.length - 1);
-        const from = cord.filter((j) => D[j]! < gd + KNOT_FROM);
-        const n = Math.round(span(...KNOT));
-        for (let k = 0; k < n; k++) {
-          // more of them near the top
-          const j = from[from.length - 1 - Math.floor(r() ** 2 * from.length)]!;
-          pinned.add(j);
-          const side = k % 2 ? 1 : -1;
-          sprout(
-            [j],
-            X[j]!,
-            D[j]!,
-            Math.PI / 2 + side * span(0.1, 0.6),
-            A[j]!,
-            THICK * span(0.35, 0.6),
-            6,
-            { left: Math.round(span(...KNOT_STEPS)), toward, up: true },
-            span(0.1, 0.9),
-          );
-        }
-        continue;
-      }
-      // a strand fading toward its tip; a rising one swelling into a cord near the top
-      let w = p.w * (!goal && p.left < 12 ? 0.55 + 0.45 * (p.left / 12) : 1);
-      if (p.rise && p.goal) w += (RISE_CORD - w) * Math.max(0, 1 - Math.hypot(p.goal[0] - nx, p.goal[1] - nd) / RISE_SWELL);
-      // another strand within reach: fuse into it and end here (a guided one keeps on to its goal; a loose one below
-      // the net runs on, past its own forks)
-      let fuse = -1;
-      if (!goal && !p.deep && !p.up && p.since > 4) {
-        const cx = Math.floor(nx / CELL);
-        const cd = Math.floor(nd / CELL);
-        for (let a = -1; a <= 1 && fuse < 0; a++)
-          for (let b = -1; b <= 1 && fuse < 0; b++) {
-            const cell = grid.get((cx + a) * 4096 + cd + b);
-            if (!cell) continue;
-            for (const j of cell) {
-              const dx = X[j]! - nx;
-              const dd = D[j]! - nd;
-              // most points in the cells are further: the square rules them out, hypot decides the rest as before
-              if (dx * dx + dd * dd > FUSE * FUSE * (1 + 1e-9) || owner[j] === p.strand || Math.hypot(dx, dd) >= FUSE) continue;
-              fuse = j;
-              break;
-            }
+        if (p.goal && Math.hypot(p.goal[0] - nx, p.goal[1] - nd) < STEP * 2) {
+          const [gx, gd] = p.goal;
+          push(p.strand, gx, gd, p.arc, p.rise ? RISE_CORD : p.w);
+          p.done = true;
+          // a spore's strand has reached a root: joined to its sheath there (a joining strand: to the net)
+          if (p.onto !== undefined) {
+            join(X.length - 1, p.onto);
+            pinned.add(p.onto);
           }
-      }
-      if (fuse >= 0) {
-        pinned.add(fuse);
-        push(p.strand, X[fuse]!, D[fuse]!, p.arc, w, 0, p.toward ?? 0);
-        join(X.length - 1, fuse);
-        tips.splice(i, 1);
-        continue;
-      }
-      push(p.strand, nx, nd, p.arc, w, p.link, p.toward ?? 0);
-      const at = X.length - 1;
-      // a loose strand below the net forks only now and then: a few long threads, not a second net
-      if (p.gen < 7 && p.since > 4 && r() < FORK * (goal ? 0.4 : p.deep ? 0.06 : 1)) {
-        p.since = 0;
-        pinned.add(at);
-        const side = r() < 0.5 ? -1 : 1;
-        if (!goal && !p.deep && !p.link && dived < divers && p.d > DIVE_FROM && r() < DIVE) {
-          // a loose strand off down into the soil below the net, thin, running long
-          dived++;
-          const steps = Math.round(span(...DIVE_STEPS));
-          sprout([at], nx, nd, -Math.PI / 2 + span(-0.4, 0.4), p.arc, Math.max(0.9, p.w), Math.min(p.gen + 1, 5), {
-            deep: true,
-            left: steps,
-          });
-        } else
-          sprout([at], nx, nd, h + side * span(0.4, 1.1), p.arc, Math.max(0.55, (p.link ? THICK : p.w) * THIN), p.gen + 1, {
-            deep: p.deep,
-            spore: p.spore,
-            toward: p.toward,
-            up: p.up,
-          });
+          if (!p.rise) continue;
+          // (when, once the spread is known)
+          rises.push({ x: gx, birth: 0 });
+          risesAt.push(X.length - 1);
+          // the cord leads to this rise, all of it; and from its top stretch fine threads climb up toward the moss, each
+          // leaning a little out to its side, born after the cord has arrived: the knot it fruits from
+          const toward = rises.length;
+          const cord = lists[p.strand]!;
+          for (const j of cord) R[j] = toward;
+          pinned.add(X.length - 1);
+          const from = cord.filter((j) => D[j]! < gd + KNOT_FROM);
+          const n = Math.round(span(...KNOT));
+          for (let k = 0; k < n; k++) {
+            // more of them near the top
+            const j = from[from.length - 1 - Math.floor(r() ** 2 * from.length)]!;
+            pinned.add(j);
+            const side = k % 2 ? 1 : -1;
+            sprout(
+              [j],
+              X[j]!,
+              D[j]!,
+              Math.PI / 2 + side * span(0.1, 0.6),
+              A[j]!,
+              THICK * span(0.35, 0.6),
+              6,
+              { left: Math.round(span(...KNOT_STEPS)), toward, up: true },
+              span(0.1, 0.9),
+            );
+          }
+          continue;
+        }
+        // a strand fading toward its tip; a rising one swelling into a cord near the top
+        let w = p.w * (!goal && p.left < 12 ? 0.55 + 0.45 * (p.left / 12) : 1);
+        if (p.rise && p.goal) w += (RISE_CORD - w) * Math.max(0, 1 - Math.hypot(p.goal[0] - nx, p.goal[1] - nd) / RISE_SWELL);
+        // another strand within reach: fuse into it and end here (a guided one keeps on to its goal; a loose one below
+        // the net runs on, past its own forks)
+        let fuse = -1;
+        if (!goal && !p.deep && !p.up && p.since > 4) {
+          const cx = Math.floor(nx / CELL);
+          const cd = Math.floor(nd / CELL);
+          for (let a = -1; a <= 1 && fuse < 0; a++)
+            for (let b = -1; b <= 1 && fuse < 0; b++) {
+              const cell = grid.get((cx + a) * 4096 + cd + b);
+              if (!cell) continue;
+              for (const j of cell) {
+                const dx = X[j]! - nx;
+                const dd = D[j]! - nd;
+                // most points in the cells are further: the square rules them out, hypot decides the rest as before
+                if (dx * dx + dd * dd > FUSE * FUSE * (1 + 1e-9) || owner[j] === p.strand || Math.hypot(dx, dd) >= FUSE) continue;
+                fuse = j;
+                break;
+              }
+            }
+        }
+        if (fuse >= 0) {
+          pinned.add(fuse);
+          push(p.strand, X[fuse]!, D[fuse]!, p.arc, w, 0, p.toward ?? 0);
+          join(X.length - 1, fuse);
+          tips.splice(i, 1);
+          continue;
+        }
+        push(p.strand, nx, nd, p.arc, w, p.link, p.toward ?? 0);
+        const at = X.length - 1;
+        // a loose strand below the net forks only now and then: a few long threads, not a second net
+        if (p.gen < 7 && p.since > 4 && r() < FORK * (goal ? 0.4 : p.deep ? 0.06 : 1)) {
+          p.since = 0;
+          pinned.add(at);
+          const side = r() < 0.5 ? -1 : 1;
+          if (!goal && !p.deep && !p.link && dived < divers && p.d > DIVE_FROM && r() < DIVE) {
+            // a loose strand off down into the soil below the net, thin, running long
+            dived++;
+            const steps = Math.round(span(...DIVE_STEPS));
+            sprout([at], nx, nd, -Math.PI / 2 + span(-0.4, 0.4), p.arc, Math.max(0.9, p.w), Math.min(p.gen + 1, 5), {
+              deep: true,
+              left: steps,
+            });
+          } else
+            sprout([at], nx, nd, h + side * span(0.4, 1.1), p.arc, Math.max(0.55, (p.link ? THICK : p.w) * THIN), p.gen + 1, {
+              deep: p.deep,
+              spore: p.spore,
+              toward: p.toward,
+              up: p.up,
+            });
+        }
       }
     }
+  };
+  grow();
+  // every piece of the net in sight hangs together with what the spores started. A piece nothing joins to one (a
+  // tree's sheaths and the strands off them, reached only along its roots, which hardly show) grows a strand from its
+  // point nearest the rest of the net to there, guided, and joined once it arrives (user, 6 Dec: lone sheaths lit up
+  // on their own, sad little standalone bits). Only between points in the band a guided strand keeps to, none on a
+  // rise's cord or knot
+  const sporeAt = new Set(landed.map((l) => l.spore));
+  const joinable = (j: number) => !R[j] && D[j]! <= DEEP && D[j]! >= top(X[j]!) - 10;
+  for (let round = 0; round < JOIN_ROUNDS && !full(); round++) {
+    const piece = piecesOf(X.length, lists, edges);
+    const started = new Set<number>();
+    for (const j of sporeAt) started.add(piece[j]!);
+    // each loose piece's joinable points by JOIN_CELL cell (its column and row in a key), then every one's
+    const cellOf = (j: number) => Math.floor(X[j]! / JOIN_CELL) * 4096 + Math.floor(D[j]! / JOIN_CELL);
+    const add = (map: Map<number, number[]>, c: number, j: number) => {
+      const own = map.get(c);
+      if (own) own.push(j);
+      else map.set(c, [j]);
+    };
+    const loose = new Map<number, Map<number, number[]>>();
+    for (let j = 0; j < X.length; j++) {
+      if (started.has(piece[j]!) || !joinable(j)) continue;
+      let own = loose.get(piece[j]!);
+      if (!own) loose.set(piece[j]!, (own = new Map()));
+      add(own, cellOf(j), j);
+    }
+    if (!loose.size) break;
+    const cells = new Map<number, number[]>();
+    for (let j = 0; j < X.length; j++) if (joinable(j)) add(cells, cellOf(j), j);
+    // a piece one of this round's strands goes to waits for the next round: two pieces nearest each other would
+    // otherwise each send one to the other
+    const planned = new Set<number>();
+    for (const [at, own] of loose) {
+      if (planned.has(at)) continue;
+      // the nearest pair: from each of its cells, ring after ring of cells around it, until a ring lies further
+      // than the nearest found so far
+      let [from, to, best] = [-1, -1, JOIN_REACH * JOIN_REACH];
+      for (const mine of own.values()) {
+        const [ci, cd] = [Math.floor(X[mine[0]!]! / JOIN_CELL), Math.floor(D[mine[0]!]! / JOIN_CELL)];
+        for (let ring = 0; (ring - 1) * JOIN_CELL < Math.sqrt(best); ring++)
+          for (let i = -ring; i <= ring; i++)
+            for (let k = -ring; k <= ring; k += Math.abs(i) === ring ? 1 : 2 * ring) {
+              for (const b of cells.get((ci + i) * 4096 + cd + k) ?? [])
+                if (piece[b] !== at)
+                  for (const j of mine) {
+                    const dx = X[b]! - X[j]!;
+                    const dd = D[b]! - D[j]!;
+                    if (dx * dx + dd * dd < best) [from, to, best] = [j, b, dx * dx + dd * dd];
+                  }
+            }
+      }
+      if (from < 0) continue;
+      const tip = sprout([from], X[from]!, D[from]!, Math.atan2(-(D[to]! - D[from]!), X[to]! - X[from]!), A[from]!, THICK * THIN, 3, {
+        goal: [X[to]!, D[to]!],
+        left: GUIDED,
+        onto: to,
+      });
+      if (!tip) break;
+      pinned.add(from);
+      planned.add(at).add(piece[to]!);
+    }
+    grow();
   }
   // a link's arc, so its beads run all the way from the feeding tree to the fed one: on the feeder's cord as it grew,
   // on the other's backwards from where they met
@@ -713,6 +788,23 @@ export function readHyphae(
   births.sort();
   // the last birth as the shader and coverage() read it: in 32-bit floats
   return { pts, strands, grown: births.at(-1) ?? 0, births, rises };
+}
+
+/** which piece each of `count` points belongs to (a point of it, the same for all): joined along each strand of
+ * `lists` and by `edges` (two points and the seconds between them, …) */
+function piecesOf(count: number, lists: readonly number[][], edges: readonly number[]): Int32Array {
+  const up = new Int32Array(count).map((_, i) => i);
+  const find = (i: number) => {
+    while (up[i] !== i) i = up[i] = up[up[i]!]!;
+    return i;
+  };
+  const unite = (a: number, b: number) => {
+    up[find(a)] = find(b);
+  };
+  for (const l of lists) for (let k = 1; k < l.length; k++) unite(l[k - 1]!, l[k]!);
+  for (let e = 0; e < edges.length; e += 3) unite(edges[e]!, edges[e + 1]!);
+  for (let i = 0; i < count; i++) up[i] = find(i);
+  return up;
 }
 
 /** the fungus spreading over `count` nodes along `edges` (two nodes and the seconds between them, …; either way): a
