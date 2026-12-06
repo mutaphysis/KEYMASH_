@@ -44,7 +44,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   stones as manifest frames at x + depth below the floor, sized by the manifest's `s`, never overlapping (`reach`),
   `TREASURE_FEW`–`TREASURE_MAX` treasures, at most `BURIED_MAX` in all.
 - `glints.ts` — `Glints`: when each treasure glints (user, 4 Dec), pure: `step(time, dt, view, accent)` per frame (a
-  piece within `GLINT_MIDDLE` of the view's middle and at least `GLINT_SIZE` of it, held there `GLINT_SETTLE`; again
+  piece within `GLINT_MIDDLE` of the view's middle and at least `GLINT_SIZE` of it, in a view no wider than `GLINT_WIDEST`, held there `GLINT_SETTLE`; again
   at a chord of accent `GLINT_ACCENT`, never within `GLINT_GAP`), `write(time, out)` what the glint pass reads
   (`uGlint`: seconds since, how many). layers/buried.ts keeps one per slice, in its halo quads' order; buried.vert
   finds a treasure's index from `gl_VertexID` past `uFirst`.

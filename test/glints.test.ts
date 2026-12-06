@@ -7,6 +7,8 @@ import type { View } from '../src/modes/mycelium/layer';
 const ON: View = { x: 100, y: -500, hw: 400, hh: 225, aspect: 16 / 9 };
 const AWAY: View = { ...ON, x: 900 };
 const FAR: View = { ...ON, hw: 2400, hh: 1350 };
+/** the story's wide shots (zoom 0.6) */
+const WIDE: View = { ...ON, hw: 1067, hh: 600 };
 const DT = 1 / 60;
 
 /** frames from `t0` for `secs`, `accent` on the frames it says; the times the piece glinted at */
@@ -35,6 +37,10 @@ test('a piece the camera rests on glints once it has been there a moment, and no
 
 test('off to the side, or too small in a wide view, it never glints', () => {
   for (const view of [AWAY, FAR]) expect(run(new Glints([{ x: 110, y: -490, r: 60 }]), 0, 10, view, () => 3)).toEqual([]);
+});
+
+test('zoomed out, even the biggest piece in the middle does not glint', () => {
+  for (const r of [100, 200]) expect(run(new Glints([{ x: 110, y: -490, r }]), 0, 10, WIDE, () => 3)).toEqual([]);
 });
 
 test('strong chords make it glint again, GLINT_GAP apart at least; usual ones do not', () => {

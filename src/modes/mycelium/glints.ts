@@ -7,8 +7,12 @@ import type { View } from './layer';
 
 /** in the middle: its centre within this share of the view's half height of the view's centre, either way */
 export const GLINT_MIDDLE = 0.25;
-/** big enough: its reach at least this share of the view's half height (a coin far off is no find) */
-export const GLINT_SIZE = 0.1;
+/** big enough: its reach at least this share of the view's half height (a coin far off is no find; at 0.1 a big piece
+ * still glinted in the story's wide shots, the whole forest floor in view: user, 6 Dec). The treasure finale's close-up
+ * shows a piece at about 0.3 (story.ts TREASURE_FIT) */
+export const GLINT_SIZE = 0.2;
+/** and never in a view wider than this half height (view units): RUN's, render.ts VIEW_H at zoom 1 */
+export const GLINT_WIDEST = 360;
 /** seconds in the middle before it glints the first time: the camera has come to rest on it */
 export const GLINT_SETTLE = 0.6;
 /** seconds at least between two glints of a piece */
@@ -45,7 +49,7 @@ export class Glints {
     this.last = time;
     this.pieces.forEach((p, i) => {
       const near = Math.max(Math.abs(p.x - view.x), Math.abs(p.y - view.y)) < GLINT_MIDDLE * view.hh;
-      if (!near || p.r < GLINT_SIZE * view.hh) {
+      if (!near || p.r < GLINT_SIZE * view.hh || view.hh > GLINT_WIDEST) {
         this.held[i] = 0;
         return;
       }

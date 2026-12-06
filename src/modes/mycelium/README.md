@@ -61,7 +61,8 @@ The whole text seeds the ground. The same text always gives the same ground; any
   edit eases the floor; the things themselves are swapped for the new text's at once. Now and then a gem glints: a
   short twinkle on a bright spot of it, a few seconds apart and most chances skipped (none with reduced motion).
   Any treasure glints when the camera comes to rest on it (user, 4 Dec: in the view's middle, big enough to look at,
-  for 0.6 s), on the brightest spot of a few tried (a chest's brass, a sword's edge, a bottle's glass), its star as
+  for 0.6 s; its reach a fifth of the view's half height at least, and never zoomed out wider than RUN's view: user,
+  6 Dec), on the brightest spot of a few tried (a chest's brass, a sword's edge, a bottle's glass), its star as
   wide against it as on a small gem; then again with the piano's strong chords (`glints.ts`: a chord 1.4 times as
   loud as the music's usual, measured against its running mean so a quiet night piece has its strong chords too;
   at least 1.5 s apart, about every 2.5–4 s: sparser than the mycelium, which swells with every note).
