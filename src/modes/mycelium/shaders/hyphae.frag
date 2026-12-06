@@ -96,10 +96,19 @@ void main() {
   // view units from the thread's middle, round past its ends (the caps reach on a half width): where a strand ends at
   // a join, its thread and its glow close round there instead of in a straight cut. Its derivative before any discard
   float over = max(vEnds.x - vAlong, 0.0) + max(vAlong - vEnds.y, 0.0);
-  float d = length(vec2(over, vAcross));
-  float pxd = fwidth(d);
+  // and round past the tip still growing: how far a point not grown yet lies beyond it along the strand. Birth and
+  // path length are both linear across a ribbon's quad (a pair of vertices shares them), so the seconds per view unit
+  // are the ratio of their slopes, whichever way the strand grows; where birth doesn't change (a cap), nothing is
+  // past the tip there. Without it the tip was cut straight across, the glow too (user, 6 Dec: a round nub)
   float age = uGrow - vBirth;
-  if (age < 0.0) discard;
+  vec2 gb = vec2(dFdx(vBirth), dFdy(vBirth));
+  vec2 ga = vec2(dFdx(vAlong), dFdy(vAlong));
+  float rate = length(gb) / max(length(ga), 1e-6);
+  float ahead = age < 0.0 ? (rate > 1e-6 ? -age / rate : vHalf) : 0.0;
+  float d = length(vec2(over + ahead, vAcross));
+  float pxd = fwidth(d);
+  if (age < 0.0 && d >= vHalf) discard;
+  age = max(age, 0.0);
   // a thread thinner than a pixel still draws a pixel wide, only fainter
   float thread = ribbonCover(d, vWidth * 0.5, pxd);
   // fibrous: the thread's brightness wanders along it
