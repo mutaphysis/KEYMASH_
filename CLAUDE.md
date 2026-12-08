@@ -2,8 +2,8 @@
 
 KEYMASH_ is a live-coding toy: any text is a valid program (no syntax errors, ever). Four modes:
 KEYMASH_ (lines → threads → visuals, music, speech), PETRI_ (lines → genomes → a cell culture),
-COOKIE_ (the whole text → one recipe → cookies baked in 3D, eaten by tapping) and MYCELIUM_ (under construction:
-the whole text → a photographic forest floor seen from the side).
+COOKIE_ (the whole text → one recipe → cookies baked in 3D, eaten by tapping) and MYCELIUM_ (the whole text → a
+photographic forest floor seen from the side, its mycelium growing, the forest moving on).
 README.md is the user-facing doc (running, architecture, conventions); each mode's language reference
 lives in `src/modes/<id>/README.md`. Read them before larger changes. Before working on a mode, read its
 `src/modes/<id>/CLAUDE.md` (its files, its own conventions); this file holds only what modes share.
@@ -12,7 +12,7 @@ lives in `src/modes/<id>/README.md`. Read them before larger changes. Before wor
 
 ```sh
 bun run dev          # Vite dev server; tsc + oxlint + oxfmt problems show in terminal and in-page overlay (starts closed: click its badge)
-bun run build        # tsc + vite build -> dist/ (index.html, main chunk, one chunk per mode in BUILD_MODES of vite.config.ts — now keymash, petri; dev has every mode; served by GitHub Pages, needs http)
+bun run build        # tsc + vite build -> dist/ (index.html, main chunk, one chunk per mode in BUILD_MODES of vite.config.ts — now keymash, petri, mycelium; dev has every mode; served by GitHub Pages, needs http)
 bun test             # test/vm.test.ts (fuzz: the VM must never throw), test/petri.test.ts, test/cookie.test.ts, test/mycelium.test.ts, test/sound.test.ts, …
 bun run typecheck    # tsc (TypeScript 7, strict, noUnusedLocals, noImplicitOverride)
 bun run lint         # oxlint (scripts/ is ignored)

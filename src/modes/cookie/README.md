@@ -1,6 +1,6 @@
 # COOKIE_ — the language
 
-[← back to the README](../../../README.md) · [← PETRI_](../petri/README.md)
+[← back to the README](../../../README.md) · [← PETRI_](../petri/README.md) · [MYCELIUM_ →](../mycelium/README.md)
 
 COOKIE_ is the warm one: the whole text is one recipe. RUN drops the dough, rolls it, cuts it,
 bakes it and decorates it; then the cookies are yours to eat, one tap a bite.

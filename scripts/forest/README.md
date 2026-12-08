@@ -1,6 +1,6 @@
 # FOREST_ look research
 
-A spike for a planned mode: the program runs as a mushroom forest (mycelium grows, mushrooms pop out of
+The spike [MYCELIUM_](../../src/modes/mycelium/README.md) grew out of: the program runs as a mushroom forest (mycelium grows, mushrooms pop out of
 the moss, snails and beetles crawl), drawn Samorost-like from many stacked, AI-generated photographic layers
 with the simulation (nutrient flow and so on) on top. Question: can we generate assets in that look —
 mossy, photorealistic, slightly surreal — cut them out, and animate them, cheaply and repeatably?

@@ -1,6 +1,6 @@
 # MYCELIUM_ — the forest floor
 
-[← back to the README](../../../README.md) · [← COOKIE_](../cookie/README.md)
+[← back to the README](../../../README.md) · [← KEYMASH_](../keymash/README.md) · [← PETRI_](../petri/README.md) · [← COOKIE_](../cookie/README.md)
 
 MYCELIUM_ is the forest floor seen from the side, drawn from photographs: moss on top, the soil below it cut open
 like a trench wall, and through it the trees' roots and the mycelium living on them. The whole text is read at once:
@@ -267,7 +267,7 @@ and grain.
 In dev builds (`bun run dev`) a flask button in the stage's corner opens the debug menu: a weather to pick, the
 climate's sliders (each pins its value over the text's until reset), the clocks, the wind's scale, every layer kind
 on or off, the wireframe (each draw's edges in a colour per shader, with a legend of triangle counts), a journey now
-(also Space), and the live climate read out. None of it reaches a production build.
+(also Space), and the live climate read out. A production build never loads it.
 
 ## Assets
 

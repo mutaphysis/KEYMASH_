@@ -48,7 +48,7 @@ every push runs the tests. `LEFTHOOK=0` skips them once.
 The build is what GitHub Pages serves: a small `index.html` and main chunk with the shell,
 and every mode as a chunk of its own, fetched when the mode is first used (the one you start
 in right away). Cheat-sheet pictures load when the sheet opens. A build ships only the modes listed
-in `BUILD_MODES` (`vite.config.ts`, now KEYMASH_ and PETRI_); the others' code and assets stay out of
+in `BUILD_MODES` (`vite.config.ts`, now KEYMASH_, PETRI_ and MYCELIUM_); the others' code and assets stay out of
 `dist/`, and links or saved state pointing at them open the first mode. `bun run dev` has every mode.
 
 It is an installable web app (`public/manifest.webmanifest`) with the fonts baked in (no
@@ -72,22 +72,26 @@ lives with each mode:
 
 <table>
 <tr>
-<td width="33%"><a href="src/modes/keymash/README.md"><img src="src/modes/keymash/sheet/spell.webp" alt="a KEYMASH_ spell"></a></td>
-<td width="33%"><a href="src/modes/petri/README.md"><img src="src/modes/petri/sheet/volvox.webp" alt="a PETRI_ volvox colony"></a></td>
-<td width="33%"><a href="src/modes/cookie/README.md"><img src="src/modes/cookie/sheet/letters.webp" alt="three COOKIE_ cookies with JOY piped on"></a></td>
+<td width="50%"><a href="src/modes/keymash/README.md"><img src="src/modes/keymash/sheet/spell.webp" alt="a KEYMASH_ spell"></a></td>
+<td width="50%"><a href="src/modes/petri/README.md"><img src="src/modes/petri/sheet/volvox.webp" alt="a PETRI_ volvox colony"></a></td>
 </tr>
 <tr>
 <td><b><a href="src/modes/keymash/README.md">KEYMASH_</a></b> — loud and fast. Every line is a thread;
 where a key sits decides where it draws and how it sounds; mashes cast spells.</td>
 <td><b><a href="src/modes/petri/README.md">PETRI_</a></b> — a quiet culture of cells under a dark-field
 microscope. Every line is a genome and a feeder.</td>
+</tr>
+<tr>
+<td width="50%"><a href="src/modes/cookie/README.md"><img src="src/modes/cookie/sheet/letters.webp" alt="three COOKIE_ cookies with JOY piped on"></a></td>
+<td width="50%"><a href="src/modes/mycelium/README.md"><img src="src/modes/mycelium/sheet/autumn.webp" alt="a MYCELIUM_ forest floor in autumn, mushrooms over the mycelium"></a></td>
+</tr>
+<tr>
 <td><b><a href="src/modes/cookie/README.md">COOKIE_</a></b> — warm and edible. The whole text is one recipe:
 RUN rolls, cuts, bakes and decorates it in 3D, then every tap is a bite.</td>
+<td><b><a href="src/modes/mycelium/README.md">MYCELIUM_</a></b> — quiet and slow. The whole text grows a forest floor,
+seen from the side: the mycelium spreads, mushrooms come up, a piano plays, and the forest moves on.</td>
 </tr>
 </table>
-
-<b><a href="src/modes/mycelium/README.md">MYCELIUM_</a></b> (under construction) — the forest floor from the side,
-drawn from photographs: the text shapes the ground and its soil horizons; drag to look around, pinch to zoom.
 
 ### Links
 `?mode=<id>&code=<text>` opens a mode with that text with only the stage showing, waiting for one
@@ -115,8 +119,8 @@ The cards behind the book are listed in `src/modes/<id>/sheet.ts` (snippet, shor
 before the picture is taken). `bun scripts/sheet.ts` plays every snippet through the real
 interpreter and renderer in headless Chromium, in simulated time with seeded randomness, and
 saves the last frame as `src/modes/<id>/sheet/<card>.webp`; it also rewrites the picture
-table in the mode's README. The pictures are committed and served as files (about 370 kB of
-WebP for the three modes), loaded when the sheet opens. Twelve cards per mode: the sheet shows them in
+table in the mode's README. The pictures are committed and served as files (about 890 kB of
+WebP for the four modes), loaded when the sheet opens. Twelve cards per mode: the sheet shows them in
 2, 3, 4 or 6 columns depending on the width, so every row is full.
 
 ## Architecture
@@ -130,8 +134,9 @@ src/modes/keymash/       KEYMASH_: interpreter (vm.ts), event protocol (types.ts
 src/modes/petri/         PETRI_: genome, sim, culture, renderer, ambient, player, backdrop, demos, cheat sheet, messages, theme, README
 src/modes/cookie/        COOKIE_: recipe, shapes (distance fields), bakery (timeline, bites, crumbs), WebGL2 renderer + shaders,
                          music, player, backdrop, demos, cheat sheet, messages, theme, README
-src/modes/mycelium/      MYCELIUM_: ground (read from the text), asset preloader + the forest library (assets/),
-                         WebGL2 renderer, shaders/ (one file per piece), player, backdrop, demos, messages, theme, README
+src/modes/mycelium/      MYCELIUM_: readers (ground, trees, roots, hyphae, climate…), world + space, slices + layers,
+                         WebGL2 renderer + shaders/, director + story (camera, journeys), sound/ (piano, wind, rain),
+                         the forest library (assets/), player, demos, cheat sheet, messages, theme, README
 src/lang/lexer.ts        shared by every mode: total tokenizer (graphemes -> tokens), math evaluator
 src/lang/keys.ts         shared: QWERTZ geometry (position, pitch, adjacency)
 src/lang/rng.ts          shared: seeded hash + PRNG

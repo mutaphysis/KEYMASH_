@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 // The modes a build ships; `bun run dev` has every mode. The header cycles through them in the
 // order of src/modes/index.ts.
-const BUILD_MODES = ['keymash', 'petri'];
+const BUILD_MODES = ['keymash', 'petri', 'mycelium'];
 
 // The registry's import of every other mode resolves to `export const <id> = null` in a build, so
 // none of its code, styles or assets (nor the chunk of its dynamic import) reach dist/.
