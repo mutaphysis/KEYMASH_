@@ -18,7 +18,8 @@ import { RATES } from '../../src/modes/mycelium/climate';
 import { fetchAssets, fetchTrunks } from '../../src/modes/mycelium/assets';
 import { readGround } from '../../src/modes/mycelium/ground';
 import { ForestRenderer } from '../../src/modes/mycelium/render';
-import { trunksOf } from '../../src/modes/mycelium/world';
+import { lifeAt } from '../../src/modes/mycelium/undergrowth';
+import { MUSHROOMS, partOf, trunksOf } from '../../src/modes/mycelium/world';
 import { PixelBudget } from '../../src/ui/budget';
 import { hash, mulberry32 } from '../../src/lang/rng';
 
@@ -124,7 +125,14 @@ async function mycelium(card: SheetCard, cv: HTMLCanvasElement): Promise<void> {
   r.addTrunks(await fetchTrunks(trunksOf(g)));
   r.setGround(g);
   r.zoom = card.zoom;
-  r.home();
+  // the mode is about mushrooms: the picture centres on the one standing nearest the world's middle (up through the
+  // last frame, not sinking away), every forest has some (undergrowth.ts FRUIT_LEAST)
+  const standing = partOf(g, MUSHROOMS).flatMap((m) => {
+    const now = lifeAt(m, card.at, false);
+    const then = lifeAt(m, card.at + 1, false);
+    return now && then && now.sink === 0 && then.sink === 0 ? [now.x] : [];
+  });
+  r.home(standing.reduce((best, x) => (Math.abs(x) < Math.abs(best) ? x : best), standing[0] ?? 0));
   // RUN's view shows mostly soil; the words are in the air: the floor a quarter of the picture lower
   r.cam.y += r.viewH * 0.25;
   // what grows on the slice's clock in one step, then a second of frames, so leaves, rain and snow are falling

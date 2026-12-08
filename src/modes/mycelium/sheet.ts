@@ -6,8 +6,9 @@ import type { MyceliumMsg } from './messages';
 
 const IMG = import.meta.glob<string>('./sheet/*.webp', { eager: true, query: '?url', import: 'default' });
 
-/** `at`: seconds of the forest's clock, the net grown and the first mushrooms up; `zoom`: the camera's (1: RUN's) */
-const card = (id: string, code: string, name: MyceliumMsg, zoom = 1): SheetCard => ({
+/** `at`: seconds of the forest's clock, the net grown and the first mushrooms up; `zoom`: the camera's (1: RUN's),
+ * close enough that the mushroom the picture centres on (scripts/sheet/shoot.ts) reads at a card's size */
+const card = (id: string, code: string, name: MyceliumMsg, zoom = 2.2): SheetCard => ({
   id,
   code,
   name: t(name),
