@@ -236,4 +236,4 @@ CC0 1.0 Universal — public domain. Mash freely.
 Except the piano MYCELIUM_ plays: Salamander Grand Piano V3 © Alexander Holm, licensed
 [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 ([src/modes/mycelium/sound/piano/CREDITS.md](src/modes/mycelium/sound/piano/CREDITS.md)). Credit him wherever it
-ships.
+ships: in the app the credit stands under MYCELIUM_'s cheat sheet.

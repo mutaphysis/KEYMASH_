@@ -18,6 +18,12 @@ const card = (id: string, code: string, name: MyceliumMsg, zoom = 1): SheetCard 
 
 export const SHEET: Sheet = {
   intro: t('sheetIntro'),
+  // CC-BY asks for the work, its author, the licence and what was changed (sound/piano/CREDITS.md)
+  credits: [
+    { text: t('creditPiano'), href: 'https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html' },
+    { text: 'CC BY 3.0', href: 'https://creativecommons.org/licenses/by/3.0/' },
+    { text: t('creditChanged') },
+  ],
   cards: [
     card('night', 'moonlit night 🌙', 'cardNight'),
     card('dusk', 'dusk 🌇', 'cardDusk'),

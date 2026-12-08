@@ -5,6 +5,13 @@ import { vars, layout, rgba } from '../../styles/theme.css';
 const fg = vars.rgb.fg;
 
 export const intro = style({ margin: '0 2px 12px', fontSize: 13, lineHeight: 1.5, color: vars.color.text, maxWidth: '60em' });
+export const credits = style({
+  margin: '14px 2px 2px',
+  fontSize: 11,
+  lineHeight: 1.5,
+  color: vars.color.dim,
+});
+globalStyle(`${credits} a`, { color: 'inherit' });
 // 12 cards: 2, 3, 4 or 6 columns, so the last row is always full (6 × 2 on a desktop)
 export const grid = style({
   display: 'grid',

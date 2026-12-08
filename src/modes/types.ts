@@ -73,9 +73,16 @@ export interface SheetCard {
   /** the picture's camera: this much closer than the app (1 = the whole stage); PETRI_ follows the first cell */
   zoom: number;
 }
+/** a piece of a credit line under the cards: a link where it has one */
+export interface SheetCredit {
+  text: string;
+  href?: string;
+}
 export interface Sheet {
   intro: string;
   cards: SheetCard[];
+  /** what a licence asks to be credited (MYCELIUM_'s CC-BY piano): one line under the cards, its pieces joined by · */
+  credits?: SheetCredit[];
 }
 
 /**

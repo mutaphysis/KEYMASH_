@@ -452,7 +452,8 @@ function addLine(snippet: string): void {
   toast(t('added', { code: snippet }));
 }
 $('btn-sheet').addEventListener('click', () => {
-  $<KmDrawer>('sheet').open([KmCard.intro(code.sheet.intro), KmCard.grid(code.sheet.cards, addLine)]);
+  const { intro, cards, credits } = code.sheet;
+  $<KmDrawer>('sheet').open([KmCard.intro(intro), KmCard.grid(cards, addLine), ...(credits ? [KmCard.credits(credits)] : [])]);
 });
 
 // ---- the program drawer ----

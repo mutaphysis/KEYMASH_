@@ -39,6 +39,8 @@ const en = {
   // ---- cheat sheet ----
   sheetIntro:
     'The text grows a forest: the same text, the same forest. Words and emoji (English or German) set the time of day, the weather and the season.',
+  creditPiano: 'Piano: Salamander Grand Piano V3 © Alexander Holm',
+  creditChanged: 'trimmed and re-encoded',
   cardNight: 'Night',
   cardDusk: 'Dusk',
   cardMorning: 'Morning',
@@ -88,6 +90,8 @@ const de: Translation<typeof en> = {
   demoDog: '🐾 Hund auf der Tastatur',
   sheetIntro:
     'Der Text lässt einen Wald wachsen: derselbe Text, derselbe Wald. Wörter und Emoji (deutsch oder englisch) setzen Tageszeit, Wetter und Jahreszeit.',
+  creditPiano: 'Klavier: Salamander Grand Piano V3 © Alexander Holm',
+  creditChanged: 'gekürzt und neu kodiert',
   cardNight: 'Nacht',
   cardDusk: 'Abend',
   cardMorning: 'Morgen',
