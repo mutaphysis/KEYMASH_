@@ -45,7 +45,7 @@ export function treeAt(g: Ground, t: Tree): { foot: number; top: [number, number
  * size, mirrored or not; above KNEE it leans by its tilt (a shear: the foot stays on the floor); below, each column
  * bends toward the floor under it, so the foot follows a slope instead of floating over one side of it. The forest's
  * trees and the far ones (layers/far.ts) are laid by it, so a far row arriving at depth 1 stands as the forest it
- * becomes: a flat far tree's foot floated where the floor fell away, and fading into the bent one it slid (user, 3 Dec).
+ * becomes, its foot not sliding as it hands over.
  */
 export function treeGrid(
   t: Tree,

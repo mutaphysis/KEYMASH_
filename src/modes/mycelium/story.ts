@@ -10,7 +10,7 @@
 //   bloom    up again and in, above ground, to a mushroom just before it comes up (its first life, BLOOM_LEAD ahead
 //            of it), staying while it grows
 // and then one finale of FINALES until the journey, picked per forest (its own stream, world.ts FINALE: a forest has
-// the same one every time, the next slice likely another), so trips differ (user, 4 Dec):
+// the same one every time, the next slice likely another), so trips differ:
 //   tour     above ground, zoomed out a little: from mushroom to mushroom and the plants, the nearest next, each held a
 //            while
 //   trees    above ground, zoomed out wide: from tree to tree, several standing in the view at once
@@ -89,8 +89,8 @@ const TREES_EDGE = 1000;
  * geode: a small gem's drawing is a fraction of its frame, a speck even at the closest zoom), each close enough to fill about a third of the view's
  * height (its reach times the zoom: TREASURE_FIT, of render.ts' VIEW_H 720 at zoom 1), within TREASURE_ZOOM (the
  * renderer's closest at most), pushing in by TREASURE_PUSH over its TREASURE_HOLD; TREASURE_LEAST of them shown at the
- * least, and none of the finale with fewer (user, 6 Dec: one or two pieces were no tour of treasure). A coin or a small
- * gem was a speck at one zoom for all */
+ * least, and none of the finale with fewer (one or two pieces are no tour of treasure). Each zoomed to its reach: a
+ * coin or a small gem would be a speck at one zoom for all */
 export const TREASURE_ZOOM: readonly [number, number] = [1.2, 4];
 const TREASURE_PUSH = 0.15;
 const TREASURE_FIT = 110;
@@ -129,8 +129,8 @@ export function sightsOf(g: Ground): Sights {
   };
 }
 
-/** stops along the floor (sorted by x) taken back and forth (going round from one end to the other was a pan across
- * the whole world), from the one nearest `start` a step on if that is within `apart`, toward the side with more */
+/** stops along the floor (sorted by x) taken back and forth (going round from one end to the other would be a pan
+ * across the whole world), from the one nearest `start` a step on if that is within `apart`, toward the side with more */
 function backAndForth<T>(stops: readonly T[], xOf: (s: T) => number, start: number, apart: number): T[] {
   let i = 0;
   for (let k = 1; k < stops.length; k++) if (Math.abs(xOf(stops[k]!) - start) < Math.abs(xOf(stops[i]!) - start)) i = k;
@@ -326,8 +326,8 @@ export class Story {
     const s = this.sights;
     if (!this.stops) {
       // what stands on the floor then: the mushrooms come up by then, the floor's plants (the hill's stand behind), not
-      // within TOUR_EDGE of the world's sides (the camera can't stand over them: it sat pressed against the side, user,
-      // 2 Dec), along the floor TOUR_APART apart at the least; back and forth from the bloom's mushroom
+      // within TOUR_EDGE of the world's sides (the camera can't stand over them: it would sit pressed against the
+      // side), along the floor TOUR_APART apart at the least; back and forth from the bloom's mushroom
       const lo = WORLD.x0 + TOUR_EDGE;
       const hi = WORLD.x1 - TOUR_EDGE;
       const xs = [...s.shrooms.filter((m) => lifeAt(m, age, false)).map((m) => m.x), ...s.plants.filter((p) => !p.hill).map((p) => p.x)]

@@ -13,7 +13,7 @@
 // and depth and resolving each vertex's y in the shader shears it there). Each vertex carries its own depth below the
 // floor, for a look that fades out toward the floor. The floor is heightAt sampled every FLOOR_STEP units once per
 // ground, linear between (within 0.01 units of it; the drawn floor is linear between columns 8 units apart):
-// heightAt itself, three times a point, was most of the time a rebuild took. Buried things and trunk feet are laid
+// heightAt itself, three times a point, would be most of the time a rebuild takes. Buried things and trunk feet are laid
 // on the floor the same way, so all three agree with it and each other. A slice's floor never changes: another
 // ground is another slice (director.ts), its ribbons built anew.
 //
@@ -64,8 +64,8 @@ export interface RibbonOptions {
   /** a pair past each end, half a width out along the line (along below the start, past the end), and the line's
    * ends on each vertex (CAP_SIZES), so a shader can round them off (ribbonDist); each line takes two more pairs */
   caps?: boolean;
-  /** points are x and world y, not depth below the floor: a path over the floor's surface and up the bark (06's
-   * snail trails, a walker's path) rather than through the soil. Each vertex's depth is still heightAt under it */
+  /** points are x and world y, not depth below the floor: a path over the floor's surface and up the bark (a
+   * walker's path) rather than through the soil. Each vertex's depth is still heightAt under it */
   world?: boolean;
 }
 

@@ -1220,8 +1220,8 @@ export interface Handover {
  * with a fourth for its third (no major or minor: it fits any key and season) and a ninth when the new key has it,
  * rolled up while the rows pass, a high note falling onto the landing chord's root over it; the new piece's first bar
  * resolves it. Each chord's voices move to the next chord's nearest tones, from the chord the old piece stopped on.
- * Soft, like the end of a phrase (user, 3 Dec: the silent journey wanted a bridge; the turn at any moment onto the old
- * key's IV sounded wrong, and its V into a piece starting on IV or vi landed wrong).
+ * Soft, like the end of a phrase. A pivot, not the old key's IV or V: a turn at any moment onto its IV sounds wrong,
+ * and its V into a piece starting on IV or vi lands wrong.
  */
 export function bridge(old: Composer, next: Composer, sec: number, handover: Handover): Bridge {
   const night = Math.max(0, Math.min(1, old.night));

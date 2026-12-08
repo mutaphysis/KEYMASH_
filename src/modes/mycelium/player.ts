@@ -92,7 +92,7 @@ export class ForestPlayer implements ModePlayer {
         // from now on the camera is the hand's, not the story's (until the next slice)
         this.director?.hand();
         const k = e.deltaMode === 1 ? 16 : 1; // lines → pixels
-        // the wheel zooms about the pointer (user, 4 Dec: it panned); a trackpad pinch arrives as a wheel with ctrl
+        // the wheel zooms about the pointer; a trackpad pinch arrives as a wheel with ctrl
         // held, in smaller steps; a sideways scroll still pans
         this.r.zoomAt(Math.exp(-e.deltaY * k * (e.ctrlKey ? PINCH_ZOOM : WHEEL_ZOOM)), e.offsetX, e.offsetY);
         if (e.deltaX) this.r.pan(-e.deltaX * k, 0);

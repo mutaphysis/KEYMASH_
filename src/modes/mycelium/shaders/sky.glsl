@@ -1,4 +1,4 @@
-// The sky as it stands behind everything (mycelium/09-farwoods-v2, after the research prototype's themes): the
+// The sky as it stands behind everything: the
 // climate's air (air.glsl), lit toward a glow where the key light comes from (uSunDir: high in the afternoon, low at
 // dusk, the moon's by night, faint under cloud) and deep away from it, with a band of mist lying along the furthest
 // far floor, drifting with the wind. The far woods (far.glsl) fade into exactly this colour, so a trunk deep in the
@@ -11,8 +11,7 @@ uniform vec2 uAspect; // screen width / height, 1
 
 /** the mist band lies along the furthest far row's floor (FAR_BACK, its depth: far.ts), so it shows over it */
 const float MIST_DEPTH = FAR_BACK;
-/** out in the open over the far floors the air moves this much faster than the forest's breeze (uWindDrift): the
- * banks drift about as fast as 09's did on their own clock */
+/** out in the open over the far floors the air moves this much faster than the forest's breeze (uWindDrift) */
 const float FAR_WIND = 2.5;
 /** how round the mist band's crest is (view units): above and below it the band thins at different rates, and both
  * must meet level there, or the sky shows a crease, which read as a dark line across it */
@@ -41,7 +40,7 @@ vec3 skyAt(vec2 s, vec2 w) {
   // how much the light shows: a clear day all of it, under cloud a little, by night the moon's, dim and blue-grey
   float k = uSunStrength;
   vec3 light = uLight * mix(vec3(1.0), uMoon, uNight);
-  // near the light the air takes the light's colour, away from it it goes deep: the backlit air of the prototype.
+  // near the light the air takes the light's colour, away from it it goes deep: backlit air.
   // With no light to speak of (overcast) the air is even
   vec3 c = mix(airAt(w.y) * mix(1.0, 0.6 + 0.4 * smoothstep(0.0, 0.6, g), k), light, k * (0.7 * g * g + 0.12 * g));
   // the far floors meet near the eye's height; their mist lies there, in slow banks drifting with the wind, thicker
@@ -50,7 +49,7 @@ vec3 skyAt(vec2 s, vec2 w) {
   float spread = (crest > 0.0 ? 170.0 : 110.0) * (1.0 + uFog);
   float band = exp((MIST_CREST - sqrt(crest * crest + MIST_CREST * MIST_CREST)) / spread);
   float drift = uWindDrift * FAR_WIND;
-  // its banks about 470 view units across on screen whatever the band's depth (09's: 1400 at its depth of 3)
+  // its banks about 470 view units across on screen whatever the band's depth
   float bank = fbm(vec2((uCam.x + (w.x - uCam.x) * MIST_DEPTH - drift) / (MIST_DEPTH * 467.0), w.y / 110.0));
   float thick = mix(0.3 + 0.55 * smoothstep(0.3, 0.75, bank), 1.0, 0.6 * uFog);
   c = mix(c, airAt(-60.0) * (0.85 + 0.2 * k * g) + light * k * g * 0.25, band * thick);

@@ -14,12 +14,12 @@ import { CricketVoice } from './crickets';
 import { RainVoice } from './rain';
 import { WindVoice } from './wind';
 
-/** the music's and the wind's level at full mood (the lab's volume, 0.8; the piano 15% under it, user, 3 Dec) */
+/** the music's and the wind's level at full mood (the lab's volume, 0.8; the piano 15% under it) */
 const MUSIC = 0.68;
 const NATURE = 0.8;
 /** what is above ground heard through the earth: two gentle lowpasses (Hz; no resonance), and its level. A crossfade
- * to it, not one lowpass swept down: a filter swept over the rain's noise whooshed like a synth, and its highs were
- * back while the camera was still deep in the soil (user, 3 Dec) */
+ * to it, not one lowpass swept down: a filter swept over the rain's noise whooshes like a synth, and its highs come
+ * back while the camera is still deep in the soil */
 const OPEN = 18000;
 const BURIED = [600, 350] as const;
 const BURIED_LEVEL = 0.4;

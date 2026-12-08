@@ -1,4 +1,4 @@
-// The trees' roots in the soil (after mycelium/04-roots), in two passes over the same ribbons:
+// The trees' roots in the soil, in two passes over the same ribbons:
 //   shadow  the earth darkened around each root, soft, wider than it (damp soil pressed against the bark), and a
 //           little more under it than over it (light from above)
 //   bark    the tree's own bark, taken from its trunk's picture (a band up its middle, mirrored along the root, at a

@@ -1,5 +1,5 @@
-// The mycelium under the forest floor: a mycorrhizal network living on the trees' fine roots (after
-// mycelium/01-hyphae, as 08 merged it with the roots). Pure and DOM-free. The fungus follows the roots (roots.ts) as
+// The mycelium under the forest floor: a mycorrhizal network living on the trees' fine roots. Pure
+// and DOM-free. The fungus follows the roots (roots.ts) as
 // they grow: it sheathes each fine root's last stretch in a weave of threads, and from its tip strands spread into
 // the soil. It starts from a few spores: each lands just under the moss and digs down to the nearest sheathed root,
 // and from there the fungus spreads, along that tree's roots, over the links to its neighbours, through every strand
@@ -32,7 +32,7 @@ export interface Hyphae {
   grown: number;
   /** every point's birth, sorted: coverage() counts them */
   births: Float32Array;
-  /** where the net has come up under the moss, and when: where mushrooms come up (F2). A strand rising there swells
+  /** where the net has come up under the moss, and when: where mushrooms come up. A strand rising there swells
    * into a cord near its top, fine threads climbing off its top stretch toward the moss */
   rises: { x: number; birth: number }[];
 }
@@ -40,18 +40,18 @@ export interface Hyphae {
 /** floats per point in Hyphae.pts */
 export const HYPHA_STRIDE = 10;
 /** at most this many points and strands: a ribbon buffer of their own, two vertices a point and two more pairs a
- * strand (its caps: its glow ends round), in 16-bit indices. The largest of 300 nets had 1005 strands, 23,565 points (6 Dec) */
+ * strand (its caps: its glow ends round), in 16-bit indices. The largest of 300 nets had 1005 strands, 23,565 points */
 export const HYPHAE_POINTS = 28000;
 export const HYPHAE_STRANDS = 2300;
 /** at most this many places the net comes up, this far apart at the least */
 export const RISES = 12;
 const RISE_APART = 150;
 /** and this far from the world's sides (view units, 80 cm): a troop fruits around where the net comes up, and none
- * may stand at the edge or reach past it (user, 29 Nov; undergrowth.ts SHROOM_EDGE) */
+ * may stand at the edge or reach past it (undergrowth.ts SHROOM_EDGE) */
 export const RISE_EDGE = 300;
 /** the net keeps off the world's sides: no root nearer a side than SIDE (view units, 70 cm) is sheathed, so no strand
  * sets out there, and a free strand nearer than that bends back in, harder the nearer (at most SIDE_BEND of a step's
- * direction). Strands ran on into a side and ended there, as if they went out of the world (user, 29 Nov) */
+ * direction): a strand ending at a side looks as if it went out of the world */
 const SIDE = 260;
 const SIDE_BEND = 0.45;
 /** view units a tip grows per step */
@@ -100,8 +100,8 @@ const WRAP = 64;
 /** the spores the net starts from: this many a forest, one in each stretch of the world between its sides (SIDE in),
  * the first landing SPORE_FIRST seconds into its slice, each next SPORE_GAP later, none within SPORE_TRUNK of a trunk,
  * of SPORE_SPOTS spots the one whose nearest sheath lies nearest SPORE_DIG away (view units). Each sends a strand down
- * to that sheath, and SPORE_LOOSE more spreading out down and aside, which fuse into whatever they meet (user, 2 Dec:
- * a few spores at moss level dig down and join the roots, then it fruits) */
+ * to that sheath, and SPORE_LOOSE more spreading out down and aside, which fuse into whatever they meet: a few spores at
+ * moss level dig down and join the roots, then it fruits */
 const SPORES: readonly [number, number] = [2, 4];
 const SPORE_FIRST = 0.5;
 const SPORE_GAP: readonly [number, number] = [1, 2.5];
@@ -118,7 +118,7 @@ const SPORE_LOOSE: readonly [number, number] = [1, 2];
 const CREEP = 25;
 /** how much slower than the speeds and seconds above the whole net grows: every second of its spread (a spore
  * landing, a stretch of strand, a tree's roots, the soil between trees) this many times as long, so everything timed
- * from it (where it comes up, the mushrooms, coverage) follows (user, 2 Dec: more time before the mushrooms come up) */
+ * from it (where it comes up, the mushrooms, coverage) follows, with time to watch it before the mushrooms come up */
 const PACE = 1.35;
 /** spreading() sorts the seconds the fungus reaches points at into slices this long (its bucket queue; exact anyway) */
 const SLOT = 1 / 120;
@@ -362,8 +362,8 @@ export function readHyphae(
       });
     }
   });
-  // from every sheathed tip, a strand on into the soil: the net between the roots. Not from most: a sheath with none,
-  // that nothing fused into, lit up all alone as the fungus reached its tree along the roots (user, 6 Dec)
+  // from every sheathed tip, a strand on into the soil: the net between the roots. From every one: a sheath with none,
+  // that nothing fused into, would light up all alone as the fungus reached its tree along the roots
   for (const e of ends) sprout(e.at, e.x, e.d, e.heading + span(-0.6, 0.6), e.arc, THICK * span(0.8, 1.1), 2);
   // the links: between each two neighbouring trees, a cord from each one's root tip nearest the gap between them
   // (on its own side of it, if it has one there: so the cords bridge it), the two growing to meet; the arc of both runs
@@ -406,8 +406,8 @@ export function readHyphae(
   // SPORE_DIG away (the sheaths reach up under the moss: one landing on a root would join it at once, nothing to see
   // dig). Each digs a strand down to that sheath, and sends a loose one or two out down and aside. The spread starts
   // at them: a spore's point and the second it lands. They land best dig first (nearest SPORE_DIG from its sheath),
-  // as the camera's story starts at the first: left to right, that was always the world's leftmost, and in a forest
-  // whose roots reach up everywhere it could be one landing on a root, nothing to see dig (user, 4 Dec)
+  // as the camera's story starts at the first: left to right it would always be the world's leftmost, and in a forest
+  // whose roots reach up everywhere one landing on a root, nothing to see dig
   const landed: { spore: number; miss: number }[] = [];
   const landings: number[] = [];
   const spores = SPORES[0] + Math.floor(r() * (SPORES[1] - SPORES[0] + 1));
@@ -631,8 +631,8 @@ export function readHyphae(
   grow();
   // every piece of the net in sight hangs together with what the spores started. A piece nothing joins to one (a
   // tree's sheaths and the strands off them, reached only along its roots, which hardly show) grows a strand from its
-  // point nearest the rest of the net to there, guided, and joined once it arrives (user, 6 Dec: lone sheaths lit up
-  // on their own, sad little standalone bits). Only between points in the band a guided strand keeps to, none on a
+  // point nearest the rest of the net to there, guided, and joined once it arrives, so no sheath lights
+  // up on its own. Only between points in the band a guided strand keeps to, none on a
   // rise's cord or knot
   const sporeAt = new Set(landed.map((l) => l.spore));
   const joinable = (j: number) => !R[j] && D[j]! <= DEEP && D[j]! >= top(X[j]!) - 10;

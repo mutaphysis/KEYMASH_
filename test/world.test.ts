@@ -134,7 +134,7 @@ test("streams: main's salts kept, every other name its own, the same numbers wha
   expect(take(w.stream('roots'))).not.toEqual(take(w.stream('hyphae')));
   expect(saltOf('constructor')).toBe(hash('constructor'));
 
-  // every feature's stream its own; and the ones the branches will bring
+  // every feature's stream its own, and a few names features to come might take
   const names = [
     ...FEATURES.map((f) => f.id),
     'terrain',

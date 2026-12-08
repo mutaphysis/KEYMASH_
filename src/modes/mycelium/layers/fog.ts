@@ -1,4 +1,4 @@
-// The ground fog (mycelium/20-groundfog), as thick as the climate's fog: the weather's, or the morning's mist
+// The ground fog, as thick as the climate's fog: the weather's, or the morning's mist
 // (climate.ts). Three veils at their depths, each a band across the view (shaders/fog.vert, fog.frag): the far one at
 // floor.back, in front of the hill, which fades into it (the floor drawn next hides its foot); the middle one between
 // the trees further back and those in front, at the first front tree's tree.behind, behind the front moss's tufts;

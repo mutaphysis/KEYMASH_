@@ -1,4 +1,4 @@
-// Falling leaves (fall.ts, mycelium/02-falling-leaves): one instance each, refilled from the simulation when it moves,
+// Falling leaves (fall.ts): one instance each, refilled from the simulation when it moves,
 // its quad built in fall.vert and drawn with fall.frag (lit as the crowns' leaves). Those behind the trunks at air.back
 // (behind every tree and canopy piece), the rest at air.front, in front of everything: a near one may pass before the
 // canopy too. They let go of the lower canopy pieces' undersides (slice.ts placePieces), in their tree's kind and its

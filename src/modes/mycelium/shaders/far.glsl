@@ -17,8 +17,8 @@ const float MIST_BANK = 330.0;
 const float MIST_SINK = 1800.0;
 const float MIST_DOWN = 220.0;
 const float MIST_SCALE = 1.5;
-/** how much of the sky the mist lays over a row where its banks are thickest: in calm air (about what the mist laid
- * before it took the ground fog's banks, 0.35 … 0.9 of it), and in the thickest fog; a row sinking goes all the way */
+/** how much of the sky the mist lays over a row where its banks are thickest: in calm air and in the thickest fog; a
+ * row sinking goes all the way */
 const vec2 MIST_THICK = vec2(0.65, 0.8);
 
 /** the sky right behind screen point s: the very texels the sky shows there */
@@ -45,7 +45,7 @@ float farSunk(float m) {
 /** how light the floor is (straight), before the air's colour: a little darker than the far bark */
 const float FLOOR_TONE = 0.3;
 /** snow lying on it (uPack): seen from afar a snowed-in floor is snow all over, no cut face (a band of it over the
- * dark floor read as stripes floating in the mist: user, 30 Nov), as white as the pack lit by the key light, a little
+ * dark floor would read as stripes floating in the mist), as white as the pack lit by the key light, a little
  * greyer down its face; a row arriving on a journey is snowed in already, so its forest's pack takes over white on
  * white */
 const vec3 FAR_SNOW = vec3(0.9, 0.92, 0.96);

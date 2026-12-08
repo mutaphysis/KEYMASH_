@@ -1,7 +1,7 @@
 // A far row's floor (farfloor.vert): the moss and earth its trees stand in, a dark silhouette at that distance,
 // coloured and fogged like its trunks (far.frag): toward the sky behind by its row's depth, and by the mist lying on
 // it, thickest along its top. Its top is ragged with moss, its tufts up to FAR_RAG over its line, soft above them: under its line it covers
-// whole, as the forest's moss does (dipping under it, it left its trees' feet standing on mist: user, 3 Dec). No
+// whole, as the forest's moss does (dipping under it would leave its trees' feet standing on mist). No
 // picture of its own: at a sixth of the world's size and blurred by fog, a tone with a little noise is all that shows.
 
 #include "far.glsl"

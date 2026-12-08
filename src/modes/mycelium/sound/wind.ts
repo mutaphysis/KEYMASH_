@@ -42,7 +42,7 @@ function whiteBuffer(sec: number, seed: number): AudioBuffer {
 }
 
 /** how strong the wind has to blow before the crowns are heard: the calm breeze and its gusts barely move them (at a
- * calm gust's peak the wind is about 0.46, the crowns lean 0.14), so they stay near silent (user, 3 Dec); creaks and
+ * calm gust's peak the wind is about 0.46, the crowns lean 0.14), so they stay near silent; creaks and
  * whistles only come with a strong wind */
 const STIR = 0.12;
 const STRONG = 0.5;
@@ -71,7 +71,7 @@ export interface Tick {
   skew: number;
 }
 export const TICKS: Record<'green' | 'dry', Tick> = {
-  // short and high: longer, lower ticks ringing plopped like drops (user, 3 Dec: "sounds like water")
+  // short and high: longer, lower ticks ringing plop like drops of water
   green: { len: [0.002, 0.007], f: [2000, 6500], q: [1, 2.5], amp: 0.6, skew: 1.5 },
   dry: { len: [0.0015, 0.0055], f: [2500, 8500], q: [3, 8], amp: 0.9, skew: 1.6 },
 };

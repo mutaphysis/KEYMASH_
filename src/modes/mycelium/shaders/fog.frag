@@ -22,8 +22,8 @@ uniform float uHide;  // 1: behind the front moss (the middle veil): it shows on
 
 out vec4 o;
 
-/** a step toward the light in the body's noise, per unit of uSunDir: at the afternoon's sun exactly 20's look up and
- * to the left, (-0.085, 0.33) */
+/** a step toward the light in the body's noise, per unit of uSunDir: at the afternoon's sun exactly the look it was
+ * tuned to, up and to the left, (-0.085, 0.33) */
 const vec2 FACE = vec2(0.26, 0.35);
 
 /** the floor under x smoothed over a few metres: the level fog settles to */

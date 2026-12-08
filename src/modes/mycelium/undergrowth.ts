@@ -1,4 +1,4 @@
-// What grows out of MYCELIUM_'s moss (after mycelium/15-undergrowth): clumps of the library's plants (ferns, grasses,
+// What grows out of MYCELIUM_'s moss: clumps of the library's plants (ferns, grasses,
 // bilberry, bramble, heather, holly, a young spruce, wood sorrel…) along the floor and a few on the hill behind, and
 // mushrooms where the mycelium comes up under the moss (hyphae.ts: rises). A mushroom comes up once the strand under
 // it has reached the moss, opens, stands, rots and comes back somewhere near: the net fruiting. Pure and DOM-free:
@@ -112,13 +112,13 @@ const CLUMPS: Kind[][] = [
 ];
 
 /** frames of the library's life sequences left out, each a step back as it grows: the inkcap's 04 has its cap flared
- * open at the rim, 05 closed again (user, 2 Dec: a weird step where its sides open, then close); the amethyst's 06 a
+ * open at the rim, 05 closed again (its sides would open, then close); the amethyst's 06 a
  * smaller, upturned cap between two domed ones; the corkscrew's 04 a wide loop between two tight ones; the bonnets' 01
  * two buttons after three */
 const SKIP: readonly string[] = ['life-inkcap/04', 'life-amethyst/06', 'life-corkscrew/04', 'life-bonnets/01'];
 
 /** how much less often than the wood's own a made-up kind fruits (`rare`): a troop of one now and then, about one
- * forest in four (user, 2 Dec: more mushrooms, and rare fantasy ones) */
+ * forest in four */
 export const RARE = 0.04;
 
 /** the mushrooms: their life sequences in the mushrooms atlas (grow: button to open cap; decay: open cap to rot), how
@@ -190,7 +190,7 @@ const TRUNK_CLEAR = 45;
 const PLANT_FOOT = 12;
 const SHROOM_FOOT = 8;
 /** no part of a mushroom comes closer to the world's sides than this (view units), wherever it comes up in its life
- * (WANDER aside, leaning in the wind): none at the very edge, none reaching past it (user, 29 Nov) */
+ * (WANDER aside, leaning in the wind): none at the very edge, none reaching past it */
 export const SHROOM_EDGE = 120;
 
 /** what a season's weight is between its four values (summer, turning, autumn's peak, winter), 0 … 3 */

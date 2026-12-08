@@ -1,4 +1,4 @@
-// MYCELIUM_'s far woods (after mycelium/09-farwoods-v2): rows of trees standing further back than the forest, each one
+// MYCELIUM_'s far woods: rows of trees standing further back than the forest, each one
 // of the forest's own trunks (their pictures are on the GPU anyway, so a far tree costs no download; the back row
 // also FAR_FRESH others, fetched with the forest: readFar), each row on a
 // floor of its own that its trees stand in. Pure and DOM-free: what each row is, is read once per slice from the
@@ -37,8 +37,8 @@ export const FAR_MAX = 320;
 export const FAR_RAG = 30;
 export const FAR_SOFT = 24;
 /** how many trunks the back row stands that its forest doesn't. Every row is read from its forest's trunks and the
- * next forest stands on the front row: without new ones each forest's trunks were some of the last one's, and after a
- * few journeys the woods were the same handful of trees for good */
+ * next forest stands on the front row: without new ones each forest's trunks would be some of the last one's, and
+ * after a few journeys the woods the same handful of trees for good */
 export const FAR_FRESH = 2;
 
 /** a row: how deep it stands now, the terrain it stands on (its floor's line is that terrain's floor), its trees in x

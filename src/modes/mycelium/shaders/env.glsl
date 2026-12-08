@@ -149,7 +149,7 @@ void weather(Surface s, inout vec3 c, inout vec3 key) {
     float patches = 1.0 - smoothstep(0.45, 0.6, fbm(s.world / 6.0 + 21.0) - 0.25 * uPack);
     float caught = 2.2 * uPack * smoothstep(0.0, 0.4, s.up) * patches * smoothstep(0.1, 0.35, tone);
     // the moss climbing a trunk's foot lies under a drift banked against it, whichever way it faces, so the floor's
-    // pack goes over into the bark through snow, not through green moss (user, 30 Nov); its darkest hollows last
+    // pack goes over into the bark through snow, not through green moss; its darkest hollows last
     if (s.kind == BARK) caught = max(caught, 2.6 * uPack * s.moss * smoothstep(0.03, 0.2, tone));
     float up = max(s.up, 0.0);
     c = mix(c, SNOW * (0.82 + 0.18 * up) * mix(0.55, 1.1, smoothstep(0.05, 0.5, tone)) * a, clamp(caught, 0.0, 0.95));
@@ -168,7 +168,7 @@ void weather(Surface s, inout vec3 c, inout vec3 key) {
  * The weather is compiled in only in a program's WEATHER variant (shaders/index.ts), which the renderer draws with
  * while the climate brings any (climate.ts, weathered). Without it this is the plain product each shader always
  * worked out, to the bit: the compiler reorders and fuses a product with what is around it, and the weather's code
- * beside it, even behind a branch never taken, changed how and moved a last bit at a pixel here and there.
+ * beside it, even behind a branch never taken, changes how and moves a last bit at a pixel here and there.
  */
 vec3 lit(Surface s) {
   vec3 c = s.c.rgb;

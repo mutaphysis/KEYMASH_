@@ -429,7 +429,7 @@ class Soil implements SoilSpace {
     return ux === hx && ud === hd ? heading : Math.atan2(ud, ux);
   }
 
-  /** Phase 0: dry everywhere; pools bring their halos */
+  /** dry everywhere: nothing wets the soil yet */
   wetAt(x: number, depth: number): number {
     void x;
     void depth;

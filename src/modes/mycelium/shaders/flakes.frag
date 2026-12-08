@@ -1,4 +1,4 @@
-// Falling snow (mycelium/17-snow; layers/snow.ts), as hard as the climate's snow. Layers of flakes at different
+// Falling snow (layers/snow.ts), as hard as the climate's snow. Layers of flakes at different
 // distances, each a grid of cells falling and carried by the breeze, one flake (or none) per cell, wobbling inside it,
 // so a pixel looks at one cell per layer. A layer at scale s looks s times as large and pans s times as fast as the
 // forest (parallax). FAR, right after the sky: tiny, dense, hazy flakes far behind the trees. The rest by uPart:

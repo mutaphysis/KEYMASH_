@@ -1,11 +1,11 @@
-// The snow lying on the forest floor, and (HILL) on the mossy hill behind it (mycelium/17-snow; layers/snow.ts), as
+// The snow lying on the forest floor, and (HILL) on the mossy hill behind it (layers/snow.ts), as
 // deep as the climate's pack.
 // On the floor the trench cuts through the pack like through the soil: its cut face shows the snowfalls as layers
 // lying along the floor, each with a thin glazed crust at its bottom, bluer the deeper (light scattered far into
 // snow comes out blue), coarse grey depth hoar at the bottom, a crisp bright skin on top, and crystals glinting.
 // The moss's tips poke up through its bottom in a height blend (their bright tops win), frosted. The pack drifts:
 // deeper in the floor's hollows, scoured thin on mounds, rippled.
-// On the hill the snow isn't cut: seen from the side it covers the cushions whole (user, 30 Nov: the background
+// On the hill the snow isn't cut: seen from the side it covers the cushions whole (the background
 // fully snowed), from their tops down past where the floor hides them; only a light pack leaves ragged holes on the
 // flanks where the moss shows through.
 // Lit by lit() (the moon by night) and in the canopy's shade, softened: snow throws light back into the shade.

@@ -1,10 +1,10 @@
-// Sunflecks (after mycelium/19-sunflecks): the sun let through small gaps in the canopy, landing as discs of light on
+// Sunflecks: the sun let through small gaps in the canopy, landing as discs of light on
 // the moss, the hill, the bark, the plants and the snow. Each gap is a pinhole, so each fleck is a picture of the sun:
 // round, soft all the way in (the sun is half a degree wide, the leaves round a gap blur it), bigger the higher its
 // gap; where two overlap they add up. As the leaves above stir, gaps open and close (a fleck fades in and out over
 // seconds) and the whole pattern sways a little, slowly, on the one wind's clock (uWindTime at FLECK_PACE: quicker in
-// a stronger wind, still with reduced motion). Calm on purpose (user, 2 Dec): sharp, bright, quick ones were too
-// much. A grid of cells, at most one fleck per cell, each pixel looks at its 3 × 3 neighbours: no texture, a few dozen
+// a stronger wind, still with reduced motion). Calm on purpose: sharp, bright, quick ones make a busy floor.
+// A grid of cells, at most one fleck per cell, each pixel looks at its 3 × 3 neighbours: no texture, a few dozen
 // ALU ops. One sun: as bright as the climate's (uSunStrength: cloud dims it), warm toward evening (uSunWarmth),
 // leaning with it (uSunDir); by night the moon's, faint and cool. Included by env.glsl: lit() adds them (flecks()).
 // A stage that #defines FLECK_COARSE before including env.glsl draws the flecks without their fine dapple: the plants
@@ -24,7 +24,7 @@ const float FLECK_SHEEN = 0.08;                   // and light that doesn't take
 const float FLECK_GLOW = 0.22;                    // a faint glow round a fleck: its light scattered, in the eye too
 const vec2 FLECK_FINE = vec2(2.4, 0.35);                   // the fine dapple's cells: this many times smaller, this bright
 const float FLECK_PACE = 0.25;                    // how fast the leaves above stir against the wind's clock: a fleck
-                                                  // fades in or out over seconds, the pattern sways slowly (user, 2 Dec)
+                                                  // fades in or out over seconds, the pattern sways slowly
 
 /**
  * One layer of flecks at q (in cells), at the leaves' clock t, `share` of its gaps letting the sun through: their
@@ -50,7 +50,7 @@ float fleckLayer(vec2 q, float t, float share, float rMax, float seed) {
       if (on <= 0.0) continue;
       c += 0.06 * vec2(sin(t * (1.7 + a.x) + 6.283 * b.x), sin(t * (1.9 + b.y) + 6.283 * a.y));
       float d = length(q - c);
-      // soft all the way in (user, 2 Dec: sharp discs read as spots, not light)
+      // soft all the way in: sharp discs read as spots, not light
       float soft = mix(0.75, 1.0, b.x) * r;
       float disc = 1.0 - smoothstep(r - soft, r, d) + FLECK_GLOW * (1.0 - smoothstep(r, 1.8 * r, d));
       sum += on * disc * mix(1.0, 0.6, b.x) * mix(0.7, 1.0, b.y);

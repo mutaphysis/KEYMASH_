@@ -1,4 +1,4 @@
-// When buried treasure catches the light (user, 4 Dec): a piece the camera comes to rest on, near the view's middle
+// When buried treasure catches the light: a piece the camera comes to rest on, near the view's middle
 // and big enough to look at, glints once it has been there a moment, then again with the piano's strong chords (music.ts
 // accent), never two within GLINT_GAP: sparser than the mycelium, which swells with every note. Pure: the buried
 // layer feeds it the view, the clock and the piano each frame, and hands what it says to its glint pass
@@ -7,8 +7,8 @@ import type { View } from './layer';
 
 /** in the middle: its centre within this share of the view's half height of the view's centre, either way */
 export const GLINT_MIDDLE = 0.25;
-/** big enough: its reach at least this share of the view's half height (a coin far off is no find; at 0.1 a big piece
- * still glinted in the story's wide shots, the whole forest floor in view: user, 6 Dec). The treasure finale's close-up
+/** big enough: its reach at least this share of the view's half height (a coin far off is no find, and a big
+ * piece in a wide shot of the whole floor is no close look). The treasure finale's close-up
  * shows a piece at about 0.3 (story.ts TREASURE_FIT) */
 export const GLINT_SIZE = 0.2;
 /** and never in a view wider than this half height (view units): RUN's, render.ts VIEW_H at zoom 1 */

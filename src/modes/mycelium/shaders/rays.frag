@@ -1,4 +1,4 @@
-// Sun shafts (mycelium/03-godrays): the air lit where the sun slants through the canopy, and a little dimmer where the
+// Sun shafts: the air lit where the sun slants through the canopy, and a little dimmer where the
 // crowns keep it off, so the beams stand out against what lies behind. Where the sun gets through and how much canopy
 // hangs above come from the shade map's two SHADE_RAYS tiles (crown.glsl crownBeams, at two leans either side of the
 // sun's, blended by where it lies between them; 03 looped over every piece at every pixel, 0.9–1.8 ms). Sharper than the column shade, which lights
@@ -40,8 +40,8 @@ const float RAY_FAR_LIGHT = 0.3;  // FAR: how bright, against the sun
 #ifdef FAR
 // The far beams: the far woods' air lit, a few wide beams along the light, slowly opening and closing, brightest high
 // up, fading toward the far floors. No canopy is known that far off. Added over the far rows (the air between them and
-// us is what shines): drawn behind them, the trunks' tops, fading into the sky as it was before the beams, showed as
-// cut blocks against the lit air (user, 2 Dec). Part of the slice's background (layers/rays.ts), so they shine on
+// us is what shines): drawn behind them, the trunks' tops, fading into the sky as it was before the beams, would show
+// as cut blocks against the lit air. Part of the slice's background (layers/rays.ts), so they shine on
 // through a journey.
 void main() {
   float bright = uSunStrength * mix(1.0, RAY_MOON, uNight);
@@ -85,8 +85,8 @@ void main() {
   under *= smoothstep(-10.0, 140.0, rise);
 
   // along a beam x + slant * y stays the same. The canopy is mostly closed: under it the sun comes through holes in
-  // the leaves, a few wide, soft beams (RAY_HOLE apart; fewer and wider than 03's, which made a busy view up close:
-  // user, 2 Dec), opening and closing slowly as the leaves stir; in its gaps, all of it
+  // the leaves, a few wide, soft beams (RAY_HOLE apart: narrow ones make a busy view up close),
+  // opening and closing slowly as the leaves stir; in its gaps, all of it
   float t = uWindTime;
   float u = p.x + slant * p.y;
   float holes = smoothstep(0.5, 0.78, vnoise(vec2(u / RAY_HOLE, t * 0.015)));

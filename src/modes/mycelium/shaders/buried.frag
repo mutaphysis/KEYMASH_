@@ -75,7 +75,7 @@ vec3 sparkle(float s, float spot, bool strict, float own, float big) {
   }
   if (c.x < 0.0) return vec3(0.0);
   // its rays growing with the pulse, at most a third of the picture across; `big`: its core and rays as wide as a
-  // small gem's against the picture (a chest is many times a gem's texels: its star, a few texels wide, was a speck)
+  // small gem's against the picture (a chest is many times a gem's texels: a star a few texels wide would be a speck on it)
   vec2 d = vUV * size - c;
   float side = min(hi.x - lo.x, hi.y - lo.y);
   float a = big > 0.0 ? max(1.0, side / big) : 1.0;

@@ -1,4 +1,4 @@
-// Rain in the air (mycelium/12-rain; layers/rain.ts), as hard as the climate's rain, full screen at three depths.
+// Rain in the air (layers/rain.ts), as hard as the climate's rain, full screen at three depths.
 // FAR, right after the sky, behind everything: fine, faint streaks, thinner, slower and hazier as if far off, showing
 // only between the far trunks and over the hill. The rest by uPart:
 //   0 at air.back, behind every trunk and every leaf: streaks falling into the moss (hidden by its tufts), sparser

@@ -19,7 +19,7 @@ const MIN_BRIDGE = 2.5;
 /** seconds the last notes of a piece take to ring out when it ends */
 const RING = 2.5;
 /** a piece handing over to a bridge plays to its bar line if that comes within this many seconds, else to its next
- * beat (stopping at any moment, off the beat, sounded wrong: user, 3 Dec) */
+ * beat (stopping at any moment, off the beat, sounds wrong) */
 const TO_BAR = 1.5;
 /** seconds its last notes take to fade under the bridge: a pedal let up slowly, so its chord doesn't blur the next */
 const HAND_RING = 0.9;
@@ -366,15 +366,15 @@ export class Music {
   }
 
   /** a piece ends at audio time `at` (now, or where it hands over to a bridge): the notes scheduled after it never
-   * sound (two pieces in two keys overlapped, user, 3 Dec), the ones sounding ring out over `ring` seconds */
+   * sound (two pieces in two keys would overlap), the ones sounding ring out over `ring` seconds */
   private end(p: Piece, at: number, ring: number): void {
     const t = Math.max(this.ctx.currentTime, at - LOOSE);
     p.sampler.cancel(t);
     // the cancelled notes never sound: no light for them either, and no answer in a bar that won't come
     this.onsets = this.onsets.filter((n) => n.t <= t);
     this.bars = this.bars.filter((b) => b.t0 <= t);
-    // the bar it stops in ends there: a bridge on a beat came while it was still listed as sounding, and an answer
-    // then rolled the old key's chord over the pivot
+    // the bar it stops in ends there: listed as sounding on, an answer during the bridge would roll the old key's
+    // chord over the pivot
     for (const b of this.bars) b.t1 = Math.min(b.t1, at);
     p.sampler.hush(at, ring);
     setTimeout(() => p.out.disconnect(), (at - this.ctx.currentTime + ring + 1) * 1000);

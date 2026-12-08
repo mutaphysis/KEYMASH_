@@ -92,7 +92,7 @@ class GrowthLayer implements Layer {
   private floats = 0;
   private uploaded = false;
   /** the plants' floats at the buffer's start, what they were built for (the ground, its browning, summer's share)
-   * and whether they are uploaded: the wind no longer changes them, the season seldom does */
+   * and whether they are uploaded: the wind bends them in growth.vert, the season seldom changes them */
   private plantFloats = 0;
   private plantsFor: [Ground | null, number, number] = [null, NaN, NaN];
   private plantsUp = false;

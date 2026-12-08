@@ -1,4 +1,4 @@
-// A falling leaf (mycelium/02-falling-leaves): the library's photograph of one (the ground atlas' litter), recoloured
+// A falling leaf: the library's photograph of one (the ground atlas' litter), recoloured
 // like its crown (season.glsl: only its brightness is kept and mapped onto its tree's season in its kind's colours, a
 // little further on, since the turned ones fall first), its back paler and duller. Lit as the crowns' leaves are
 // (lit(): the key light, by night the moon's, wet in rain, snow on one lying), in the canopy's shade (the floor's

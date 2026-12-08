@@ -56,7 +56,7 @@ export interface Climate {
   day: number;
   weather: Weather;
   /** how cold the text says it is, 0 … 1: a chill brings winter when no season is named (readClimate). What falls is
-   * snow in winter only (snowy): a cold text with the year running snowed all summer (user, 30 Nov) */
+   * snow in winter only (snowy), so a cold text doesn't snow all summer as the year runs on */
   cold: number;
   /** the simulation's seed: the text's own, so two texts naming the same weather part ways once it moves */
   seed: number;
@@ -129,7 +129,7 @@ export interface ClimateRates {
 export const RATES: ClimateRates = { day: 0, year: 0, weather: 0, wet: 0, soak: 0, pack: 0 };
 
 /** how long the climate's clocks take: a day and a season in minutes (a season only in the debug menu: the year moves
- * with the journeys), a spell of weather in seconds on average (user, 2 Dec: the debug clock's speeds, to be tuned) */
+ * with the journeys), a spell of weather in seconds on average */
 export const CLOCK = { day: 5, season: 3, spell: 40 } as const;
 
 /** how fast the forest's climate moves on its own: the day, the weather's spells and what they leave; the year stands,
@@ -144,7 +144,7 @@ export const CLIMATE_RATES: ClimateRates = {
 };
 
 /** how far the year moves on with each journey to the next slice, in seasons: half a season, so eight journeys make a
- * year (user, 2 Dec). An edit's journey moves none: its words say the season */
+ * year. An edit's journey moves none: its words say the season */
 export const JOURNEY_SEASON = 0.5;
 
 /** a push on the weather over the sky's own, for a while (fog rising thick while travelling, then clearing). Pass it
@@ -214,7 +214,7 @@ export const AIR: Air = {
   deep: [0.035, 0.03, 0.025],
 };
 
-/** the moon's light against the day's (11's night tint over the day's): by night lit() (env.glsl) turns the key
+/** the moon's light against the day's: by night lit() (env.glsl) turns the key
  * light to it, dim and blue-grey */
 export const MOON: RGB = [0.34, 0.42, 0.6];
 
@@ -272,11 +272,11 @@ export interface DayKey {
   mix: number;
 }
 
-/** the time of day's airs (mycelium/11-night's night, the hours between after it). Night: the sky a deep blue, a
+/** the time of day's airs. Night: the sky a deep blue, a
  * little lighter high up (through the canopy's gaps) than the dark air at the floor, so the crowns stand against it;
- * the soil's darkness a little deeper and bluer than by day (11's near black left the cut face all black: user, 29
- * Nov). Its tint stays neutral: lit() turns the key light to MOON by `night` itself, and a
- * neutral tint keeps the season's colour out of the moonlight (11's night tint is AIR's times MOON) */
+ * the soil's darkness a little deeper and bluer than by day (near black would leave the cut face all black). Its tint
+ * stays neutral: lit() turns the key light to MOON by `night` itself, and a neutral tint keeps the season's colour out
+ * of the moonlight */
 const NIGHT_AIR: Air = {
   skyHigh: [0.1, 0.13, 0.2],
   skyLow: [0.035, 0.045, 0.075],
@@ -340,7 +340,7 @@ export const DAY: readonly DayKey[] = [
   { at: 0.86, night: 0.9, strength: 0.3, slant: 0.6, warmth: 0.3, mist: 0, air: BLUE_AIR, mix: 1 },
 ];
 
-/** the season's air (mycelium/09-farwoods-v2, after the research prototype's themes): summer green-gold, the turn
+/** the season's air: summer green-gold, the turn
  * amber, autumn's peak rust, winter a cool grey. The sky, the far woods and the haze of every tree further back fade
  * into it; its tint is the key light on everything lit. The soil's darkness stays AIR's */
 const SUMMER_AIR: Air = {
@@ -371,9 +371,8 @@ const WINTER_AIR: Air = {
   tint: [0.96, 0.98, 1.02],
   deep: AIR.deep,
 };
-/** 09 had no spring (its seasons were the crown's, which has none). Late spring, where the crown is fresh green
- * again: summer's air a third of the way back toward winter's, so the green comes in under a light still cool and
- * pale, and the year runs winter → spring → summer without a jump */
+/** spring's air: late spring, where the crown is fresh green again, is summer's air a third of the way back toward
+ * winter's, so the green comes in under a light still cool and pale, and the year runs winter → spring → summer without a jump */
 const SPRING_CHILL = 1 / 3;
 
 /** a from a to b, f of the way, as a new Air */
@@ -394,13 +393,12 @@ export const SEASON_AIR: readonly { at: number; air: Air }[] = [
   { at: YEAR.spring, air: between(SUMMER_AIR, WINTER_AIR, SPRING_CHILL) },
 ];
 
-/** what a cover of cloud, rain or snow falling does to the air at full strength (mycelium/12-rain's overcast,
- * 17-snow's pale air): `grey` how far its colours drain toward a cool grey as bright as they are (OVERCAST_GREY), then
- * each part scaled: the sky (`sky`), the light's glow (`light`: the sun is behind the cloud), the key light on
- * everything (`tint`). Rain dims them; snow lights the sky (low cloud, lit from below by the white ground and the
- * flakes in the air), up to white at most. Relative, not an air to mix toward: a rainy dusk stays a dusk and a snowy
- * night a night, where a daylight overcast mixed in would light them up. Cloud and what falls from it stack; the
- * soil's darkness stays */
+/** what a cover of cloud, rain or snow falling does to the air at full strength: `grey` how far its colours drain
+ * toward a cool grey as bright as they are (OVERCAST_GREY), then each part scaled: the sky (`sky`), the light's glow
+ * (`light`: the sun is behind the cloud), the key light on everything (`tint`). Rain dims them; snow lights the sky
+ * (low cloud, lit from below by the white ground and the flakes in the air), up to white at most. Relative, not an air
+ * to mix toward: a rainy dusk stays a dusk and a snowy night a night, where a daylight overcast mixed in would light
+ * them up. Cloud and what falls from it stack; the soil's darkness stays */
 export interface Overcast {
   grey: number;
   sky: number;
@@ -437,7 +435,7 @@ function overcast(air: Air, o: Overcast, w: number): void {
   }
 }
 
-/** the air in a thick fog (mycelium/20-groundfog, which paled the sky alone): the light scattered all through it, so
+/** the air in a thick fog: the light scattered all through it, so
  * the sky high up and at the floor turn pale, the light's glow and the key light softer, whiter and a little cooler.
  * The soil's darkness stays AIR's. Mixed in by how thick the fog lies, FOG_THICK of the way at most: a white morning
  * still keeps something of its season */
@@ -613,8 +611,8 @@ function wetLevel(c: Climate): number {
 }
 
 /** how deep snow comes to lie: piling up while it snows (never less than lies), melting in rain or out of winter,
- * else staying. The last flakes of a snowfall easing out (under HOLD) no longer hold it up: they kept a full pack
- * lying for half a minute into spring */
+ * else staying. The last flakes of a snowfall easing out (under HOLD) don't hold it up, so no full pack lies on
+ * into spring */
 function packLevel(now: ClimateNow): number {
   if (now.snow > HOLD) return Math.max(now.pack, 0.5 + 0.5 * now.snow);
   return now.rain > 0 || !snowy(now.year) ? 0 : now.pack;
@@ -716,9 +714,9 @@ export function passYear(now: ClimateNow, seasons: number): void {
 
 /** an edit's journey (director.ts): the climate `share` of the way from where it was as the journey set out (`from`, a
  * copy) to where the edited text starts (`to`: settled, what its weather leaves lying already), so the journey lands in
- * the text's own time, season and weather, as a first forest of it starts (user, 4 Dec: it went on in the session's).
- * The day and the year take the shorter way round to it (user, 4 Dec: forward only, noon to the morning ran through
- * a whole night, summer to spring through autumn and winter); the weather and what it left in between, a fall of the
+ * the text's own time, season and weather, as a first forest of it starts.
+ * The day and the year take the shorter way round to it (forward only, noon to the morning would run through a
+ * whole night, summer to spring through autumn and winter); the weather and what it left in between, a fall of the
  * other kind stopping by halfway before the new one starts. It aims at `to` all the way: nothing re-targets, and at
  * 1 nothing is left to ease. The wind's clocks run on (stepClimate) */
 export function travelClimate(now: ClimateNow, from: ClimateNow, to: ClimateNow, share: number): void {
@@ -959,8 +957,7 @@ function mixAir(out: Air, to: Air | null, w: number): void {
 
 /** the air's stages in order, each moving the air so far toward what its part of the climate makes of it: the
  * season's air, mixed toward the time of day's, greyer and dimmer under cloud and rain, paler under snow (overcast), paler by fog (FOG_THICK
- * of the way at most). A Phase 1 port fills its table (until then its stage leaves the air alone: the weather's); a
- * stage that needs more than a mix is a new function here */
+ * of the way at most). A stage with nothing to do leaves the air alone; a stage that needs more than a mix is a new function here */
 export const AIR_STAGES: readonly ((air: Air, now: ClimateNow) => void)[] = [
   (air, now) => {
     seek(SEASON_AIR, 4, now.year);

@@ -146,7 +146,7 @@ export function readCrown(r: () => number, trees: Tree[], x0: number, x1: number
  * apart) and what share of its gaps lets the sun through, before the season thins its leaves (`fleckShare`) */
 export type Flecks = [size: number, share: number];
 
-/** a forest's flecks, from a stream of their own (mycelium/19-sunflecks' spans): how bright they are is the climate's
+/** a forest's flecks, from a stream of their own: how bright they are is the climate's
  * (its sun), not the text's */
 export function readFlecks(r: () => number): Flecks {
   return [0.8 + 0.4 * r(), 0.3 + 0.08 * r()];
@@ -159,7 +159,7 @@ const FLECK_THIN = 0.05;
  * little more, winter's dry ones more still */
 export const fleckShare = (f: Flecks, season: number): number => f[1] + FLECK_THIN * season;
 
-/** how much of the flecks' light rain takes away: all of it in a downpour (user, 2 Dec), as it does the sun shafts'
+/** how much of the flecks' light rain takes away: all of it in a downpour, as it does the sun shafts'
  * (layers/rays.ts rayLight) */
 const FLECK_RAIN = 1;
 

@@ -11,7 +11,7 @@
 //            a gust (one shakes them loose, in the rain too)
 // The drops pass a lowpass (soft, not tinny: SleepSounds' ceiling) and a few short early reflections (the trunks around:
 // space without a reverb's wash); the whole of it swells slowly, a long swell and a quicker breath.
-// After procedural rain elsewhere (user, 3 Dec: "needs a bit of variation"): SleepSounds' rain worklet (banded bed with
+// After procedural rain elsewhere, for its variation: SleepSounds' rain worklet (banded bed with
 // random walks, slow LFOs, clustered drops, near and far lanes, early reflections), Farnell's Designing Sound (layers
 // of pulses), and the Raindrop-Generator's layers (high and mid drops over noise).
 // It plays into the node it is given and is set once a frame; every change is eased by the audio clock.
@@ -36,8 +36,7 @@ export const DROPS: Record<'tap' | 'thud' | 'drip', Tick> = {
   drip: { len: [0.002, 0.004], f: [1400, 3600], q: [6, 12], amp: 1, skew: 0.5 },
 };
 /** the layers' levels at full rain (the patter's on full crowns: its sparse texture's few taps louder, a drizzle has to
- * be heard), and the drips' (each drip at its own peak 1): about as loud as the wind, under the piano even in a downpour
- * (user, 3 Dec) */
+ * be heard), and the drips' (each drip at its own peak 1): about as loud as the wind, under the piano even in a downpour */
 const HISS = 0.038;
 const PATTER = 0.11;
 const SPARSE = 2.5;
@@ -255,7 +254,7 @@ export class RainVoice {
     // the slow breathing of it all
     const breath = SWELL.reduce((s, { period, depth }) => s * (1 + depth * Math.sin((2 * Math.PI * t) / period)), 1);
     // the noisy layers (the hiss, the far patter) grow up to a steady rain and hardly past it: a downpour is more drops,
-    // not more noise (user, 3 Dec: very hard rain sounded overly noisy)
+    // not more noise
     const wash = Math.min(r, STEADY) + 0.25 * Math.max(0, r - STEADY);
     ease(this.hiss.gain, HISS * Math.pow(wash / STEADY, 1.3) * STEADY * breath);
     // each band wanders on its own; the high ones come in as it pours

@@ -1,5 +1,5 @@
 // A far tree in the fog (far.vert places it): the forest's own trunk pictures, blurred by depth (a mip bias: a cheap
-// depth of field, as the prototype's backdrop), darkened and greyed like anything seen against bright air, then
+// depth of field), darkened and greyed like anything seen against bright air, then
 // mixed toward the sky right behind it (far.glsl): by its row's depth, all the way up its trunk toward its cut top (it
 // goes up into the haze where its crown would be), and at its foot, where the mist lies on its floor. Its foot stands
 // under its floor's top (far.ts, farfloor.frag), which covers it, bent with it (layers/trunks.ts treeGrid); just over
@@ -60,7 +60,7 @@ void main() {
   vec3 shown = mix(rgb, sky, fog);
   // its foot in its floor: below a ragged line a little over the floor's top it takes the floor's own look, as the
   // forest lays its ground over a tree's foot (tree.frag), so root tips reaching up out of the floor melt into it
-  // instead of ending in front of it (user, 3 Dec). Only under the highest that line comes: worked out on every far
+  // instead of ending in front of it. Only under the highest that line comes: worked out on every far
   // pixel, the floor's look nearly tripled the far trees' cost (perf.ts, M4: 0.29 → 0.79 ms at home)
   float above = vRow.y - vGround - FAR_PACK * uPack;
   if (above < FOOT_RISE) {

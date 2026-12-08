@@ -1,4 +1,4 @@
-// The trees' roots, grown from each trunk's foot down into the soil (after mycelium/04-roots, as 08 merged it). Pure
+// The trees' roots, grown from each trunk's foot down into the soil. Pure
 // and DOM-free. A few thick main roots leave the foot, the outer ones spreading out under the floor, the middle ones
 // sinking; each wanders, tapers and forks into thinner ones, slides along the stones and treasure in its way (the
 // soil's one rule, SoilSpace.steer) and keeps under the moss. Points are floor-relative (x, depth below the floor), so

@@ -6,7 +6,7 @@
 // words raise them), and keeps the wind's clock with its other clocks (windTime, and windDrift, how far the breeze has
 // carried what floats in the air; stepWind steps both, stepClimate calls it, reduced motion stops it). This file is
 // the field's shape on that clock: gusts roll through the forest from upwind at GUST_SPEED, a few seconds of sharp
-// peak every so often (mycelium/02-falling-leaves' gusts, made to look right with falling leaves and swaying crowns),
+// peak every so often (tuned to look right with falling leaves and swaying crowns),
 // riding a slow swell that also lifts and lulls the breeze. The clock runs faster in a stronger breeze, so in a storm
 // the gusts come more often and roll through faster.
 //
@@ -21,7 +21,7 @@ export type WindNow = Pick<ClimateNow, 'wind' | 'windTime'>;
 /** the wind a calm climate blows (climate.ts): the clock runs at real time in its breeze, BREEZE and GUST are tuned
  * at it */
 export const CALM_WIND = { breeze: 0.3, gust: 0.5 } as const;
-/** view units a second the air moves at per unit of breeze: 9 in the calm one, as 02's falling leaves were tuned */
+/** view units a second the air moves at per unit of breeze: 9 in the calm one, as the falling leaves are tuned */
 export const BREEZE = 30;
 /** what a gust adds at its peak per unit of gustAt: 55 at the calm one's peak (gustAt 0.5) */
 export const GUST = 110;

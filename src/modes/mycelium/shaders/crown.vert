@@ -2,9 +2,9 @@
 // strip's dense top inside the outline, where the piece stops being opaque, the tips of its hanging leaves outside),
 // and a fan from high above the world to the ribbon's inner edge for its body.
 //
-// The tips sway in the one wind (wind.glsl, mycelium/02-falling-leaves): a little in the breeze, each spray in a
+// The tips sway in the one wind (wind.glsl): a little in the breeze, each spray in a
 // rhythm of its own, further downwind in a gust, the gust that shakes leaves loose (layers/fall.ts). Only the tips,
-// so the opaque body and the fringe never part; half as far as 02's (user, 2 Dec: a calmer canopy). The fragment
+// so the opaque body and the fringe never part; calm, a canopy swaying little. The fragment
 // stage reads the place at rest (vWorld): the leaves move, their shade and colour with them. Still with reduced
 // motion (the wind's clock stands).
 
@@ -21,8 +21,8 @@ out vec2 vWorld;
 out vec2 vUV;
 flat out int vPiece;
 
-/** view units the tips rock in a calm breeze, and how far a calm gust's peak pushes them downwind (02's 2.5 and 14,
- * halved). A stronger wind sways them further: the breeze and the gusts are the climate's */
+/** view units the tips rock in a calm breeze, and how far a calm gust's peak pushes them downwind. A stronger wind
+ * sways them further: the breeze and the gusts are the climate's */
 const float SWAY_BREEZE = 1.25;
 const float SWAY_GUST = 7.0;
 /** the calm wind the two are tuned at (wind.ts CALM_WIND) */

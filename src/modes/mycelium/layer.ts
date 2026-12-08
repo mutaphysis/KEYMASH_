@@ -171,8 +171,8 @@ export const GROW_PUSH = 1;
 export const GROW_PULL = 0.4;
 export const MEAN_BEAT = 0.3;
 
-/** the mycelium's beads: periods a second they run at while no music plays (0.35 before the music: slower, user, 3 Dec;
- * the links' sap runs twice as many) */
+/** the mycelium's beads: periods a second they run at while no music plays (the links'
+ * sap runs twice as many) */
 export const BEAD_RUN = 0.25;
 
 /** what the piano plays (sound/), as light: its notes' beat as heard now, each note a swell that rises in a moment

@@ -81,7 +81,7 @@ export const SHADE_RECT = [WORLD.x0, WORLD.bottom, 1 / (SHADE_W * SHADE_TEXEL), 
 export const SHADE_GRID = [SHADE_COLS, SHADE_ROWS, 0.5 / SHADE_W, 0.5 / SHADE_H];
 /** the canopy's shade leans with the sun (one sun), half as far: SHADE_SLANT (right per unit down,
  * light from the upper left) under the calm afternoon's sun, SHADE_LEAN of how far the sun stands off that, so dawn
- * and dusk don't smear it into long bands (user, 2 Dec). A slice bakes the trunks' and pieces' layers again once its
+ * and dusk don't smear it into long bands. A slice bakes the trunks' and pieces' layers again once its
  * lean is RESHADE off the sun's; the floor's (what the fog, the hill, the floor, the plants and the falling leaves are
  * lit by) follows it as a LeanPair, FLOOR_STEP at a time */
 const SHADE_SLANT = 0.18;
@@ -99,9 +99,9 @@ const BOTH: readonly number[] = [0, 1];
 /**
  * Two tiles of the shade map baked at two leans either side of a lean that moves (the sun's for the shafts, the
  * shade's for the floor), blended by where it lies between them (`mix`: shademap.glsl, rays.frag), so what they cast
- * moves on with the sun instead of jumping at each bake (user, 2 Dec: at dusk the wedge of sun coming in past the
- * world's edge, cast from high up, jumped ~25 units every half second with one tile baked every 0.005 of lean, and the
- * floor's shade through the fog every two seconds). While the lean lies between the two nothing is baked; once it
+ * moves on with the sun instead of jumping at each bake (one tile baked in steps alone: at dusk the wedge of sun
+ * coming in past the world's edge, cast from high up, jumps ~25 units at a step of 0.005, the floor's shade through
+ * the fog too). While the lean lies between the two nothing is baked; once it
  * leaves them, the tile it left is baked `step` past it and the other kept, so the blend goes on from where it was;
  * the two stay close enough (5 units a beam 2500 down at 0.002) that the blend reads as the edge moving. A lean that
  * leapt further (a clock set, the first frame) bakes both, at it and a step on.

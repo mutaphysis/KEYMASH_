@@ -1,7 +1,6 @@
 // The lab's forest: everything together as the forest plays it. The real ForestSound (piano, wind, rain, the mood's
 // levels, the soil's muffle) on a stand-in engine, fed a forest made of sliders: season, time of day, weather, the
-// camera's shot and depth. To judge the mix, not one sound alone (user, 3 Dec: "I need to listen to it in combination
-// with all").
+// camera's shot and depth. To judge the mix, not one sound alone.
 import type { AudioEngine } from '../../../src/engine/audio';
 import { YEAR } from '../../../src/modes/mycelium/climate';
 import type { ClimateNow } from '../../../src/modes/mycelium/climate';

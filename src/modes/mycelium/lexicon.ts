@@ -71,8 +71,7 @@ interface Row {
   emoji?: string[];
 }
 
-// Collected from the feature branches (11 night, 12 rain, 17 snow, 19 sunflecks, 20 ground fog; 03's rays read no
-// words), English and German. A word that is short or common inside other words matches only at a word's start or
+// English and German. A word that is short or common inside other words matches only at a word's start or
 // only whole; the comment over its list names what that keeps out. "white" and "weiß" are left out: a white birch
 // isn't snow.
 const TABLE: Record<Effect, Row> = {

@@ -112,22 +112,22 @@ export interface Shown {
 /** how quickly the camera follows the story's shots: two critically damped springs one after the other (the shot's
  * place eased, the camera following that), in place, height and the zoom's logarithm, each at this rate (per second).
  * A new shot is never a cut, and a turn never a kink: one spring alone takes a target that jumps to the other side
- * with its acceleration at once (user, 2 Dec: from moving left to moving right was not smooth at all); two keep it
+ * with its acceleration at once (a turn from moving left to moving right jerks); two keep it
  * smooth too. There, give or take, in about 7 / CAM_SPRING seconds */
 export const CAM_SPRING = 2;
-/** a long pan is taken further out (user, 4 Dec: across the world to the first spore at the follow shot's zoom, the
- * picture rushed past): the zoom aims no further in than to keep the shot's point within PAN_REACH of the view's
- * shorter side from the camera (a phone held upright: its width), PAN_OUT at the furthest, and comes in as the camera
- * gets close. While the zoom is still further in than it aims the pan is held back, PAN_HOLD more slowly per unit of
- * the zoom's logarithm too far in, so the camera goes out first; and the zoom follows at ZOOM_SPRING, so going out and
- * in doesn't drag the pan on. A short pan is as before */
+/** a long pan is taken further out (across the world at a close zoom the picture rushes past): the zoom aims no
+ * further in than to keep the shot's point within PAN_REACH of the view's shorter side from the camera (a phone held
+ * upright: its width), PAN_OUT at the furthest, and comes in as the camera gets close. While the zoom is still further
+ * in than it aims the pan is held back, PAN_HOLD more slowly per unit of the zoom's logarithm too far in, so the camera
+ * goes out first; and the zoom follows at ZOOM_SPRING, so going out and in doesn't drag the pan on. A short pan is left
+ * alone */
 export const PAN_REACH = 1.25;
 export const PAN_OUT = 0.5;
 const PAN_HOLD = 3;
 const ZOOM_SPRING = 3;
 /** how fast the eased shot may move at most, so the camera following it does too: PAN_MAX of the view's shorter side a
- * second, ZOOM_MAX of the zoom's logarithm (a camera measured on every story the old one fell on: the view's corners
- * crossed up to two view heights a second, an upright phone's screen 1.8 widths; user, 4 Dec) */
+ * second, ZOOM_MAX of the zoom's logarithm (without a limit the view's corners crossed up to two
+ * view heights a second, an upright phone's screen 1.8 widths) */
 export const PAN_MAX = 0.6;
 export const ZOOM_MAX = 0.6;
 

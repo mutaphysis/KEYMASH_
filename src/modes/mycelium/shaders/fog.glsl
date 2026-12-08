@@ -1,4 +1,4 @@
-// Mist lying on a floor (mycelium/20-groundfog): one look for the ground fog in the forest (fog.frag) and the mist on
+// Mist lying on a floor: one look for the ground fog in the forest (fog.frag) and the mist on
 // the far rows' floors (far.glsl farMist), so a far row sinking into its mist sinks into the same banks. The banks
 // roll with the breeze (a drift the caller takes from uWindDrift), their tops higher here, lower there and billowing
 // where the body swells; inside, the body thins into gaps and thickens into folds, more of it low down; a thin streaky

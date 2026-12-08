@@ -1,4 +1,4 @@
-// The mycelium, over the soil and the roots (after mycelium/01-hyphae, as 08 merged it): pale threads in a fine fuzz
+// The mycelium, over the soil and the roots: pale threads in a fine fuzz
 // of finer ones (the cottony look of a mat dug up), a faint cold glow around them (foxfire: some fungi do glow),
 // brighter where a tip has just grown, and now and then a bead of light running along a strand away from the trees,
 // what the net carries. On a link between two trees the beads come in a warm train of sap, all the way from the
@@ -9,7 +9,7 @@
 // a cord swelling up to just under the moss, fine threads climbing off its top), light builds up along the cord in
 // the seconds before its mushroom comes up, beads running up it ever faster and brighter, a flash as the mushroom
 // breaks the moss, then a quiet flow into it; the cord and its knot stay in sight right up under the moss. By night
-// (mycelium/11-night) the foxfire is what shows: the thread dims under the moon (lit()), its glow grows and spills
+// the foxfire is what shows: the thread dims under the moon (lit()), its glow grows and spills
 // softly onto the soil around.
 
 #include "env.glsl"
@@ -81,8 +81,7 @@ const float TIP = 0.4;
 /** a tip's glow between the piano's notes, and what a note (its band's, by the strand's width) adds */
 const float TIP_REST = 0.5;
 const float TIP_BEAT = 1.2;
-/** by night: how much brighter the glow gets, and how much of it spills onto the soil around the strand (11's 1.6 and
- * 0.12, a tenth less: user, 29 Nov) */
+/** by night: how much brighter the glow gets, and how much of it spills onto the soil around the strand */
 const float NIGHT_GLOW = 0.44;
 const float NIGHT_SPILL = 0.108;
 
@@ -99,7 +98,7 @@ void main() {
   // and round past the tip still growing: how far a point not grown yet lies beyond it along the strand. Birth and
   // path length are both linear across a ribbon's quad (a pair of vertices shares them), so the seconds per view unit
   // are the ratio of their slopes, whichever way the strand grows; where birth doesn't change (a cap), nothing is
-  // past the tip there. Without it the tip was cut straight across, the glow too (user, 6 Dec: a round nub)
+  // past the tip there. So the tip is a round nub, its glow too, not a straight cut across
   float age = uGrow - vBirth;
   vec2 gb = vec2(dFdx(vBirth), dFdy(vBirth));
   vec2 ga = vec2(dFdx(vAlong), dFdy(vAlong));
@@ -154,8 +153,8 @@ void main() {
   // in from the strand's start where it fades in at all (softly where it leaves a root; a fork is joined, none)
   // a cord and its knot right up under the moss: they are where the net comes up. Only where a mushroom does come up:
   // a rise that doesn't fruit (the season, a trunk's foot in the way) fades out well under the moss, its knot and the
-  // cord's swollen top with it, so nothing stands there as if one were coming (the knot read as a bud that never
-  // opened: user, 2 Dec)
+  // cord's swollen top with it, so nothing stands there as if one were coming (the knot would read as a bud that
+  // never opens)
   float fade = (fruit >= 0.0 ? smoothstep(vMoss - 25.0, vMoss + 5.0, vDepth) : smoothstep(vMoss - 20.0, vMoss + 50.0, vDepth)) *
     mix(1.0, 0.55, smoothstep(300.0, 850.0, vDepth));
   if (ri >= 0 && fruit < 0.0) fade *= smoothstep(vMoss + BARREN_TOP, vMoss + BARREN_TOP + BARREN_FADE, vDepth);
@@ -164,7 +163,7 @@ void main() {
   Surface s = surface(vec4(uThread * a, a), SOIL, vWorld, vDepth, px);
   vec3 rgb = lit(s);
   // a bead's halo comes with a note, wider the stronger (within the glow's pad: hyphae.ts GLOW); without one the
-  // bead is its thread's width (user, 3 Dec)
+  // bead is its thread's width
   float beadHalo = min(beat, 1.0) * exp(-d * d / (vHalf * vHalf * 0.12 * (1.0 + BEAT_WIDE * beat)));
   vec3 glow = uGlow * fade * (halo * (0.1 + 0.7 * fresh) + 1.1 * pulse * beadHalo + thread * (1.4 * tip * (TIP_REST + TIP_BEAT * beat) + 0.9 * pulse));
   // and a pale haze of threads too fine to see one by one, around the thicker cords

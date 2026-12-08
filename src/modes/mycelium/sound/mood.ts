@@ -81,7 +81,7 @@ const PHASE_LEVEL: Record<Phase, number> = { growing: 1, rising: 1, flying: 1, l
 const LEAN = 0.2;
 const LEAN_BEFORE = 3.5;
 const LEAN_AFTER = 1.5;
-/** on a journey the wind comes up a little: the camera flies through it (user, 3 Dec) */
+/** on a journey the wind comes up a little: the camera flies through it */
 const JOURNEY_WIND = 1.1;
 /** how warm a night is by the year (0 the season's cool edge … 1 summer): the crickets sing slower as it cools */
 const WARM_SPRING = [3.4, 3.9] as const;

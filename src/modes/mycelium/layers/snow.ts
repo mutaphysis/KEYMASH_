@@ -1,4 +1,4 @@
-// Snow (mycelium/17-snow): what falls, as hard as the climate's snow, and what lies, as deep as its pack.
+// Snow: what falls, as hard as the climate's snow, and what lies, as deep as its pack.
 // Falling: the full-screen triangle at three depths (shaders/flakes.frag): far flakes right after the sky, behind the
 // far woods (the slice's background, drawn on through a journey); small sharp flakes behind every trunk and leaf
 // (air.back); bigger ones up to soft blurs in front of everything (air.front). While a journey leaves no forest

@@ -86,7 +86,7 @@ float crownOcclusion(vec2 p, int first) {
 
 const float BEAM_REACH = 360.0; // how far past a piece's side the air still counts as under the canopy
 
-/** the sun shafts at p (mycelium/03-godrays, baked into the shade map's SHADE_RAYS tile: rays.frag reads it): how much
+/** the sun shafts at p (baked into the shade map's SHADE_RAYS tile: rays.frag reads it): how much
  * of the sun reaches p past every piece at its own lean (uRaySlant), soft at the gaps' edges, softer further down;
  * and how much canopy hangs above p, so a beam has edges to be seen by */
 vec2 crownBeams(vec2 p) {

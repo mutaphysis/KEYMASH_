@@ -92,7 +92,7 @@ void main() {
   float px = fwidth(vWorld.x);
   // the back layer first, the nearer one over it
 #ifdef FAR
-  // just behind the forest, 1.7 and 1.3 deep (user, 2 Dec: as big as the leaves falling behind the trunks), faded
+  // just behind the forest, 1.7 and 1.3 deep (as big as the leaves falling behind the trunks), faded
   // by their depth as the far rows are (farFog), more in fog
   vec4 back = leaves(0.6, 60.0, 24.0, 1.1, farHaze(1.7), 0.2, 1.0, px);
   vec4 front = leaves(0.77, 75.0, 30.0, 1.1, farHaze(1.3), 0.2, 2.0, px);

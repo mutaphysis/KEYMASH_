@@ -1,4 +1,4 @@
-// Falling leaves (mycelium/02-falling-leaves): now and then a leaf lets go of a crown's underside and comes down on the
+// Falling leaves: now and then a leaf lets go of a crown's underside and comes down on the
 // one wind (wind.ts), swinging from side to side like a pendulum (gliding at the ends of each swing, dropping through
 // the middle), or tumbling over and over; under a turning maple a seed spins down. Each gust shakes more loose, a
 // storm a flurry; rain knocks them down faster, swinging less. What lands lies in the moss for a while, then sinks
@@ -96,24 +96,24 @@ const RATE = [1.5, 7, 12, 3.5];
 const GUST_RATE = 3.5;
 /** a storm's flurry: this many times more again at a full storm's gusts (wind.gust 1; 0 in calm air's 0.5) */
 const FLURRY = 2;
-/** no leaves let go while there is snow (user, 2 Dec: the crowns don't go bare in winter yet, F16, but at least none
- * fall in snow): fewer as it starts snowing or lies, none from this much of either (the climate's snow, pack: 0 … 1).
- * Those lying lie on and sink away */
+/** no leaves let go while there is snow (the crowns don't go bare in winter, but none fall in snow): fewer as it
+ * starts snowing or lies, none from this much of either (the climate's snow, pack: 0 … 1). Those lying lie on and
+ * sink away */
 const SNOW_STOP = 0.15;
 /** how fast a leaf drops, how wide it swings (view units a second) */
 const FALL_SPEED: [number, number] = [30, 52];
 const SWING: [number, number] = [18, 46];
-/** rain knocks them down: in a downpour this much faster, swinging this much less (user, 2 Dec) */
+/** rain knocks them down: in a downpour this much faster, swinging this much less */
 const RAIN_DROP = 1.2;
 const RAIN_SWING = 0.6;
-/** this share of the leaves passes close to the eye, big and out of focus (02's one in twelve made rarer: user, 2 Dec) */
+/** this share of the leaves passes close to the eye, big and out of focus: one in 25 */
 const NEAR = 0.04;
 /** and fades out over this much of its way down to the floor (view units), as it passes below the view */
 const NEAR_FADE = 240;
 /** how long one lies on the floor before it has sunk away (seconds), and how long sinking takes */
 const REST: [number, number] = [20, 45];
 const SINK_AWAY = 4;
-/** seconds a landed leaf takes to settle into lying (its pose and its light eased, so it doesn't snap: user, 2 Dec) */
+/** seconds a landed leaf takes to settle into lying (its pose and its light eased, so it doesn't snap) */
 const SETTLE = 0.7;
 /** this close to FALL_MAX the oldest lying leaf starts sinking away early, so room comes without one vanishing */
 const ROOM = 120;

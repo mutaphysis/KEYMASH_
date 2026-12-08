@@ -1,4 +1,4 @@
-// Rain (mycelium/12-rain), as hard as the climate's rain: the full screen at three depths (shaders/rain.frag). Far
+// Rain, as hard as the climate's rain: the full screen at three depths (shaders/rain.frag). Far
 // streaks right after the sky, behind the far woods; behind every trunk and leaf (air.back) the streaks falling into
 // the moss, drops dripping from the crowns, the rain's veil; in front of everything (air.front) the few streaks nearest
 // the eye and the splashes on the front moss. The far streaks are the slice's background, drawn on through a journey;

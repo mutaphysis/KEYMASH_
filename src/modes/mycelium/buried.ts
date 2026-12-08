@@ -39,7 +39,7 @@ const STONES: BuriedFrame[] = [
 ];
 
 /** at most this many things buried in one ground (the renderer's buffers hold this many); TREASURE_FEW … TREASURE_MAX
- * treasures (7–11, user, 6 Dec: 6–9 left most forests too few big pieces for the treasure finale's three stops) */
+ * treasures (7–11: enough that most forests have the three big pieces the treasure finale stops at) */
 export const BURIED_MAX = 160;
 export const TREASURE_FEW = 7;
 export const TREASURE_MAX = 11;

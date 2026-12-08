@@ -36,7 +36,7 @@ vec2 soilVertex(vec2 v) {
 
 /** how far the horizons' borders are bent at hex vertex v: broad swells, narrower tongues, its own jitter, and a
  * pocket reaching up or down. Only the vertex and the ground's drift in it: baked once per ground (soilbend.frag)
- * instead of worked out three times a pixel, where its eight value noises were half the floor's cost */
+ * instead of worked out three times a pixel, where its eight value noises would be half the floor's cost */
 float soilBend(vec2 v) {
   vec2 vw = soilVertex(v);
   float b = (fbm(vw / vec2(620.0, 380.0) + uDrift) - 0.5) * SWELL;

@@ -1,4 +1,4 @@
-// Fireflies (mycelium/11-night) at `air.front`, nearer than every leaf: by night, on warm nights only (late spring
+// Fireflies at `air.front`, nearer than every leaf: by night, on warm nights only (late spring
 // through summer, none in rain or snow), drifting between the trunks over the floor, each flashing on its own beat.
 // Nothing is built: firefly.vert makes six vertices a fly from gl_VertexID, its home across the world from the
 // forest's own seed, its height over the floor from the slice's floor (floorat.glsl). They come out with the night as
@@ -9,14 +9,14 @@ import type { Ground } from '../ground';
 import { smoothstep } from '../ease';
 import type { Anchor, DrawCtx, Layer, LayerKind, RGBA, WireMaterial } from '../layer';
 
-/** how many across the world (11's 48 along every 3,400 units: about 20 in view), and their light */
+/** how many across the world (about 20 in view), and their light */
 const FLIES = 52;
 const LIGHT: RGB = [0.85, 1, 0.38];
 /** out from this much night on (dusk is 0.55: a few), all by full night */
 const DUSK = 0.4;
 /** their season, by the year (climate.ts YEAR: 0 summer … 3 winter, spring at 3.75): coming out from late spring,
  * once the crowns are green again (3.5) and the air has left winter's, all through summer, gone as the leaves turn.
- * From 3.4 they were out at 3.5, where a journey from winter lands: a winter night still, its snow lying (user, 4 Dec) */
+ * Not yet at 3.5, where a journey from winter lands: a winter night still, its snow lying */
 const SPRING = [3.55, 3.85] as const;
 const TURN = [0.8, 1.3] as const;
 /** rain this hard keeps every fly down: a few out in a drizzle, none once the streaks show (layers/rain.ts); and snow
