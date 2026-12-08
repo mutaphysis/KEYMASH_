@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { WORLD } from '../src/modes/mycelium/ground';
 import {
   DECAY,
+  FRUIT_LEAST,
   GROW,
   PLANTS_MAX,
   SHROOM_EDGE,
@@ -114,6 +115,18 @@ test('the season decides how much fruits: autumn more than winter', () => {
   for (let s = 1; s <= 20; s++)
     for (const m of readShrooms(mulberry32(s), rises, 3, createSurface(readWorld('').terrain), WORLD.x0, WORLD.x1))
       expect(SHROOMS[m.kind]!.seasons[3]).toBeGreaterThan(0);
+});
+
+test('every forest fruits: FRUIT_LEAST troops at least, in any season, whatever chance says', () => {
+  const troops = (src: string) =>
+    new Set(
+      readWorld(src)
+        .get(MUSHROOMS)
+        .map((m) => m.rise),
+    ).size;
+  for (let i = 0; i < 150; i++) expect(troops(`grove ${i} ${'snow winter'.slice(i % 11)}`)).toBeGreaterThanOrEqual(FRUIT_LEAST);
+  // the sun card's text: a forest at the edge of winter, where chance alone fruits none of its eight places
+  expect(troops('sunny glade ☀️')).toBeGreaterThanOrEqual(FRUIT_LEAST);
 });
 
 test('a mushroom’s lives play out: nothing before its delay, grows, stands, rots, is gone, comes back; reduced motion stands grown', () => {

@@ -94,8 +94,8 @@ A text naming none of these is a calm, dry afternoon in the forest's season.
   and a troop of one kind pushes up through the moss: fly agaric, porcini, parasol, shaggy ink caps, bonnets, white
   mycena, amethyst deceivers, chanterelles, and now and then, in a few forests, a made-up one (a corkscrew that uncoils,
   one whose eye opens, a jellyfish trailing threads, a pagoda, a skull, a unicorn's horn). Most fruit in autumn, half
-  in summer, a few in winter. Each mushroom grows over 9 s, stands 25–45 s, rots over 7 s and sinks into the moss; a
-  while later the next comes up beside it. They are painted rather than photographed, and left so.
+  in summer, a few in winter, and every forest has two troops at least. Each mushroom grows over 9 s, stands
+  25–45 s, rots over 7 s and sinks into the moss; a while later the next comes up beside it. They are painted rather than photographed, and left so.
 - **The undergrowth**: clumps out of the moss every 75–170 cm, each of one kind (ferns, grasses and rushes, bilberry,
   bramble, heather, holly, a young spruce, a mossy stump, a seedling, wood sorrel, anemone…), a few smaller on the
   hill. They sway as their kind does, brown with the season (berries and flowers keep their colour), and the summer

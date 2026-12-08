@@ -158,6 +158,9 @@ function reachOf(life: readonly GrowthFrame[]): number {
 /** how likely a place where the net comes up fruits, by season (summer, turning, autumn's peak, winter): the wood
  * fruits most in autumn, hardly in winter */
 const FRUITS = [0.5, 0.9, 1, 0.3];
+/** but every forest has at least this many troops, whatever the season: it is a mode about mushrooms, and the camera's
+ * story comes up to one. Where chance leaves fewer, the earliest places that didn't fruit do */
+export const FRUIT_LEAST = 2;
 
 /** a mushroom's life, seconds: coming up through its grow frames, then (after it has stood `hold`) rotting through its
  * decay frames and sinking away, gone a while, then the next one comes up a little to the side */
@@ -261,7 +264,8 @@ export function readPlants(r: () => number, trees: readonly Tree[], terrain: Ter
 
 /**
  * The mushrooms of a forest: a troop of one kind where its net comes up (`rises`, hyphae.ts), as the forest's season
- * has them (many in autumn, a few in summer, hardly any in winter; each kind in its own seasons). A troop's first
+ * has them (many in autumn, a few in summer, hardly any in winter; each kind in its own seasons), and FRUIT_LEAST
+ * troops at least. The places that fruit by chance are drawn first, so a forest with enough keeps its numbers. A troop's first
  * mushroom starts to come up a moment after the strand under it reached the moss, the others a little after it,
  * beside it, never on a trunk's foot. Each takes its foot's room on the floor (`surface`).
  */
@@ -277,14 +281,14 @@ export function readShrooms(
   const shrooms: Shroom[] = [];
   const fruits = bySeason(FRUITS, season);
   const order = rises.map((rise, i) => ({ ...rise, i })).sort((a, b) => a.birth - b.birth);
-  for (const rise of order) {
-    if (shrooms.length >= SHROOMS_MAX) break;
-    if (r() >= fruits) continue;
+  // a troop at a rise; whether any of it found room
+  const troop = (rise: (typeof order)[number]): boolean => {
+    const before = shrooms.length;
     // a kind of the season: weighed by how likely each fruits now (in deep winter some kinds don't), a made-up one
     // RARE as likely
     const weights = SHROOMS.map((k) => bySeason(k.seasons, season) * (k.rare ? RARE : 1));
     const sum = weights.reduce((s, w) => s + w, 0);
-    if (sum <= 0) continue;
+    if (sum <= 0) return false;
     let pick = r() * sum;
     const kind = Math.max(
       0,
@@ -313,6 +317,17 @@ export function readShrooms(
         seed: Math.floor(r() * 2 ** 31),
       });
     }
+    return shrooms.length > before;
+  };
+  const fruited = new Set<number>();
+  for (const rise of order) {
+    if (shrooms.length >= SHROOMS_MAX) break;
+    if (r() >= fruits) continue;
+    if (troop(rise)) fruited.add(rise.i);
+  }
+  for (const rise of order) {
+    if (fruited.size >= FRUIT_LEAST || shrooms.length >= SHROOMS_MAX) break;
+    if (!fruited.has(rise.i) && troop(rise)) fruited.add(rise.i);
   }
   return shrooms;
 }

@@ -42,7 +42,8 @@ Readers (pure):
 - `buried.ts` — treasure and stones. `glints.ts` — `Glints`: when each treasure glints (camera rest, strong chords).
 - `roots.ts` — `readRoots`. `hyphae.ts` — `readHyphae`: the net, its `birth`s from `spreading()` (Dijkstra in a
   bucket queue), `rises`, `coverage(h, age)`.
-- `undergrowth.ts` — `readPlants`, `readShrooms`, `lifeAt` / `lifeStarts` (a mushroom's lives).
+- `undergrowth.ts` — `readPlants`, `readShrooms` (by season, `FRUIT_LEAST` troops at least), `lifeAt` / `lifeStarts`
+  (a mushroom's lives).
 - `lexicon.ts` — `readWords`: the words and emoji per `Effect`. `climate.ts` — `readClimate`, `stepClimate`,
   `travelClimate`, `airOf` (`AIR_STAGES`), `litOf`; `CLIMATE_RATES` / `RATES` (all 0: a forest standing still).
 - `wind.ts` — the wind field. `fall.ts` — `Fall`, the falling leaves' simulation (`PREWARM`, `FALL_MAX`).
