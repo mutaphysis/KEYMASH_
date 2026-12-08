@@ -12,7 +12,7 @@ lives in `src/modes/<id>/README.md`. Read them before larger changes. Before wor
 
 ```sh
 bun run dev          # Vite dev server; tsc + oxlint + oxfmt problems show in terminal and in-page overlay (starts closed: click its badge)
-bun run build        # tsc + vite build -> dist/ (index.html, main chunk, one chunk per mode in BUILD_MODES of vite.config.ts — now keymash, petri, mycelium; dev has every mode; served by GitHub Pages, needs http)
+bun run build        # tsc + vite build -> dist/: index.html, main chunk, a chunk per mode in BUILD_MODES (vite.config.ts: keymash, petri, mycelium; dev has all); needs http
 bun test             # test/vm.test.ts (fuzz: the VM must never throw), test/petri.test.ts, test/cookie.test.ts, test/mycelium.test.ts, test/sound.test.ts, …
 bun run typecheck    # tsc (TypeScript 7, strict, noUnusedLocals, noImplicitOverride)
 bun run lint         # oxlint (scripts/ is ignored)
@@ -34,24 +34,76 @@ that is a normal shutdown, not a crash; nothing to fix. Port 5173 is often taken
 
 ## Layout
 
-- `index.html` — all markup (edit section with header/editor/keybar/controls, play section with stage/hud/log/boot/codeview, the program drawer, the cheat-sheet drawer, toast). The header's buttons sit in `.hbtns`: the cheat sheet, `#btn-view` (a mode's own view, hidden when it has none; second from the right, where the view's own header has its way back), mute. The status line is `.status` (a view's header uses it too).
-- `src/main.ts` — app shell: layout (phone vs. split view ≥820px), run/edit, hot-swap, drawer, cheat sheet, mode switching. Holds `mode` (the `ModeDef`) and `code` (its loaded `ModeCode`); `switchMode()` is async (awaits `load()`, newest tap wins via a ticket, a failed load toasts and stays). The first mode is awaited with top-level await before the UI wires up. Links: `?mode=<id>&code=<text>` picks the first mode, and with `code` opens stage-only view at the end of the file, waiting for RUN (sound and fullscreen need that tap; it does not autoplay); the parameters are then removed from the URL. `window.KEYMASH` is the debug/browser-test handle.
-- `src/modes/types.ts` — `ModeDef` (eager: name, icon, tagline, theme, transition, `load()`), `ModeCode` (lazy: demos, keys, sheet, backdrop, status, `player(audio, host)`, drawer, `runHint` — the line under RUN in stage-only view, `view` — a `ModeView` the header button opens over the whole app: `open(ViewContext)` gets `root` (#app), `audio`, `wasPlaying`, `close()` and `next()` (the mode icon in the view's own header: the view closes itself, then the next mode comes); the shell stops a running program first and sets `#app.viewing`, which hides `#edit` and `#play` and turns the editor off; `reopen()` true → the shell opens it again at start, unless a link brings code), `loading(listen)` — what the mode downloads as it opens (bytes so far, of all), drawn by the shell as a hairline under the header (`#loadbar`) until it is all there, `ModePlayer`, `PlayerHost` (what a player may ask of the shell: `edit()`, back to the editor), `Backdrop`, `Sheet`/`SheetCard`. `src/modes/index.ts` — `MODES` registry. Each mode: `index.ts` (its `ModeDef`, in the main bundle) + `mode.ts` (its `ModeCode`, dynamic `import()` → own chunk).
-- `src/modes/<id>/` — one folder per mode: `index.ts` (its `ModeDef`) + `mode.ts` (its `ModeCode`) and what they use. Each mode's files are described in its own `CLAUDE.md`: [keymash](src/modes/keymash/CLAUDE.md), [petri](src/modes/petri/CLAUDE.md), [cookie](src/modes/cookie/CLAUDE.md), [mycelium](src/modes/mycelium/CLAUDE.md). A new mode gets one too.
-- `src/modes/<id>/sheet.ts` — `SHEET` (the cheat sheet behind the book button: a one-sentence intro + exactly 12 `SheetCard`s per mode — the grid in `card.css.ts` uses 2/3/4/6 columns so rows stay full, 6 × 2 on desktop — with snippet, short name — no explanations, the user wants it terse —, capture time `at`, camera `zoom`; one-line snippets only); pictures in `sheet/<card>.webp`, loaded via `import.meta.glob` (URLs; the files load lazily when the sheet opens). `src/modes/<id>/README.md` — the mode's language reference.
-- `src/lang/` — shared by every mode, pure and DOM-free: `lexer.ts` (syntax only: graphemes, words, numbers, runs, quotes, math; meaning is per mode), `keys.ts` (QWERTZ geometry), `rng.ts` (seeded hash + PRNG).
-- `src/engine/sound.ts` — the `Sound` vocabulary (`note`/`drum`/`sfx`/`dtmf`, instruments, sfx kinds); `src/engine/audio.ts` — the shared WebAudio engine (`play(Panned)`), speech, typing sounds, `registerBus` (a mode's own bus, so mute and stop reach it); `src/engine/sampler.ts` — `Sampler`, a sampled instrument (velocity layers, the pedal as a timeline, `cancel`, `hush`); `src/engine/room.ts` — `roomImpulse`, a made room. None knows any mode. Licensed samples (MYCELIUM_'s CC-BY piano) keep a `CREDITS.md` beside them, a line in README's License and the mode's `Sheet.credits` (a line under the cheat sheet's cards, so the credit ships in the app).
-- `src/engine/gl.ts` — WebGL2 programs for the modes that draw with it (COOKIE_, MYCELIUM_): `Program` (the constructor queues compile + link, `done()` asks the driver without waiting (KHR_parallel_shader_compile), `link()` takes the outcome, `relink()` both at once); a setter per active uniform picked by its GLSL type (scalars, vectors, matrices, arrays), `use(shared, own)` / `set(own)` take values by uniform name, a texture for a sampler (each sampler has its own unit, setting it binds there; texture units are shared by every program, so a draw sets its textures right before it); a program keeps its uniforms, so `use()` sets `shared` again only after `touched(shared)` says it was written (its textures at every use; a shared value a program overrides in `own` it must override at every use); a name in `own` the program's source doesn't declare throws, one the compiler dropped is skipped; `ShaderError` carries the log mapped to file:line. `src/engine/shaders.ts` — `shaders({ mode, files, head, programs, hot, url })`: a mode's shaders/index.ts hands over its files (eager `import.meta.glob` of `?raw`), the lines ahead of every stage, its `PROGRAMS` table (vertex, fragment, extra #defines) and its `import.meta.hot` / `import.meta.url`, and gets `sources()` and `await programs(gl, onSwap)`. A file pulls in what it uses with `#include "x.glsl"` (each piece once per stage), `#line` per file makes compile errors name file:line; all programs are queued at once and linked once the driver's threads are done (cold caches: MYCELIUM_ stalled the page ~570 ms, COOKIE_ ~150 ms; now at most 5 ms). In dev (the index ends with `if (import.meta.hot) import.meta.hot.accept()`) saving a shader file relinks the programs it changed in place, no page reload; a failing one keeps its old program and its error shows in Vite's overlay with the file's lines, grouped over the programs it broke; after a failed first build a save reloads the page.
-- `src/ui/budget.ts` — `PixelBudget`: watches the frame pace and steps a renderer down a ladder of pixel budgets (`LADDER`), never up on its own. Frames while the page is hidden or unfocused don't count; coming back (focus, or a gap of 500 ms between frames) returns to the last rung whose frames came fast enough and skips the next 30 frames' timing. `frame()` returns true when the budget changed either way. COOKIE_ sizes its scene target with it, KEYMASH_ and PETRI_ their canvas (starting unlimited).
-- `src/ui/follow.ts` — `CodeFollow`: keeps `#codeview` on what is being read. `show(span, by)` per highlight (`by` = line/thread); it only scrolls (native smooth scroll, once per move) when no line being read is in sight, so parallel lines don't pull the view back and forth. Every player with a code view uses it; `main.ts` empties `#codeview` when play stops or the mode changes. A mode with `codeview: false` (MYCELIUM_) has none: `#app.nocode` hides it and the stage takes the play pane.
-- `src/ui/share.ts` — `shareUrl(mode, code)` (a `?mode=&code=` link) and `shareLink()` (`navigator.share`, else the clipboard; call it straight from the click). `main.ts` `shareProgram()` backs the share play button and `PlayerHost.share()` (COOKIE_'s done panel).
-- `src/ui/icon.ts` — UI icons: `iconEl(name)` / `setIcon(el, name)`; `IconName` comes from `src/ui/icons/index.ts`, written by `bun scripts/ui-icons.ts` (the list of MingCute icons lives there; it downloads the SVGs from the Iconify API into `src/ui/icons/`, and measures each one's `INK` — the rows its drawing covers — in headless Chromium). Each SVG is imported with `?url` and drawn as a CSS `mask-image` over `currentColor` (`icon.css.ts`), so it is 1em and takes the text colour. `iconFillClip(name, fill)` clips an icon to the bottom `fill` of its drawing (the genome viewer's gauge). `km-button icon=`, `KmItem` `icon`, `KmSelect` `icon`, `toast(text, icon)`, the key bar's cursor keys use it. `iconCursor(name, color)` makes a CSS cursor of an icon (outlined, hotspot in the middle). `src/ui/storage.ts` — the shell's draft and save slots; `readJson` / `writeJson` for a mode's own data. `km-button variant="tool"` with an `active` attribute: a lab tool.
-- `src/ui/components/` — light-DOM custom elements (`km-button`, `km-mute`, `km-mode-icon`, `km-item`, `km-select`, `km-toast`, `km-drawer`, `km-card`), each registered with `customElements.define` + `HTMLElementTagNameMap`, re-exported from `index.ts`. The cheat sheet is a second `<km-drawer id="sheet">` filled with `KmCard.intro()` + `KmCard.grid(cards, onPick)`; a card is a button, `main.ts` `addLine()` appends its snippet as a new last line (no focus, so no phone keyboard) and the sheet stays open.
-- Fullscreen: `<km-button id="btn-full" variant="corner">` in `#stageWrap`; `stageOnly()` in `main.ts` toggles `#app.stageonly` (CSS in `global.css.ts` hides `#edit`, `#codeview`, `.playbtns`; the players refit via their ResizeObserver) and requests real fullscreen on `<html>` when `document.fullscreenEnabled`; `fullscreenchange` to none (Esc) clears the class.
-- `src/styles/theme.css.ts` — theme contract (`vars`, `layout`, `rgba()`); `global.css.ts` — shell styles (header grid areas: icon, logo, ver, status, sheet, mute). Each mode's `theme.css.ts` fills the contract via `createTheme`.
-- `scripts/sheet.ts` — starts a Vite dev server (config-less: vanilla-extract + version defines), opens `scripts/sheet/index.html` in Chromium, calls `window.shots()` (`scripts/sheet/shoot.ts`: replays each card through the real VM/`Renderer` or `Petri`/`MicroRenderer` in simulated time, `Math.random` seeded per card), writes the WebPs and rewrites the README table between `<!-- sheet:start … -->` / `<!-- sheet:end -->`. A new mode needs its own capture function in `SHOOT`.
-- `scripts/icons.ts` — renders `scripts/icon.svg` to the PNGs in `public/` (byte output differs between Chromium versions; don't commit re-renders of an unchanged icon). `scripts/ui-icons.ts` — the UI icon list + downloader (see `src/ui/icon.ts`). `scripts/checker-lint.ts` — oxlint + oxfmt report for the dev overlay.
-- `scripts/perf.ts` — MYCELIUM_ perf harness (real GPU, frame time, per-draw cost, overdraw, byte-identical scene pictures for `cmp`); how it works and its workflow: [src/modes/mycelium/CLAUDE.md](src/modes/mycelium/CLAUDE.md).
+- `index.html` — all markup: the edit section (header, editor, key bar, controls), the play section (stage, hud, log,
+  boot, codeview), the program and cheat-sheet drawers, toast. Header buttons in `.hbtns`: cheat sheet, `#btn-view`
+  (a mode's own view, hidden without one), mute; the status line is `.status`.
+- `src/main.ts` — the app shell: layout (phone vs. split view ≥820px), run/edit, hot-swap, drawers, cheat sheet, mode
+  switching. Holds `mode` (`ModeDef`) and `code` (its loaded `ModeCode`); `switchMode()` is async (the newest tap wins,
+  a failed load toasts and stays); the first mode is awaited (top-level await) before the UI wires up. `?mode=<id>&code=<text>` picks the first mode and, with `code`, opens stage-only
+  view waiting for RUN (sound and fullscreen need that tap); the parameters then leave the URL. `window.KEYMASH` is the
+  debug/browser-test handle.
+- `src/modes/types.ts` — `ModeDef` (eager: name, icon, tagline, theme, transition, `load()`) and `ModeCode` (lazy:
+  demos, keys, sheet, backdrop, status, `player(audio, host)`, drawer, `runHint`, `view`, `loading`), `ModePlayer`,
+  `PlayerHost` (what a player may ask of the shell), `Backdrop`, `Sheet` / `SheetCard` / `SheetCredit`. A `view`
+  (`ModeView`) opens over the whole app from the header button: the shell stops a running program first and sets
+  `#app.viewing`; `reopen()` opens it again at start unless a link brings code. `loading(listen)` reports a mode's
+  downloads, drawn as a hairline under the header (`#loadbar`). `src/modes/index.ts` — the `MODES` registry.
+- `src/modes/<id>/` — one folder per mode: `index.ts` (its `ModeDef`, in the main bundle) + `mode.ts` (its
+  `ModeCode`, a dynamic `import()`, its own chunk) and what they use, described in its own `CLAUDE.md`:
+  [keymash](src/modes/keymash/CLAUDE.md), [petri](src/modes/petri/CLAUDE.md), [cookie](src/modes/cookie/CLAUDE.md),
+  [mycelium](src/modes/mycelium/CLAUDE.md). A new mode gets one too. `README.md` is its language reference.
+- `src/modes/<id>/sheet.ts` — `SHEET`: a one-sentence intro, exactly 12 `SheetCard`s (the grid has 2/3/4/6 columns so
+  rows stay full) with a one-line snippet, a short name (terse, no explanations), capture time `at`, camera `zoom`;
+  optional `credits` (a line under the cards: what a licence asks to be credited). Pictures in `sheet/<card>.webp`,
+  loaded lazily via `import.meta.glob` URLs.
+- `src/lang/` — shared, pure and DOM-free: `lexer.ts` (syntax only: graphemes, words, numbers, runs, quotes, math;
+  meaning is per mode), `keys.ts` (QWERTZ geometry), `rng.ts` (seeded hash + PRNG).
+- `src/engine/` — knows no mode. `sound.ts` the `Sound` vocabulary; `audio.ts` the WebAudio engine (`play(Panned)`),
+  speech, typing sounds, `registerBus` (a mode's own bus, so mute and stop reach it); `sampler.ts` a sampled
+  instrument (velocity layers, the pedal as a timeline); `room.ts` a made room. Licensed samples (MYCELIUM_'s CC-BY
+  piano) keep a `CREDITS.md` beside them, a line in README's License and the mode's `Sheet.credits`, so the credit
+  ships in the app.
+- `src/engine/gl.ts` — WebGL2 programs (COOKIE_, MYCELIUM_): `Program` queues compile + link (`done()`, `link()`,
+  `relink()`); a setter per active uniform by its GLSL type; `use(shared, own)` / `set(own)` by uniform name. Texture
+  units are shared by every program, so a draw sets its textures right before it. A program keeps its uniforms:
+  `use()` sets `shared` again only after `touched(shared)`, so a shared value a program overrides in `own` it must
+  override at every use. A name in `own` the source doesn't declare throws; `ShaderError` maps the log to file:line.
+- `src/engine/shaders.ts` — `shaders({ mode, files, head, programs, hot, url })`: a mode's `shaders/index.ts` hands
+  over its files (eager `import.meta.glob` of `?raw`), the lines ahead of every stage, its `PROGRAMS` table, its
+  `import.meta.hot` / `url`, and gets `sources()` and `await programs(gl, onSwap)`. `#include "x.glsl"` (each piece
+  once per stage), `#line` per file. All programs are queued at once and linked when the driver's threads are done,
+  so compiling never stalls the page. In dev, saving a shader relinks what it changed in place (the index ends with
+  `if (import.meta.hot) import.meta.hot.accept()`); a failing one keeps its old program and shows in Vite's overlay.
+- `src/ui/budget.ts` — `PixelBudget`: steps a renderer down a ladder of pixel budgets (`LADDER`) as frames come
+  slowly, never up on its own; hidden or unfocused frames don't count, coming back returns to the last good rung.
+  `frame()` is true when the budget changed. COOKIE_ and MYCELIUM_ size their scene target with it, KEYMASH_ and
+  PETRI_ their canvas.
+- `src/ui/follow.ts` — `CodeFollow`: keeps `#codeview` on what is being read, scrolling only when no line being read
+  is in sight. A mode with `codeview: false` (MYCELIUM_) has none: `#app.nocode` gives the stage the play pane.
+- `src/ui/share.ts` — `shareUrl(mode, code)` and `shareLink()` (`navigator.share`, else the clipboard; call it
+  straight from the click), behind the share button and `PlayerHost.share()`.
+- `src/ui/icon.ts` — `iconEl(name)` / `setIcon(el, name)`, `iconFillClip`, `iconCursor`; each MingCute SVG drawn as a
+  CSS mask over `currentColor` (1em, the text colour). `IconName` and the SVGs come from `bun scripts/ui-icons.ts`
+  (its `ICONS` list; it also measures each icon's `INK`). `src/ui/storage.ts` — draft and save slots; `readJson` /
+  `writeJson` for a mode's own data.
+- `src/ui/components/` — light-DOM custom elements (`km-button`, `km-mute`, `km-mode-icon`, `km-item`, `km-select`,
+  `km-toast`, `km-drawer`, `km-card`), each registered with `customElements.define` + `HTMLElementTagNameMap`
+  (`km-button variant="tool"` with `active`: a lab tool). The
+  cheat sheet is `<km-drawer id="sheet">` filled with `KmCard.intro()`, `KmCard.grid(cards, onPick)` and
+  `KmCard.credits()`; a card's snippet becomes a new last line (`addLine()`, no focus, so no phone keyboard).
+- Fullscreen: `#btn-full` in `#stageWrap`; `stageOnly()` toggles `#app.stageonly` (hides `#edit`, `#codeview`,
+  `.playbtns`) and asks for real fullscreen where `document.fullscreenEnabled`; Esc clears it.
+- `src/styles/theme.css.ts` — the theme contract (`vars`, `layout`, `rgba()`); `global.css.ts` — shell styles. Each
+  mode's `theme.css.ts` fills the contract via `createTheme`.
+- `scripts/sheet.ts` — a config-less Vite server and Chromium: `window.shots()` (`scripts/sheet/shoot.ts`) replays each
+  card through the mode's real renderer in simulated time, `Math.random` seeded per card, writes the WebPs and the
+  README table between `<!-- sheet:start … -->` / `<!-- sheet:end -->`. A new mode needs its capture function in
+  `SHOOT`.
+- `scripts/icons.ts` — `scripts/icon.svg` → the PNGs in `public/` (bytes differ between Chromium versions: don't
+  commit re-renders of an unchanged icon). `scripts/ui-icons.ts` — the UI icons. `scripts/checker-lint.ts` — oxlint +
+  oxfmt for the dev overlay.
+- `scripts/perf.ts` — MYCELIUM_'s perf harness on the real GPU; its workflow:
+  [src/modes/mycelium/CLAUDE.md](src/modes/mycelium/CLAUDE.md).
 
 ## Conventions
 
