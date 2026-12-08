@@ -185,7 +185,7 @@ The whole text seeds the ground. The same text always gives the same ground; any
   mushroom breaks the moss, then a quiet flow into it. Where no mushroom comes up (the season, a trunk's foot in the
   way), the cord fades out about 20 cm under the moss and its fine threads don't show: nothing there looks as if it
   were about to fruit. The net grows for about 34–48 s; how much of it
-  has grown, and whether it has fruited, is what tells the forest when to move on (integration.md §9).
+  has grown, and whether it has fruited, is what tells the forest when to move on.
 - **The undergrowth** (mycelium/15-undergrowth): clumps out of the moss every 75–170 cm along the floor (now and then
   a bare stretch), each of one kind and 1–6 plants, the biggest in its middle, smaller ones around it: a fern brake
   (bracken, single fronds, an unrolling fiddlehead, wood sorrel), grasses and rushes with a horsetail, the shrubs

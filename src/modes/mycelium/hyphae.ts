@@ -9,7 +9,7 @@
 // into one (anastomosis: what turns threads into a net). Between neighbouring trees two cords grow toward each other
 // from facing root tips until they meet: the links of the wood wide web, along which the bigger tree feeds the
 // smaller. Where a sheathed tip lies shallow, a strand rises from it to just under the moss: where the net comes up,
-// and mushrooms will (integration.md F2). The net's shape is grown first, its time after: every point carries the
+// and its mushrooms come up. The net's shape is grown first, its time after: every point carries the
 // second the spread from the spores reaches it, so the net grows out from where they landed and fruits only once it
 // has, and how much of it has grown is a function of its slice's age (coverage).
 import { ROOT_STRIDE } from './roots';
@@ -839,7 +839,7 @@ function spreading(count: number, edges: readonly number[]): (seeds: readonly nu
     // a bucket queue (Dial's): each entry (node, second) in the bucket of its SLOT of seconds, buckets round a ring as
     // long as the longest edge and the seeds' span, so no two pending seconds share one; a bucket's entries come out
     // in any order, and a node reached sooner within it is taken again, so the seconds are exact. An entry later than
-    // its node's best is stale and skipped. A binary heap's sifting took readGround past its budget (integration.md §7)
+    // its node's best is stale and skipped. A binary heap's sifting took readGround past its 20 ms budget
     let [first, latest] = [Infinity, 0];
     for (let k = 1; k < seeds.length; k += 2) [first, latest] = [Math.min(first, seeds[k]!), Math.max(latest, seeds[k]!)];
     const ring = Math.ceil((longest + latest - Math.min(first, latest)) / SLOT) + 2;
@@ -941,7 +941,7 @@ function soften(rows: Float64Array): Float64Array {
 }
 
 /** how much of the net has grown by `age` seconds of its slice, 0 … 1 (its points born by then): what decides when
- * the forest moves on (integration.md §9) */
+ * the forest moves on */
 export function coverage(h: Hyphae, age: number): number {
   const b = h.births;
   if (!b.length) return 1;

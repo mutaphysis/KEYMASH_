@@ -1,4 +1,4 @@
-// The camera's story through one slice of forest (user, 2 Dec: INTEGRATION.md A11): where the director looks while the
+// The camera's story through one slice of forest: where the director looks while the
 // slice grows, until a hand moves the camera or the journey to the next slice starts. Pure and DOM-free: the shots come
 // from the slice's own data, each a place, a zoom and how far the view stands over it; the director (director.ts)
 // follows them on a spring, so a new shot is never a cut.

@@ -1,9 +1,7 @@
 # MYCELIUM_ — notes for working on the mode
 
 Under construction: the whole text → a photographic forest floor seen from the side. How it reads and draws:
-`README.md` here; the plan for porting the feature branches and its working queue: `INTEGRATION.md`; what a review
-found still to fix or simplify (bugs, render engine, shaders, animation, layers, readers): `improvements.md`. Shared
-conventions: the root `CLAUDE.md`.
+`README.md` here. Shared conventions: the root `CLAUDE.md`.
 
 Its words are `lexicon.ts`'s (time of day, weather, season); the cheat sheet (`sheet.ts`, 12 cards rendered by
 `bun scripts/sheet.ts`: `mycelium` in scripts/sheet/shoot.ts, one renderer for all cards, the text's climate held by
@@ -381,7 +379,7 @@ wind.ts (CPU) or wind.glsl (GPU), never a wind of its own.
   (`JOURNEY`, an edit's quicker `EDIT_JOURNEY`), picked once when it departs. `travelling`
   while not growing: the player ignores input then. Pure: `Forest` (the renderer) and `Load` (the player) are
   interfaces, `test/director.test.ts` drives it with fakes.
-- `story.ts` — `Story`: the camera's story through one slice (user, 2 Dec, INTEGRATION.md A11), pure, from
+- `story.ts` — `Story`: the camera's story through one slice, pure, from
   `sightsOf(g)` (the net, the mushrooms, the plants, the floor): `at(age)` → `Shot` (name, x, y, zoom, `lift` of the
   view's height over y), asked frame by frame. `follow` (`FOLLOW` s: from the net's first point, the newest threads
   within `FOLLOW_R` of where it looks, `FOLLOW_ZOOM`) → `net` (the grown net's middle, `NET_ZOOM`, `NET_DEEPEN`

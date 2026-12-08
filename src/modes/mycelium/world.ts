@@ -3,8 +3,7 @@
 // (through the soil and the surface registries, or another feature's data), so features build on each other instead
 // of each being handed a few arrays and ignoring the rest. Pure and DOM-free.
 //
-// Contract (integration.md, section 5.1). Phase 0 implemented it with the features main has (buried, trees, crown,
-// climate); every later feature is one more Feature in FEATURES (the far woods were the first). A world is one slice
+// A new feature is one more Feature in FEATURES. A world is one slice
 // of the text's forest: the session moves on to further slices, each another forest, while the climate goes on
 // across them.
 //

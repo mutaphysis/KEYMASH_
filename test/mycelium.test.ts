@@ -112,7 +112,7 @@ test('trees fill the world, neighbours differ, and the canopy fits the shaders: 
 });
 
 // a timing check: only meaningful on a known machine, CI runners are shared and slower
-test.skipIf(!!process.env.CI)('readGround stays within its budget: 20 ms a text (integration.md §7)', () => {
+test.skipIf(!!process.env.CI)('readGround stays within its budget: 20 ms a text', () => {
   const texts = Array.from({ length: 40 }, (_, i) => `grove ${i} ${'y'.repeat(i % 50)}`);
   for (const t of texts) readGround(t);
   const t0 = performance.now();

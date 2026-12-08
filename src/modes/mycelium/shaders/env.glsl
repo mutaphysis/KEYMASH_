@@ -20,7 +20,7 @@ uniform float uPack;            // how deep snow lies, 0 none … 1 a full pack
 uniform float uSunStrength;     // 0 overcast … 1 a clear day: how bright sun flecks get (flecks()), the sky's glow
 uniform vec2 uSunDir;           // where the key light comes from, a unit vector toward it (up and left in the
                                 // afternoon): the sky's glow sits there (sky.glsl), the flecks lean with it; the
-                                // shade map half as far (slice.ts shadeSlant). One sun: integration.md, 5.3
+                                // shade map half as far (slice.ts shadeSlant). One sun
 uniform float uFog;             // ground fog, 0 none … 1 thick (the morning's mist too): the far floors' mist
 
 #include "fleck.glsl"

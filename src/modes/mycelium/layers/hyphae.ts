@@ -1,6 +1,6 @@
 // The mycelium (hyphae.ts) at the `soil.fungi` anchor, over the roots it sheathes: a ribbon per strand (ribbon.ts),
 // as wide as its thread and glow, growing in by the time each point grows at on its slice's clock. It reports how
-// much of the net has grown ('hyphae.coverage'): what decides when the forest moves on (integration.md §9). Where the
+// much of the net has grown ('hyphae.coverage'): what decides when the forest moves on. Where the
 // net comes up and fruits, light builds up along the cord toward the moment its mushroom comes up (uFruit: when, per
 // rise, from the slice's mushrooms).
 import type { RGB } from '../climate';

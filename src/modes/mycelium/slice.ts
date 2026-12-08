@@ -79,7 +79,7 @@ const FLOOR_TILES = [0, SHADE_FLOOR2] as const;
  * of a tile across and down (shaders/shademap.glsl) */
 export const SHADE_RECT = [WORLD.x0, WORLD.bottom, 1 / (SHADE_W * SHADE_TEXEL), 1 / (SHADE_H * SHADE_TEXEL)];
 export const SHADE_GRID = [SHADE_COLS, SHADE_ROWS, 0.5 / SHADE_W, 0.5 / SHADE_H];
-/** the canopy's shade leans with the sun (one sun: integration.md F6), half as far: SHADE_SLANT (right per unit down,
+/** the canopy's shade leans with the sun (one sun), half as far: SHADE_SLANT (right per unit down,
  * light from the upper left) under the calm afternoon's sun, SHADE_LEAN of how far the sun stands off that, so dawn
  * and dusk don't smear it into long bands (user, 2 Dec). A slice bakes the trunks' and pieces' layers again once its
  * lean is RESHADE off the sun's; the floor's (what the fog, the hill, the floor, the plants and the falling leaves are

@@ -16,7 +16,7 @@
 //   has room for one kind of fall at a time (Climate.rain, Climate.snow).
 // - Fog and clear: a fog word beats clear, since "clear" and "klar" say "obviously" far more often than they describe
 //   the sky ("alles klar"). Morning alone brings fog (20) unless clear, sun or noon is named.
-// - Seasons: a season word sets the season (it is random per text otherwise; integration.md, section 8); snow, cold
+// - Seasons: a season word sets the season (it is random per text otherwise); snow, cold
 //   and winter weather bring winter (17), and so does Christmas (its carols play while the year is in winter). Several seasons named: the one named most often, a tie goes to the later
 //   one in the year. Spring has no crown of its own: it reads as fresh summer green.
 //

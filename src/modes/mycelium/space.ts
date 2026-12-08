@@ -3,9 +3,8 @@
 // later readers ask. Everything in the soil is floor-relative: x in the world, depth below the floor at that x (so it
 // rides along when the floor eases). Pure and DOM-free.
 //
-// Contract (integration.md, section 5.2). Phase 0: stones and treasure (buried.ts) are the soil's first claims, the
-// trunks' feet the floor's, the front trunks' bark its first walks; pools, roots, tunnels, burrows, hyphae, logs,
-// plants, molehills… come with their features.
+// Stones and treasure (buried.ts) are the soil's first claims, then the roots and the mycelium; the trunks' feet are
+// the floor's first claims, the front trunks' bark its first walks.
 //
 // Nothing here reads ground.ts's values at the top level: ground.ts reads the world (world.ts), which makes this.
 import { heightAt, mossAt, SOIL_TILE, STRIP_H, STRIP_LIFT, STRIP_MOSS, WORLD } from './ground';

@@ -1,4 +1,4 @@
-// The forest moves on (integration.md §9): the director watches the slice shown grow, and once its mycelium has
+// The forest moves on: the director watches the slice shown grow, and once its mycelium has
 // filled the soil and stood a while, flies on to the next slice of the text's forest; an edited text goes the same
 // way, to its own forest. What it flies to stood there all along: every far row is a forest still to come (far.ts),
 // the front one the next, and the next slice stands on it (world.ts Stand: its trees on its terrain; the text gives
