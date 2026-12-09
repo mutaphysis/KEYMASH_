@@ -18,7 +18,7 @@ import { CROWN_OPAQUE, CROWN_PIECES, fleckLight, fleckShare, treeSeason } from '
 import { TREES_MAX, TREE_SCALE } from './trees';
 import { WORLD } from './ground';
 import type { Ground } from './ground';
-import { FLECKS, partOf } from './world';
+import { FLECKS, partOf, trunksOf } from './world';
 import { Story, sightsOf } from './story';
 import { CALM, weathered } from './climate';
 import type { ClimateNow, RGB } from './climate';
@@ -29,7 +29,7 @@ import type { GL, Program } from '../../engine/gl';
 import type { Programs } from './shaders';
 import { ANCHORS, TREE_ANCHORS, edges, freeMesh, isTreeAnchor } from './layer';
 import type { Anchor, Clock, DrawCtx, FrameCtx, Layer, LayerKind, PianoLight, RGBA, Shared, View, WireMaterial } from './layer';
-import { HAZE, SHADE_TRUNK, TREE_STRIDE, TREE_VERTS, TrunkLayer, treeAt } from './layers/trunks';
+import { HAZE, SHADE_TRUNK, TREE_STRIDE, TREE_VERTS, TrunkKind, TrunkLayer, treeAt } from './layers/trunks';
 import { gain, meanColor } from './layers/picture';
 
 const WIRE_CROWN: RGBA = [1, 0.45, 0.35, 0.85];
@@ -170,6 +170,9 @@ export interface Stage {
   lost: boolean;
   /** the kinds of layers not drawn, by id, and 'canopy' (the debug menu's; empty, everything is) */
   readonly hidden: ReadonlySet<string>;
+  /** a texture drawn with once where no one sees it (render.ts): Safari readies a texture for the GPU at its first
+   * draw, a frame's share for a trunk's picture, so a slice built ahead does that a texture a step */
+  touch(tex: WebGLTexture): void;
 }
 
 /** the canopy's pictures, shared by every slice: per kind of leaves (trees.ts: LEAVES) its canopy strip and leaf
@@ -350,9 +353,17 @@ export class Slice {
   private ctx: DrawCtx | null = null;
   private fctx: FrameCtx | null = null;
 
+  /** a slice made `later` (prepare): what is left of its build, a step at a time; null once built */
+  private pending: Iterator<void> | null = null;
+  /** the trunks it holds itself while it is built ahead: their textures uploaded a step each, released at dispose */
+  private preheld: number[] = [];
+
+  /** `later`: nothing built yet, step() builds it a piece at a time (the renderer's prepare, while another forest
+   * plays), finish() the rest at once */
   constructor(
     private stage: Stage,
     g: Ground,
+    later = false,
   ) {
     this.clock = { time: 0, dt: 0, age: 0, gentle: stage.gentle };
     this.shown = g;
@@ -369,8 +380,68 @@ export class Slice {
         if (!this.painted.includes(l)) this.painted.push(l);
       });
     }
-    if (!stage.lost) this.setup(stage.gl);
-    this.build(g);
+    if (later) this.pending = this.steps(g);
+    else {
+      if (!stage.lost) this.setup(stage.gl);
+      this.build(g);
+    }
+  }
+
+  /** whether a slice made later is built */
+  get built(): boolean {
+    return !this.pending;
+  }
+
+  /** builds on until `budget` ms have gone (at least a step); true once built */
+  step(budget: number): boolean {
+    const t = performance.now();
+    while (this.pending) {
+      if (this.pending.next().done) this.pending = null;
+      else if (performance.now() - t >= budget) break;
+    }
+    return !this.pending;
+  }
+
+  /** the rest of its build, now */
+  finish(): void {
+    this.step(Infinity);
+  }
+
+  /** setup() and build(), cut where a frame can pause: each new trunk's textures (an upload and its mipmaps, 3–8 ms
+   * each), each layer's setup and build, the canopy, the shade */
+  private *steps(g: Ground): Generator<void> {
+    const trunks = this.stage.kinds.find((k) => k instanceof TrunkKind);
+    if (trunks)
+      for (const i of new Set(trunksOf(g))) {
+        trunks.hold(this.live(), i);
+        this.preheld.push(i);
+        yield;
+        if (this.stage.lost) continue;
+        const { picture, relief } = trunks.textures(i);
+        this.stage.touch(picture);
+        yield;
+        this.stage.touch(relief);
+        yield;
+      }
+    let gl = this.live();
+    if (gl) {
+      for (const l of this.layers) {
+        l.setup(gl);
+        yield;
+      }
+      this.setupOwn(gl);
+      yield;
+    }
+    for (const l of this.layers) {
+      // a context lost meanwhile: its GL objects are gone, the renderer rebuilds what it shows when it comes back
+      gl = this.live();
+      l.build(g, gl);
+      yield;
+    }
+    this.buildCrown(g, this.live());
+    yield;
+    this.assignSlots();
+    this.bakeShade();
   }
 
   /** the ground it shows */
@@ -391,6 +462,11 @@ export class Slice {
   /** its layers' GL objects, the canopy's buffers and the shade map; again after a lost context */
   setup(gl: GL): void {
     for (const l of this.layers) l.setup(gl);
+    this.setupOwn(gl);
+  }
+
+  /** the canopy's buffers and the shade map */
+  private setupOwn(gl: GL): void {
     // the canopy: pos xy, uv, piece; per piece a ribbon (an inner, an opaque edge's and an outer vertex per column)
     // and a fan from high above to the ribbon's inner edge. The topology is fixed, build() moves the vertices; piece
     // p's indices follow piece p - 1's, its body's (fan and inner band) before its fringe's (outer band)
@@ -435,6 +511,10 @@ export class Slice {
   /** its GL objects, and what it held of its kinds' (the trunks it stands) */
   dispose(): void {
     const gl = this.live();
+    this.pending = null;
+    const trunks = this.stage.kinds.find((k) => k instanceof TrunkKind);
+    for (const i of this.preheld) trunks?.release(gl, i);
+    this.preheld = [];
     for (const l of this.layers) l.dispose(gl);
     freeMesh(gl, this.crownVbo, this.crownVao, this.wireCrownVao);
     if (!gl) return;

@@ -62,8 +62,9 @@ Readers (pure):
 
 The picture:
 - `render.ts` — `ForestRenderer`: camera, budget, targets, programs (hot relink), layer kinds, the one `ClimateNow`,
-  `slices` (`setGround`, `addSlice`, `dropSlice`, `stand`), post, wireframe.
-- `slice.ts` — `Slice`: one ground's layers, the canopy and its shade map (`bakeShade`, `LeanPair`), depth slots,
+  `slices` (`setGround`, `addSlice`, `dropSlice`, `stand`, `prepare`: the slice the next journey adds, built a few ms
+  a frame while the forest grows, its new trunk textures `touch`ed a step each), `warm`, post, wireframe.
+- `slice.ts` — `Slice` (made `later`, it builds a step at a time: `step`, `finish`): one ground's layers, the canopy and its shade map (`bakeShade`, `LeanPair`), depth slots,
   clock, `metrics` (`'hyphae.coverage'`, `'growth.fruit'`), `view`, `draw(…, part)`, `drawJourney`, `story`.
 - `layer.ts` — `ANCHORS`, `Shared`, `DrawCtx` (`at`, `leaves`), `LayerKind`, `Layer` (`setup`, `build`, `prepare`,
   `frame`, `draw`, `journey`, `wire`, `dispose`). `gl.ts` — meshes, `vao`, `ribbonMesh`, targets.

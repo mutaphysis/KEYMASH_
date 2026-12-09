@@ -34,7 +34,7 @@ import type { Ground } from './ground';
 import { FAR, partOf } from './world';
 import type { Stand } from './world';
 import { FAR_FRONT, ahead, frontOf, onward, settled as settledWoods } from './far';
-import type { FarRow } from './far';
+import type { FarRow, FarWoods } from './far';
 import { forestRow } from './layers/far';
 import {
   AIR,
@@ -102,6 +102,15 @@ const WARM: readonly ClimateChange[] = [
 /** a warm forest's frames before it is drawn (seconds each): what eases in or falls has come by then */
 const WARM_STEPS = 6;
 const WARM_DT = 0.25;
+/** ms a frame may spend building the slice a journey will add (prepare): a step at least, and a step can be a trunk's
+ * upload (3–8 ms), so a frame stays well inside 16.7 ms */
+const PREPARE_MS = 3;
+/** frames from a prepared slice's build to making the target its journey fades it in with (made on the journey's
+ * way, it cost a frame); its layers step on meanwhile, the falling leaves' prewarm a few ms a frame */
+const PREPARE_AT = 120;
+/** seconds the fade target (a journey's) stays unused before it is freed: a journey fades now and then, not every
+ * frame, and making it again cost a frame each time */
+const ASIDE_KEEP = 5;
 
 /** what the debug menu (debug.ts) changes: the climate's state over the text's, the simulation's rates (null: the
  * forest's own, CLIMATE_RATES), the wind's breeze and gusts scaled, the kinds of layers not drawn (by id; 'canopy' the canopy) */
@@ -145,6 +154,10 @@ export class ForestRenderer {
   /** the scene target, and one for a slice laid over the others with an opacity */
   private scene: Target | null = null;
   private aside: Target | null = null;
+  /** seconds since the fade target was last drawn into */
+  private asideIdle = 0;
+  /** a pixel to draw into where no one sees it (touch) */
+  private dot: Target | null = null;
   /** seconds drawn so far: every slice's clock.time */
   private time = 0;
   /** setups counts setup() calls, so a context lost and restored while the programs compiled keeps the newer ones */
@@ -252,6 +265,9 @@ export class ForestRenderer {
   private text: Climate | null = null;
   /** warm() has drawn in this context: its pipelines stand */
   private warmed = false;
+  /** the slice the next journey will add (prepare): its ground, the slice it follows and that one's far woods then,
+   * built a step a frame; addSlice takes it if they still match */
+  private coming: { g: Ground; from: Slice; woods: FarWoods | null; slice: Slice; frames: number } | null = null;
 
   constructor(cv: HTMLCanvasElement) {
     this.cv = cv;
@@ -271,12 +287,14 @@ export class ForestRenderer {
       empty: null,
       lost: false,
       hidden: this.debug.hidden,
+      touch: (tex) => this.touch(tex),
     };
     cv.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       if (this.stage) this.stage.lost = true;
       this.uploaded = false;
-      this.scene = this.aside = null;
+      this.drop();
+      this.scene = this.aside = this.dot = null;
     });
     cv.addEventListener('webglcontextrestored', () => {
       const s = this.stage!;
@@ -331,6 +349,7 @@ export class ForestRenderer {
   /** a new ground (its trunks added already) shown alone, in place of every slice, the climate settled at its text's:
    * the start. Later forests come through the director (addSlice, dropSlice) */
   setGround(g: Ground): void {
+    this.drop();
     const s = this.addSlice(g);
     if (!s) return;
     for (const o of this.slices.filter((o) => o !== s)) this.dropSlice(o);
@@ -443,11 +462,55 @@ export class ForestRenderer {
    * a step (far.ts); its own far woods give only their back row. Null without WebGL2 */
   addSlice(g: Ground, from?: Slice): Slice | null {
     if (!this.stage) return null;
-    if (from?.far.woods) g = { ...g, parts: new Map(g.parts).set(FAR.id, onward(from.far.woods, partOf(g, FAR))) };
-    const s = new Slice(this.stage, g);
+    const c = this.coming;
+    let s: Slice;
+    if (c && c.g === g && c.from === from && c.woods === from.far.woods && !this.stage.lost) {
+      // prepared while the forest grew: what is left of it now
+      this.coming = null;
+      s = c.slice;
+      s.finish();
+    } else {
+      this.drop();
+      s = new Slice(this.stage, onwardOf(g, from));
+    }
     this.slices.push(s);
     this.current = s;
     return s;
+  }
+
+  /** the slice addSlice(g, from) will add, built from now on a few ms a frame (PREPARE_MS), so the journey that adds
+   * it doesn't stop the stage for its meshes, uploads and shade (34 ms in Safari at once). Another one asked for
+   * replaces it */
+  prepare(g: Ground, from: Slice): void {
+    const c = this.coming;
+    if (!this.stage || this.stage.lost || (c && c.g === g && c.from === from && c.woods === from.far.woods)) return;
+    this.drop();
+    this.coming = { g, from, woods: from.far.woods, slice: new Slice(this.stage, onwardOf(g, from), true), frames: 0 };
+  }
+
+  /** `tex` sampled once into a pixel of its own, with the fade's program and blending (their pipeline built by warm()):
+   * the GPU readies it now, not at the frame that first shows it (Stage.touch) */
+  private touch(tex: WebGLTexture): void {
+    const s = this.stage;
+    if (!s?.p || s.lost) return;
+    const gl = s.gl;
+    const dot = (this.dot ??= target(gl, 1, 1));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dot.fbo);
+    gl.viewport(0, 0, 1, 1);
+    gl.disable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    s.p.fade.use(null, { uScene: tex, uOpacity: 1 });
+    gl.bindVertexArray(s.empty);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindVertexArray(null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  /** the prepared slice, unused */
+  private drop(): void {
+    this.coming?.slice.dispose();
+    this.coming = null;
   }
 
   /** ground g's forest (an edit's) in slice s's front far row from now on: what a journey flies to (far.ts ahead) */
@@ -502,6 +565,7 @@ export class ForestRenderer {
 
   /** slice s is gone: its GL objects, the trunks only it stood */
   dropSlice(s: Slice): void {
+    if (this.coming?.from === s) this.drop();
     const i = this.slices.indexOf(s);
     if (i < 0) return;
     this.slices.splice(i, 1);
@@ -665,7 +729,8 @@ export class ForestRenderer {
       const shown = Math.max(0, ...this.slices.map((sl) => Math.min(1, sl.view.opacity)));
       if (shown < 1) current.drawJourney(b, climate, t, 1 - shown);
     }
-    if (!aside && this.aside) {
+    this.asideIdle = aside || this.coming ? 0 : this.asideIdle + dt;
+    if (this.aside && !this.coming && this.asideIdle > ASIDE_KEEP) {
       freeTarget(gl, this.aside);
       this.aside = null;
     }
@@ -685,6 +750,15 @@ export class ForestRenderer {
     gl.bindVertexArray(s.empty);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (this.wire) this.drawWire(s, climate);
+    // after the frame's draws: the next journey's slice a step on; once built, its layers step with it, and the
+    // target its journey fades it in is made. (Drawing it once out of sight, to ready its meshes, cost Safari a frame
+    // and spared the journey none.)
+    const c = this.coming;
+    if (c && !c.slice.built) c.slice.step(PREPARE_MS);
+    else if (c) {
+      c.slice.frame(this.time, 0, climate);
+      if (++c.frames === PREPARE_AT) this.aside = this.sized(gl, this.aside);
+    }
     gl.bindVertexArray(null);
   }
 
@@ -709,4 +783,10 @@ export class ForestRenderer {
     for (const sl of this.slices) sl.wire(this.base, climate);
     gl.disable(gl.BLEND);
   }
+}
+
+/** ground `g` as a slice following `from` stands it: `from`'s far woods taken over `onward` (they will stand so once
+ * the journey has flown a step, far.ts), its own giving only their back row */
+function onwardOf(g: Ground, from?: Slice): Ground {
+  return from?.far.woods ? { ...g, parts: new Map(g.parts).set(FAR.id, onward(from.far.woods, partOf(g, FAR))) } : g;
 }

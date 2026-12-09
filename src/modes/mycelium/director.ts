@@ -141,6 +141,8 @@ export interface Forest<S extends Shown> {
   current: S | null;
   passYear(seasons: number): void;
   addSlice(g: Ground, from: S): S | null;
+  /** addSlice(g, from) is coming: what it will add can be built ahead, a little a frame */
+  prepare?(g: Ground, from: S): void;
   dropSlice(s: S): void;
   stand(s: S): Stand | null;
   preview(s: S, g: Ground): void;
@@ -486,6 +488,8 @@ export class Director<S extends Shown> {
           this.front = n;
         }
       }
+      // it stands in the front row: the slice the journey will add is built from now on, while this one grows
+      if (this.front === n) f.prepare?.(n.ground, cur);
     } else this.mist = Math.max(0, this.mist - step);
     f.mist(cur, FAR_FRONT, this.mist);
     // the story's finale its time, while it has the camera (not with reduced motion, not once a hand has it)
