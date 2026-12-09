@@ -6,6 +6,9 @@
 // and every time printed is its), the frames still drawn and timed in real time; up to 6 at 60 Hz (a frame's dt
 // is capped at 0.1 s). --journey-at s: on to the next slice at s (the director's moveOn, the dev Space key), with no
 // wait for the net: what the journey costs when nothing could be prepared ahead.
+// The pixel budget is pinned where it starts, so a measurement keeps one resolution; a shadow budget reports where
+// the real one would have stepped (--free-budget lets it). Every frame over 1.5 × the median is listed: at 60 Hz a
+// single dropped frame is a 33 ms interval.
 // --calls: times the renderer's slice work (adding and dropping slices, a slice's setup, build, canopy, shade, each
 // layer's setup and build, and the trunks' uploads) and lists every call of 1 ms or more
 // --gl: logs what the GL context does for the first time in each frame (a program or texture first drawn with, an
@@ -34,6 +37,7 @@ const { values: a } = parseArgs({
     gl: { type: 'boolean', default: false },
     calls: { type: 'boolean', default: false },
     speed: { type: 'string', default: '1' },
+    'free-budget': { type: 'boolean', default: false },
     'journey-at': { type: 'string' },
     out: { type: 'string' },
   },
@@ -124,7 +128,7 @@ async function safari(): Promise<Driver> {
 }
 
 /** in the page: starts the run if the click didn't, then records every frame of the player's loop */
-function record(speed: number, journeyAt: number): void {
+function record(speed: number, journeyAt: number, pin: boolean): void {
   const w = window as any;
   const rec: any = (w.__rec = { frames: [], loads: [], t0: 0 });
   if (!w.KEYMASH.state.playing) w.KEYMASH.run();
@@ -136,6 +140,16 @@ function record(speed: number, journeyAt: number): void {
     warm.apply(p.r, args);
     rec.warm = performance.now() - t;
   };
+  // the budget pinned: a shadow of it hears every frame and tells where the real one would have stepped
+  if (pin) {
+    const b = p.r.budget;
+    const shadow = new b.constructor();
+    rec.steps = [];
+    b.frame = (dt: number) => {
+      if (shadow.frame(dt)) rec.steps.push([rec.frames.length, shadow.pixels]);
+      return false;
+    };
+  }
   // the player's frame: its CPU cost (director + renderer + sound), wrapped once the run's loop is bound
   const loop = p.loop;
   // story time: the frame's time as the player sees it (sped up by `speed` from the first frame on)
@@ -306,7 +320,7 @@ try {
   await d.open(server.resolvedUrls!.local[0] + '?mode=mycelium&code=' + encodeURIComponent(a.text!));
   await until(d, `'KEYMASH' in window`, 60000);
   await d.click();
-  await d.eval(`(${record.toString()})(${speed}, ${journeyAt})`);
+  await d.eval(`(${record.toString()})(${speed}, ${journeyAt}, ${!a['free-budget']})`);
   if (a.gl) await d.eval(`(${watchGl.toString()})()`);
   if (a.calls) await d.eval(`(${watchCalls.toString()})()`);
   await until(d, `window.__rec.t0 > 0`, 60000).catch(async (e) => {
@@ -335,10 +349,10 @@ try {
   if (rec.warm !== undefined) console.log(`warm-up at the start: ${rec.warm.toFixed(1)} ms`);
   console.log('loads:', JSON.stringify(rec.loads.map((l: any) => ({ ...l, t: +l.t.toFixed(2), sync: l.sync && +l.sync.toFixed(1) }))));
   const med = Number(q(0.5));
-  console.log(`frames over ${(2 * med).toFixed(0)} ms (t s, interval ms, player cpu ms, shot):`);
+  console.log(`frames over ${(1.5 * med).toFixed(0)} ms, dropped ones (t s, interval ms, player cpu ms, shot):`);
   const gl: [number, string][] = rec.gl ?? [];
   for (const [i, f] of iv.entries()) {
-    if (f.dt <= 2 * med) continue;
+    if (f.dt <= 1.5 * med) continue;
     console.log(`  ${f.t.toFixed(2)}  ${f.dt.toFixed(1)}  ${f.cpu.toFixed(1)}  ${f.shot}`);
     // frames[i + 1] ends this interval: what the frames just before it asked of the GPU
     const near = gl.filter(([n]) => n >= i - 2 && n <= i + 1);
@@ -346,6 +360,8 @@ try {
     for (const [n, what] of near) counts.set(`frame ${n - i - 1}: ${what}`, (counts.get(`frame ${n - i - 1}: ${what}`) ?? 0) + 1);
     for (const [k, c] of counts) console.log(`      ${k}${c > 1 ? ` ×${c}` : ''}`);
   }
+  for (const [n, px] of (rec.steps ?? []) as [number, number][])
+    console.log(`budget pinned; it would have stepped to ${px} px at ${frames[Math.min(n, frames.length - 1)]![0].toFixed(2)} s`);
   if (a.calls) {
     console.log('calls of 1 ms or more (t s: what ms), nested ones listed before the call holding them');
     const at = (n: number) => frames[Math.min(n, frames.length - 1)]![0];
