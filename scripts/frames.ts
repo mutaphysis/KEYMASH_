@@ -8,7 +8,8 @@
 // wait for the net: what the journey costs when nothing could be prepared ahead.
 // The pixel budget is pinned where it starts, so a measurement keeps one resolution; a shadow budget reports where
 // the real one would have stepped (--free-budget lets it). Every frame over 1.5 × the median is listed: at 60 Hz a
-// single dropped frame is a 33 ms interval.
+// single dropped frame is a 33 ms interval. --hide sky,rain,canopy: layers not drawn (the debug menu's), to find
+// which one a slow frame is.
 // --calls: times the renderer's slice work (adding and dropping slices, a slice's setup, build, canopy, shade, each
 // layer's setup and build, and the trunks' uploads) and lists every call of 1 ms or more
 // --gl: logs what the GL context does for the first time in each frame (a program or texture first drawn with, an
@@ -38,6 +39,7 @@ const { values: a } = parseArgs({
     calls: { type: 'boolean', default: false },
     speed: { type: 'string', default: '1' },
     'free-budget': { type: 'boolean', default: false },
+    hide: { type: 'string', default: '' },
     'journey-at': { type: 'string' },
     out: { type: 'string' },
   },
@@ -128,7 +130,7 @@ async function safari(): Promise<Driver> {
 }
 
 /** in the page: starts the run if the click didn't, then records every frame of the player's loop */
-function record(speed: number, journeyAt: number, pin: boolean): void {
+function record(speed: number, journeyAt: number, pin: boolean, hide: string[]): void {
   const w = window as any;
   const rec: any = (w.__rec = { frames: [], loads: [], t0: 0 });
   if (!w.KEYMASH.state.playing) w.KEYMASH.run();
@@ -140,6 +142,7 @@ function record(speed: number, journeyAt: number, pin: boolean): void {
     warm.apply(p.r, args);
     rec.warm = performance.now() - t;
   };
+  for (const id of hide) p.r.debug.hidden.add(id);
   // the budget pinned: a shadow of it hears every frame and tells where the real one would have stepped
   if (pin) {
     const b = p.r.budget;
@@ -265,7 +268,8 @@ function watchCalls(): void {
   const w = window as any;
   const rec = w.__rec;
   rec.calls = [];
-  const time = (o: any, fn: string, label: string) => {
+  // `always`: every call listed, with its first argument (GPU work whose CPU side is short: a shade bake)
+  const time = (o: any, fn: string, label: string, always = false) => {
     const orig = o[fn];
     if (typeof orig !== 'function' || orig.__timed) return;
     o[fn] = function (this: unknown, ...args: unknown[]) {
@@ -274,7 +278,7 @@ function watchCalls(): void {
         return orig.apply(this, args);
       } finally {
         const ms = performance.now() - t;
-        if (ms >= 1) rec.calls.push([rec.frames.length, label, ms]);
+        if (ms >= 1 || always) rec.calls.push([rec.frames.length, always ? `${label}(${JSON.stringify(args[0])})` : label, ms]);
       }
     };
     o[fn].__timed = true;
@@ -286,7 +290,8 @@ function watchCalls(): void {
     if (!sl) return;
     clearInterval(hook);
     const S = Object.getPrototypeOf(sl);
-    for (const fn of ['setup', 'build', 'buildCrown', 'assignSlots', 'bakeShade', 'dispose']) time(S, fn, `slice.${fn}`);
+    for (const fn of ['setup', 'build', 'buildCrown', 'assignSlots', 'dispose']) time(S, fn, `slice.${fn}`);
+    time(S, 'bakeShade', 'slice.bakeShade', true);
     for (const l of sl.layers) {
       const P = Object.getPrototypeOf(l);
       for (const fn of ['setup', 'build', 'dispose', 'hold', 'upload1']) time(P, fn, `${l.constructor.name}.${fn}`);
@@ -320,7 +325,8 @@ try {
   await d.open(server.resolvedUrls!.local[0] + '?mode=mycelium&code=' + encodeURIComponent(a.text!));
   await until(d, `'KEYMASH' in window`, 60000);
   await d.click();
-  await d.eval(`(${record.toString()})(${speed}, ${journeyAt}, ${!a['free-budget']})`);
+  const hide = a.hide!.split(',').filter(Boolean);
+  await d.eval(`(${record.toString()})(${speed}, ${journeyAt}, ${!a['free-budget']}, ${JSON.stringify(hide)})`);
   if (a.gl) await d.eval(`(${watchGl.toString()})()`);
   if (a.calls) await d.eval(`(${watchCalls.toString()})()`);
   await until(d, `window.__rec.t0 > 0`, 60000).catch(async (e) => {
@@ -358,7 +364,9 @@ try {
     const near = gl.filter(([n]) => n >= i - 2 && n <= i + 1);
     const counts = new Map<string, number>();
     for (const [n, what] of near) counts.set(`frame ${n - i - 1}: ${what}`, (counts.get(`frame ${n - i - 1}: ${what}`) ?? 0) + 1);
-    for (const [k, c] of counts) console.log(`      ${k}${c > 1 ? ` ×${c}` : ''}`);
+    const lines = [...counts].map(([k, c]) => `      ${k}${c > 1 ? ` ×${c}` : ''}`);
+    for (const l of lines.slice(0, 12)) console.log(l);
+    if (lines.length > 12) console.log(`      … ${lines.length - 12} more`);
   }
   for (const [n, px] of (rec.steps ?? []) as [number, number][])
     console.log(`budget pinned; it would have stepped to ${px} px at ${frames[Math.min(n, frames.length - 1)]![0].toFixed(2)} s`);
