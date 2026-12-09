@@ -1,0 +1,318 @@
+// Plays MYCELIUM_ in real time in a real browser and records every frame: its interval, the player's own frame cost,
+// the director's phase and the story's shot, and when the next slice is loaded. Prints the frames over a budget.
+// Usage: bun scripts/frames.ts [--browser chromium|firefox|safari] [--secs 45] [--text <src>] [--headless]
+//        [--unlocked] [--gl] [--out <file.json>]
+// --gl: logs what the GL context does for the first time in each frame (a program or texture first drawn with, an
+// upload, a mipmap, a new target, a late compile), and prints it beside the slow frames: a stall the player's own
+// time doesn't show is usually the browser's GPU work for one of those.
+// --unlocked: no vsync, frames as fast as they can be drawn (Chromium's flags, Firefox's layout.frame_rate 0); for
+// measuring only: on screen it judders (a 60 Hz panel shows a varying share of the frames drawn).
+// Safari: the real one, through safaridriver (WebDriver); once: Safari's Settings → Advanced → "Show features for web
+// developers", then Developer → "Allow remote automation". Its window is the stage's size, at the display's dpr.
+// Browsers one after another, never in parallel: the numbers are real time.
+import { createServer } from 'vite';
+import { vanillaExtractPlugin } from '@vanilla-extract/vite-plugin';
+import { chromium, firefox } from 'playwright-core';
+import type { Browser, Page } from 'playwright-core';
+import { parseArgs } from 'node:util';
+import { writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+
+const { values: a } = parseArgs({
+  options: {
+    browser: { type: 'string', default: 'chromium' },
+    secs: { type: 'string', default: '45' },
+    text: { type: 'string', default: 'under the spruces\nneedles and moss' },
+    headless: { type: 'boolean', default: false },
+    unlocked: { type: 'boolean', default: false },
+    gl: { type: 'boolean', default: false },
+    out: { type: 'string' },
+  },
+});
+const secs = Number(a.secs);
+const W = 1280;
+const H = 720;
+
+/** what the measuring needs of a browser: open a page, run an expression in it, a real click (RUN, and a user
+ * gesture for the sound), close */
+interface Driver {
+  open(url: string): Promise<void>;
+  eval<T>(expr: string): Promise<T>;
+  click(): Promise<void>;
+  close(): Promise<void>;
+}
+
+async function playwright(name: string): Promise<Driver> {
+  const browser: Browser =
+    name === 'firefox'
+      ? await firefox.launch({ headless: a.headless, firefoxUserPrefs: a.unlocked ? { 'layout.frame_rate': 0 } : {} })
+      : await chromium.launch({
+          headless: a.headless,
+          args: [
+            '--use-angle=metal',
+            '--enable-gpu',
+            '--ignore-gpu-blocklist',
+            ...(a.unlocked ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []),
+          ],
+        });
+  const page: Page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 2, locale: 'en-US' });
+  page.on('pageerror', (e) => console.error(e));
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warning') console.log('console', m.type(), m.text());
+  });
+  return {
+    open: async (url) => void (await page.goto(url)),
+    eval: (expr) => page.evaluate(expr),
+    click: () => page.mouse.click(W / 2, H / 2),
+    close: () => browser.close(),
+  };
+}
+
+/** real Safari over WebDriver: safaridriver on a port of its own, a session, plain HTTP */
+async function safari(): Promise<Driver> {
+  if (a.unlocked) console.log('safari: --unlocked has no switch here, measuring at the display rate');
+  const port = 4400 + Math.floor(Math.random() * 500);
+  const driver = spawn('/usr/bin/safaridriver', ['-p', String(port)], { stdio: 'ignore' });
+  const base = `http://localhost:${port}`;
+  const call = async (method: string, path: string, body?: unknown) => {
+    const r = await fetch(base + path, {
+      method,
+      headers: { 'content-type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const j = (await r.json()) as { value: any };
+    if (j.value?.error) throw new Error(`safaridriver ${path}: ${j.value.message || j.value.error}`);
+    return j.value;
+  };
+  for (let i = 0; ; i++) {
+    try {
+      await call('GET', '/status');
+      break;
+    } catch (e) {
+      if (i > 50) throw e;
+      await new Promise((res) => setTimeout(res, 100));
+    }
+  }
+  const { sessionId } = await call('POST', '/session', { capabilities: { alwaysMatch: { browserName: 'safari' } } });
+  const s = `/session/${sessionId}`;
+  // the window's outer size: the page gets the stage's size less Safari's toolbar
+  await call('POST', s + '/window/rect', { x: 0, y: 0, width: W, height: H + 90 });
+  return {
+    open: (url) => call('POST', s + '/url', { url }),
+    eval: (expr) => call('POST', s + '/execute/sync', { script: `return (${expr});`, args: [] }),
+    click: async () => {
+      const el = await call('POST', s + '/element', { using: 'css selector', value: '#stageWrap' });
+      await call('POST', `${s}/element/${Object.values(el)[0]}/click`, {});
+    },
+    close: async () => {
+      await call('DELETE', s).catch(() => {});
+      driver.kill();
+    },
+  };
+}
+
+/** in the page: starts the run if the click didn't, then records every frame of the player's loop */
+function record(): void {
+  const w = window as any;
+  const rec: any = (w.__rec = { frames: [], loads: [], t0: 0 });
+  if (!w.KEYMASH.state.playing) w.KEYMASH.run();
+  const p = w.KEYMASH.player;
+  // what the start's warm-up of the GPU's pipelines takes (behind the boot text)
+  const warm = p.r.warm;
+  p.r.warm = function (...args: unknown[]) {
+    const t = performance.now();
+    warm.apply(p.r, args);
+    rec.warm = performance.now() - t;
+  };
+  // the player's frame: its CPU cost (director + renderer + sound), wrapped once the run's loop is bound
+  const loop = p.loop;
+  p.loop = function (now: number) {
+    const s = performance.now();
+    loop.call(p, now);
+    const e = performance.now();
+    if (!p.running) return;
+    if (!rec.t0) rec.t0 = now;
+    const d = p.director;
+    if (d && !d.__wrapped) {
+      d.__wrapped = true;
+      const load = d.load;
+      d.load = (src: string, slice: number, stand: unknown) => {
+        const ls = performance.now();
+        const pr = load(src, slice, stand);
+        rec.loads.push({ t: (ls - rec.t0) / 1000, sync: performance.now() - ls, slice });
+        pr.then(() => rec.loads.push({ t: (performance.now() - rec.t0) / 1000, done: true, slice }));
+        return pr;
+      };
+    }
+    rec.frames.push([(now - rec.t0) / 1000, e - s, d?.shot ?? '', d?.phase ?? '', p.r?.budget?.pixels ?? 0]);
+  };
+}
+
+/** in the page: GL calls that may cost the browser GPU work, logged with the frame they fall in (WebGL2's prototype:
+ * works after the context was made, in every browser) */
+function watchGl(): void {
+  const w = window as any;
+  const rec = w.__rec;
+  rec.gl = [];
+  const r = w.KEYMASH.player.r;
+  const names = new Map<WebGLProgram, string>();
+  const name = (prog: WebGLProgram | null) => {
+    if (!prog) return 'none';
+    if (!names.size)
+      for (const set of [r.stage?.p, r.stage?.pw]) for (const [k, v] of Object.entries(set ?? {})) names.set((v as any).prog, k);
+    return names.get(prog) ?? 'program?';
+  };
+  const P = WebGL2RenderingContext.prototype as any;
+  const log = (what: string) => rec.gl.push([rec.frames.length, what]);
+  const units = new Map<number, WebGLTexture | null>();
+  let unit = 0;
+  let program: WebGLProgram | null = null;
+  const drawn = new WeakSet<object>();
+  const ids = new WeakMap<object, number>();
+  let nextId = 0;
+  const id = (o: object) => {
+    if (!ids.has(o)) ids.set(o, ++nextId);
+    return ids.get(o);
+  };
+  const sized = new WeakMap<object, string>();
+  const wrap = (fn: string, before: (gl: WebGL2RenderingContext, args: any[]) => void) => {
+    const orig = P[fn];
+    P[fn] = function (this: WebGL2RenderingContext, ...args: any[]) {
+      before(this, args);
+      return orig.apply(this, args);
+    };
+  };
+  const bound = (gl: WebGL2RenderingContext) => units.get(unit) ?? null;
+  wrap('activeTexture', (_gl, [u]) => void (unit = u - WebGL2RenderingContext.TEXTURE0));
+  wrap('bindTexture', (_gl, [, t]) => void units.set(unit, t));
+  wrap('useProgram', (_gl, [p]) => void (program = p));
+  for (const fn of ['texImage2D', 'texStorage2D', 'texSubImage2D', 'texImage3D', 'texStorage3D', 'texSubImage3D'])
+    wrap(fn, (gl, args) => {
+      const t = bound(gl);
+      const src = args.find((x: any) => x && typeof x === 'object' && 'width' in x);
+      const size = src
+        ? `${src.width}x${src.height}`
+        : args
+            .filter((x: any) => typeof x === 'number')
+            .slice(2, 5)
+            .join('x');
+      if (t) sized.set(t, size);
+      log(`${fn} tex#${t ? id(t) : '?'} ${size}`);
+    });
+  wrap('generateMipmap', (gl) => {
+    const t = bound(gl);
+    log(`generateMipmap tex#${t ? id(t) : '?'} ${t ? (sized.get(t) ?? '') : ''}`);
+  });
+  wrap('linkProgram', () => log('linkProgram'));
+  wrap('compileShader', () => log('compileShader'));
+  wrap('createFramebuffer', () => log('createFramebuffer'));
+  wrap('renderbufferStorage', (_gl, args) => log(`renderbufferStorage ${args.slice(-2).join('x')}`));
+  wrap('readPixels', () => log('readPixels'));
+  wrap('clientWaitSync', () => log('clientWaitSync'));
+  wrap('bufferData', (_gl, [, data]) => {
+    const n = typeof data === 'number' ? data : (data?.byteLength ?? 0);
+    if (n > 256 * 1024) log(`bufferData ${(n / 1024).toFixed(0)} KB`);
+  });
+  for (const fn of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced'])
+    wrap(fn, () => {
+      if (program && !drawn.has(program)) {
+        drawn.add(program);
+        log(`first draw with ${name(program)}`);
+      }
+      for (const t of units.values())
+        if (t && !drawn.has(t)) {
+          drawn.add(t);
+          log(`first draw with tex#${id(t)} ${sized.get(t) ?? '(uploaded before the watch)'} in ${name(program)}`);
+        }
+    });
+}
+
+const until = async (d: Driver, expr: string, ms: number) => {
+  for (const end = Date.now() + ms; Date.now() < end; await new Promise((res) => setTimeout(res, 100)))
+    if (await d.eval<boolean>(expr)) return;
+  throw new Error(`timed out: ${expr}`);
+};
+
+const server = await createServer({
+  root: new URL('..', import.meta.url).pathname,
+  configFile: false,
+  cacheDir: 'node_modules/.vite-frames',
+  logLevel: 'warn',
+  plugins: [vanillaExtractPlugin()],
+  define: { __APP_VERSION__: '"frames"', __GIT_SHA__: '"frames"', __BUILD_NUMBER__: '""', __BUILD_TIME__: '""' },
+  // cross-origin isolated: Firefox's and Safari's timers to some µs instead of whole ms (perf.ts does the same)
+  server: { port: 0, headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' } },
+});
+await server.listen();
+let d: Driver | null = null;
+try {
+  d = a.browser === 'safari' ? await safari() : await playwright(a.browser!);
+  await d.open(server.resolvedUrls!.local[0] + '?mode=mycelium&code=' + encodeURIComponent(a.text!));
+  await until(d, `'KEYMASH' in window`, 60000);
+  await d.click();
+  await d.eval(`(${record.toString()})()`);
+  if (a.gl) await d.eval(`(${watchGl.toString()})()`);
+  await until(d, `window.__rec.t0 > 0`, 60000).catch(async (e) => {
+    console.log(await d!.eval(`[document.getElementById('boot')?.textContent, KEYMASH.player.running, KEYMASH.mode]`));
+    throw e;
+  });
+  await new Promise((res) => setTimeout(res, secs * 1000));
+  const rec = await d.eval<any>(`window.__rec`);
+  const frames: [number, number, string, string, number][] = rec.frames;
+  const iv = frames.slice(1).map((f, i) => ({ t: f[0], dt: (f[0] - frames[i]![0]) * 1000, cpu: f[1], shot: f[2], phase: f[3] }));
+  const sorted = iv.map((f) => f.dt).sort((x, y) => x - y);
+  const q = (k: number) => sorted[Math.floor(k * (sorted.length - 1))]!.toFixed(1);
+  console.log(
+    `${a.browser}: ${frames.length} frames in ${secs}s; interval median ${q(0.5)} ms, p95 ${q(0.95)}, p99 ${q(0.99)}, max ${q(1)}`,
+  );
+  // how steady the frame times are (seconds 2 … 12): a browser that stamps frames with the display's refresh is flat
+  const steady = iv.filter((f) => f.t > 2 && f.t < 12).map((f) => f.dt);
+  if (steady.length > 2) {
+    const m = steady.reduce((x, y) => x + y, 0) / steady.length;
+    const sd = Math.sqrt(steady.reduce((x, y) => x + (y - m) ** 2, 0) / steady.length);
+    const change = steady.slice(1).reduce((x, y, i) => x + Math.abs(y - steady[i]!), 0) / (steady.length - 1) / m;
+    console.log(`steadiness 2-12 s: mean ${m.toFixed(2)} ms, sd ${sd.toFixed(2)}, frame-to-frame change ${(100 * change).toFixed(1)}%`);
+  }
+  if (rec.warm !== undefined) console.log(`warm-up at the start: ${rec.warm.toFixed(1)} ms`);
+  console.log('loads:', JSON.stringify(rec.loads.map((l: any) => ({ ...l, t: +l.t.toFixed(2), sync: l.sync && +l.sync.toFixed(1) }))));
+  const med = Number(q(0.5));
+  console.log(`frames over ${(2 * med).toFixed(0)} ms (t s, interval ms, player cpu ms, shot):`);
+  const gl: [number, string][] = rec.gl ?? [];
+  for (const [i, f] of iv.entries()) {
+    if (f.dt <= 2 * med) continue;
+    console.log(`  ${f.t.toFixed(2)}  ${f.dt.toFixed(1)}  ${f.cpu.toFixed(1)}  ${f.shot}`);
+    // frames[i + 1] ends this interval: what the frames just before it asked of the GPU
+    const near = gl.filter(([n]) => n >= i - 2 && n <= i + 1);
+    const counts = new Map<string, number>();
+    for (const [n, what] of near) counts.set(`frame ${n - i - 1}: ${what}`, (counts.get(`frame ${n - i - 1}: ${what}`) ?? 0) + 1);
+    for (const [k, c] of counts) console.log(`      ${k}${c > 1 ? ` ×${c}` : ''}`);
+  }
+  if (a.gl) {
+    // every first use after the start, by second, to see what comes in when
+    console.log('gl: first uses and uploads after 2 s (t s: what)');
+    const at = (n: number) => frames[Math.min(n, frames.length - 1)]![0];
+    const seen = new Map<string, number>();
+    for (const [n, what] of gl) {
+      if (at(n) < 2) continue;
+      const k = `${at(n).toFixed(1)}: ${what}`;
+      seen.set(k, (seen.get(k) ?? 0) + 1);
+    }
+    for (const [k, c] of seen) console.log(`  ${k}${c > 1 ? ` ×${c}` : ''}`);
+  }
+  console.log('per second: fps / median interval / worst interval / mean cpu / budget px / shot');
+  for (let s = 0; s < secs; s++) {
+    const w = iv.filter((f) => f.t >= s && f.t < s + 1);
+    if (!w.length) continue;
+    const ds = w.map((f) => f.dt).sort((x, y) => x - y);
+    const worst = ds.at(-1)!;
+    const mid = ds[ds.length >> 1]!;
+    const cpu = w.reduce((x, f) => x + f.cpu, 0) / w.length;
+    const px = frames.filter((f) => f[0] < s + 1).at(-1)![4];
+    const cols = [w.length, mid.toFixed(1), worst.toFixed(1), cpu.toFixed(1)].map((v) => String(v).padStart(6)).join('');
+    console.log(`  ${String(s).padStart(2)}s${cols}  ${px}  ${w.at(-1)!.shot}`);
+  }
+  if (a.out) writeFileSync(a.out, JSON.stringify(rec));
+} finally {
+  await d?.close();
+  await server.close();
+}

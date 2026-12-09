@@ -106,6 +106,11 @@ entry in its section; the renderer applies it in `frame()`.
   changes no pixel (add night, rain, snow and fog texts: a calm forest draws no weather twin). On Apple GPUs timer
   queries split the render pass: trust the ablation. Draws are grouped by program name (`scripts/perf/gltrace.ts`);
   a new program that should split into several groups extends `group` in bench.ts.
+- **Frames in real time** (`bun scripts/frames.ts`): plays a text in a real browser (`--browser chromium|firefox|safari`,
+  one at a time, never in parallel) and prints every slow frame with the story's shot, the director's loads, and
+  with `--gl` what the GPU did for the first time just before (a program's first draw, an upload, a new target).
+  `--unlocked` measures fps without vsync (it judders on screen). Chromium runs `--headless` (only the headless
+  shell is installed); Safari needs "Allow remote automation" in its Developer settings once.
 - **Sound**: nothing is heard in tests. Listen in the lab (`bun scripts/sound/lab.ts`, scripts/sound/README.md),
   measure levels offline, and ask the user.
 

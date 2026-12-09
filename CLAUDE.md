@@ -20,6 +20,7 @@ bun run format       # oxfmt: printWidth 140, single quotes; *.md and public/ ar
 bun scripts/sheet.ts # re-render cheat-sheet pictures + the picture table in src/modes/<id>/README.md
 bun scripts/icons.ts # re-render public/ icons from scripts/icon.svg
 bun scripts/perf.ts  # MYCELIUM_ GPU perf report: frame time, cost per layer, overdraw, shader cost per fragment (--help)
+bun scripts/frames.ts # MYCELIUM_ in real time in Chromium, Firefox or Safari: every frame, the slow ones and why (--gl)
 bun scripts/sound/lab.ts # MYCELIUM_ sound lab on :5190 (scripts/sound/README.md): listen, vote, compare the mix
 ```
 
