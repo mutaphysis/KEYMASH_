@@ -184,7 +184,10 @@ export class ForestPlayer implements ModePlayer {
     this.r.zoom = JOURNEY_ZOOM;
     this.r.home();
     this.vx = this.vy = 0;
-    this.r.frame(0); // the shaders compile behind the boot text
+    // every program drawn once in every weather, then the forest's first frame over it: the GPU's pipelines are built
+    // behind the boot text, not when rain first falls
+    this.r.warm();
+    this.r.frame(0);
     line.textContent = t('bootLoad', { pct: 100 }) + '\n';
     boot.append(t('bootGround', { m: ((WORLD.x1 - WORLD.x0) / PER_M).toFixed(1), cm: Math.round(g.bands[0] / 3.75) }));
     await new Promise((res) => setTimeout(res, 420));

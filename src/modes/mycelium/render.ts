@@ -88,6 +88,20 @@ const FLOOR_AT = 0.38;
 const TOUCH = 3;
 /** how far out and in the camera zooms (1: VIEW_H tall) */
 const ZOOM = [0.5, 4] as const;
+/**
+ * The weathers warm() draws a forest in, between them every program a forest may draw with: a calm summer noon (the
+ * lit programs without weather, the sun's shafts), an autumn storm at dusk (rain, fog, falling leaves, the weather
+ * twins), a clear summer midnight (fireflies), snow falling in winter (flakes, the pack on the floor and the hill).
+ */
+const WARM: readonly ClimateChange[] = [
+  { year: 0, day: 0.5, cold: 0, weather: { cloud: 0, fall: 0, storm: 0, fog: 0, mist: 0 } },
+  { year: 2, day: 0.7, cold: 0, weather: { cloud: 0.6, fall: 1, snows: false, storm: 1, fog: 1 } },
+  { year: 0, day: 0, cold: 0, weather: { cloud: 0, fall: 0, storm: 0, fog: 0, mist: 0 } },
+  { year: 3, day: 0.5, cold: 1, weather: { cloud: 0.8, fall: 1, snows: true, storm: 0, fog: 0 } },
+];
+/** a warm forest's frames before it is drawn (seconds each): what eases in or falls has come by then */
+const WARM_STEPS = 6;
+const WARM_DT = 0.25;
 
 /** what the debug menu (debug.ts) changes: the climate's state over the text's, the simulation's rates (null: the
  * forest's own, CLIMATE_RATES), the wind's breeze and gusts scaled, the kinds of layers not drawn (by id; 'canopy' the canopy) */
@@ -236,6 +250,8 @@ export class ForestRenderer {
    * forest reads the climate going on, a snapshot taken seconds before it takes over: as a goal, with the clocks
    * running, that lies in the past, and the climate (only ever running forward) went round a whole day to reach it */
   private text: Climate | null = null;
+  /** warm() has drawn in this context: its pipelines stand */
+  private warmed = false;
 
   constructor(cv: HTMLCanvasElement) {
     this.cv = cv;
@@ -283,6 +299,7 @@ export class ForestRenderer {
     // a saved shader file (dev) relinks them in place; the baked shade comes from one of them
     const setup = ++this.setups;
     s.p = s.pw = null;
+    this.warmed = false;
     const bake = () => this.slices.forEach((sl) => sl.bakeShade());
     this.ready = programs(gl, bake).then((p) => {
       if (setup !== this.setups) return;
@@ -338,6 +355,43 @@ export class ForestRenderer {
       m.text = text;
     }
     return m.goal;
+  }
+
+  /**
+   * Draws the current forest once in every weather (WARM), whole and as a journey shows it (faded, apart, what keeps
+   * falling over it), before the first frame. A browser builds a program's GPU pipeline at its first draw, not at
+   * its link: Safari and Firefox stalled 100 ms the first time rain fell. A forest of its own (the same ground) takes
+   * the draws, so the one shown, its clock and the climate are as they were; nothing of it reaches the screen while
+   * a frame follows in the same task (the player's start). Once per context: its pipelines stay.
+   */
+  warm(): void {
+    const s = this.stage;
+    const current = this.current;
+    const climate = this.climate;
+    if (!s || s.lost || !s.p || !current || !climate || this.warmed) return;
+    this.warmed = true;
+    const slices = [...this.slices];
+    const text = this.text;
+    const sl = new Slice(s, current.ground);
+    this.slices.splice(0, this.slices.length, sl);
+    this.current = sl;
+    try {
+      for (const change of WARM) {
+        const c = (this.climate = settled(climateWith(current.ground.climate, change)));
+        for (let i = 0; i < WARM_STEPS; i++) sl.frame(this.time + i * WARM_DT, WARM_DT, c);
+        this.frame(0);
+        // a journey: the forest apart from its background, faded, the weather it carries over it
+        Object.assign(sl.view, { scale: 0.9, opacity: 0.5 });
+        this.frame(0);
+        Object.assign(sl.view, { scale: 1, opacity: 1 });
+      }
+    } finally {
+      this.slices.splice(0, this.slices.length, ...slices);
+      this.current = current;
+      this.climate = climate;
+      this.text = text;
+      sl.dispose();
+    }
   }
 
   /** the debug menu: the climate there at once, as a first forest's is (what lies wet or snowed on included) */

@@ -34,6 +34,9 @@ does and how it draws: `README.md` here. Shared conventions: the root `CLAUDE.md
 A reader (pure, its `Feature` in `FEATURES`), a file in `layers/` (its `LayerKind` and `Layer`, an entry in `kinds`
 in render.ts), its programs in `PROGRAMS` (into `LIT` if it calls `lit()`), its wire colour in its legend, a knob in
 the debug menu if it has one. It draws at the anchors in `ANCHORS` (layer.ts) where it belongs; depth slots follow.
+A layer that draws only in some weather, season or time of day needs a climate in `WARM` (render.ts) that brings it:
+`warm()` draws every program once behind the boot text, since a browser builds a program's GPU pipeline at its
+first draw (Safari and Firefox stalled 100 ms the first time rain fell).
 
 ## Files
 
