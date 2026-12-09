@@ -63,6 +63,10 @@ that is a normal shutdown, not a crash; nothing to fix. Port 5173 is often taken
   instrument (velocity layers, the pedal as a timeline); `room.ts` a made room. Licensed samples (MYCELIUM_'s CC-BY
   piano) keep a `CREDITS.md` beside them, a line in README's License and the mode's `Sheet.credits`, so the credit
   ships in the app.
+- `src/engine/worker.ts` — `WorkerCalls` (the page asks a worker, matched by id; where no worker loads, `here` answers
+  on the main thread) and `serve` (the worker's side). Work that would cost frames goes there: MYCELIUM_'s grounds
+  (`grounds.ts`). Make the worker with `new Worker(new URL('./x.ts', import.meta.url), { type: 'module' })` written
+  out, the form Vite bundles; what crosses must survive structuredClone.
 - `src/engine/gl.ts` — WebGL2 programs (COOKIE_, MYCELIUM_): `Program` queues compile + link (`done()`, `link()`,
   `relink()`); a setter per active uniform by its GLSL type; `use(shared, own)` / `set(own)` by uniform name. Texture
   units are shared by every program, so a draw sets its textures right before it. A program keeps its uniforms:
