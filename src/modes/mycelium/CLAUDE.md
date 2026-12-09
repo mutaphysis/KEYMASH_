@@ -79,7 +79,7 @@ Camera and journey:
   moves on (`growing` → `rising` → `flying` → `landing`), an edit's journey, the camera on two springs following the
   story (`CAM_SPRING`, `PAN_*`, `ZOOM_*`, `bounds`), `hand()`. Timings in a `Tempo` (`JOURNEY`, `EDIT_JOURNEY`).
 - `story.ts` — `Story`: `at(age)` → `Shot`: follow → net → bloom → a finale of `FINALES` (tour, trees, treasure, web).
-- `player.ts` — input (drag, wheel, pinch), loading slices for the director (their grounds through `Grounds`), the
+- `player.ts` — the frame loop (its `dt` from `FramePace`, src/ui/pace.ts), input (drag, wheel, pinch), loading slices for the director (their grounds through `Grounds`), the
   debug menu in dev.
 - `ease.ts`; `assets.ts` (`fetchAssets`, `fetchTrunks`); `mode.ts`, `sheet.ts` (with the piano's credits),
   `demos.ts`, `messages.ts`, `theme.css.ts`.
@@ -112,7 +112,8 @@ entry in its section; the renderer applies it in `frame()`.
   with `--gl` what the GPU did for the first time just before (a program's first draw, an upload, a new target).
   `--unlocked` measures fps without vsync (it judders on screen). `--speed 4` runs the story four times as fast (a
   journey at about 49 s in 12 s; frames still timed in real time), `--journey-at <s>` sets out at once, `--calls`
-  times the renderer's slice work. The pixel budget stays pinned (a shadow says where it would have stepped), and
+  times the renderer's slice work, `--hide sky,rain` leaves layers out. The steadiness line compares the frames'
+  timestamps with the `dt` the player moved by. The pixel budget stays pinned (a shadow says where it would have stepped), and
   every dropped frame (over 1.5 × the median) is listed. Chromium runs `--headless` (only the headless
   shell is installed); Safari needs "Allow remote automation" in its Developer settings once.
 - **Sound**: nothing is heard in tests. Listen in the lab (`bun scripts/sound/lab.ts`, scripts/sound/README.md),

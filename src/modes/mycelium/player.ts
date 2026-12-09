@@ -6,6 +6,7 @@ import type { AudioEngine } from '../../engine/audio';
 import type { ModePlayer, PlayerHost } from '../types';
 import { $ } from '../../ui/dom';
 import { VERSION_LABEL } from '../../version';
+import { FramePace } from '../../ui/pace';
 import { fetchAssets, fetchTrunks } from './assets';
 import type { Assets, Trunk } from './assets';
 import { JOURNEY_SEASON } from './climate';
@@ -53,7 +54,8 @@ export class ForestPlayer implements ModePlayer {
   private fitW = 0;
   private fitH = 0;
   private raf = 0;
-  private lastFrame = 0;
+  /** each frame's dt on the display's rhythm (Firefox's and Safari's timestamps jitter a ms: a pan shimmered) */
+  readonly pace = new FramePace();
   private run = 0;
   /** reads the grounds off the main thread */
   private grounds = new Grounds();
@@ -195,7 +197,7 @@ export class ForestPlayer implements ModePlayer {
     boot.classList.remove('on');
     this.running = true;
     this.sound.start();
-    this.lastFrame = performance.now();
+    this.pace.reset();
     cancelAnimationFrame(this.raf);
     this.raf = requestAnimationFrame(this.loop);
   }
@@ -356,8 +358,7 @@ export class ForestPlayer implements ModePlayer {
     if (!this.running) return;
     if (this.wrap.clientWidth !== this.fitW || this.wrap.clientHeight !== this.fitH) this.fit();
     this.raf = requestAnimationFrame(this.loop);
-    const dt = Math.min(0.1, (now - this.lastFrame) / 1000);
-    this.lastFrame = now;
+    const dt = Math.min(0.1, this.pace.step(now) / 1000);
     if (this.director?.travelling) this.vx = this.vy = 0;
     if (!this.gesture && (this.vx || this.vy)) {
       this.r.pan(this.vx * dt, this.vy * dt);

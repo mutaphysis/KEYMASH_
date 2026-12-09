@@ -151,6 +151,7 @@ src/ui/icon.ts           UI icons: SVGs in src/ui/icons/ (MingCute via Iconify, 
 src/ui/components/       light-DOM custom elements: km-button, km-mute, km-mode-icon, km-item, km-select, km-toast, km-drawer, km-card
 src/ui/storage.ts        per-mode draft and save slots in localStorage; readJson / writeJson for a mode's own data
 src/ui/budget.ts         pixel budget: a renderer on a slow device steps down to fewer pixels (every mode)
+src/ui/pace.ts           frame pace: each frame's dt on the display's rhythm (Firefox's and Safari's timestamps jitter)
 src/ui/follow.ts         keeps the code view on what is being read, without chasing parallel lines back and forth
 src/ui/share.ts          a link to the current mode and text: system share sheet, else the clipboard
 src/styles/theme.css.ts  the theme contract (design tokens every mode fills in)

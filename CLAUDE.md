@@ -84,6 +84,10 @@ that is a normal shutdown, not a crash; nothing to fix. Port 5173 is often taken
   slowly, never up on its own; hidden or unfocused frames don't count, nor one drawn with `dt` 0 (a start's), coming back returns to the last good rung.
   `frame()` is true when the budget changed. COOKIE_ and MYCELIUM_ size their scene target with it, KEYMASH_ and
   PETRI_ their canvas.
+- `src/ui/pace.ts` — `FramePace`: a frame's `dt` on the display's rhythm. Firefox stamps frames when its tick ran,
+  Safari to whole ms, so a raw `dt` jitters ±1 ms and a pan shimmers; `step(now)` snaps a `dt` near a whole number of
+  display frames to it (a dropped frame counts as two), feeds the difference back so the clock keeps to real time,
+  and learns the display again when it changes. `reset()` at a run's start. MYCELIUM_ moves by it.
 - `src/ui/follow.ts` — `CodeFollow`: keeps `#codeview` on what is being read, scrolling only when no line being read
   is in sight. A mode with `codeview: false` (MYCELIUM_) has none: `#app.nocode` gives the stage the play pane.
 - `src/ui/share.ts` — `shareUrl(mode, code)` and `shareLink()` (`navigator.share`, else the clipboard; call it
