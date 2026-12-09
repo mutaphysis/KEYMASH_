@@ -203,7 +203,7 @@ test('the features claim their space: buried things, roots and threads in the so
   }
 });
 
-test("readGround keeps the world's parts and space, the same for the same text", () => {
+test("readGround keeps the world's parts, the same for the same text", () => {
   const g = readGround('under the spruces');
   expect([...g.parts.keys()].sort()).toEqual(FEATURES.map((f) => f.id).sort());
   expect(partOf(g, BURIED)).toBe(g.buried);
@@ -211,6 +211,22 @@ test("readGround keeps the world's parts and space, the same for the same text",
   expect(partOf(g, CROWN)).toBe(g.crown);
   expect(partOf(g, CLIMATE)).toBe(g.climate);
   expect(readGround('under the spruces')).toEqual(g);
+});
+
+test('a ground is plain data: a structured clone (what the worker sends) is the same ground, its shared parts still shared', () => {
+  const r = mulberry32(7);
+  const noise = () => String.fromCodePoint(...Array.from({ length: 1 + Math.floor(r() * 60) }, () => Math.floor(r() * 0x1fff)));
+  for (const src of ['', 'under the spruces\nneedles and moss', '🍄🐌🪲 snow night', ...Array.from({ length: 12 }, noise)]) {
+    const first = readGround(src);
+    const stand = frontOf(partOf(first, FAR), WORLD.x0, WORLD.x1);
+    const ongoing = climateOf(settledClimate(first.climate), 0.5);
+    for (const g of [first, readGround(src, { slice: 1, stand, ongoing })]) {
+      const c = structuredClone(g);
+      expect(c).toEqual(g);
+      expect(partOf(c, TREES)).toBe(c.trees);
+      expect(partOf(c, CLIMATE)).toBe(c.climate);
+    }
+  }
 });
 
 test('slices: the first is the ground the text always had, each later one another forest, each the same every time', () => {

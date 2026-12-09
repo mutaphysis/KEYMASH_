@@ -1,7 +1,7 @@
 // MYCELIUM_ play mode: reads the ground from the text, draws it on its own WebGL canvas (the shared #stage already
 // has a 2D context), and lets the camera be dragged around the forest floor and zoomed with the wheel. The director moves the
 // forest on to its next slice once the mycelium has filled it, and to an edited text's forest, through the fog; this
-// reads those slices for it and fetches their trunks.
+// reads those slices for it (in a worker: grounds.ts) and fetches their trunks.
 import type { AudioEngine } from '../../engine/audio';
 import type { ModePlayer, PlayerHost } from '../types';
 import { $ } from '../../ui/dom';
@@ -10,8 +10,9 @@ import { fetchAssets, fetchTrunks } from './assets';
 import type { Assets, Trunk } from './assets';
 import { JOURNEY_SEASON } from './climate';
 import { Director, JOURNEY_ZOOM } from './director';
-import { heightAt, readGround, WORLD } from './ground';
+import { heightAt, WORLD } from './ground';
 import type { Ground } from './ground';
+import { Grounds } from './grounds';
 import { ForestRenderer } from './render';
 import { BEAD_RUN, GROW_AHEAD, GROW_PULL, GROW_PUSH } from './layer';
 import type { Slice } from './slice';
@@ -54,6 +55,8 @@ export class ForestPlayer implements ModePlayer {
   private raf = 0;
   private lastFrame = 0;
   private run = 0;
+  /** reads the grounds off the main thread */
+  private grounds = new Grounds();
   /** moves the forest on (director.ts): one per start */
   private director: Director<Slice> | null = null;
   /** the fingers (or the mouse) on the stage, where their centre and spread were last, and the camera's speed in CSS px/s */
@@ -146,18 +149,24 @@ export class ForestPlayer implements ModePlayer {
     }
     const line = document.createTextNode('');
     boot.append(line);
-    // the scene's pictures and this forest's trunks, one byte count for both; the shaders compile meanwhile
-    const g = readGround(src);
+    // the scene's pictures and this forest's trunks, one byte count for both; the ground is read and the shaders
+    // compile meanwhile
+    const ground = this.grounds.read(src);
     const bytes = [0, 0, 0, 0];
     const progress = (k: number) => (n: number, total: number) => {
       bytes[k] = n;
       bytes[k + 2] = total;
       line.textContent = t('bootLoad', { pct: Math.floor((100 * (bytes[0]! + bytes[1]!)) / Math.max(1, bytes[2]! + bytes[3]!)) });
     };
+    const forest = async (): Promise<[Ground, Map<number, Trunk>]> => {
+      const g = await ground;
+      return [g, await fetchTrunks(trunksOf(g), progress(1))];
+    };
     let assets: Assets;
+    let g: Ground;
     let trunks: Map<number, Trunk>;
     try {
-      [assets, trunks] = await Promise.all([fetchAssets(progress(0)), fetchTrunks(trunksOf(g), progress(1)), this.r.ready]);
+      [assets, [g, trunks]] = await Promise.all([fetchAssets(progress(0)), forest(), this.r.ready]);
     } catch (e) {
       if (run === this.run) line.textContent = t('bootFailed', { err: e instanceof Error ? e.message : String(e) });
       return;
@@ -217,7 +226,7 @@ export class ForestPlayer implements ModePlayer {
    * on, standing on the far woods' front row; an edited text's first in its own), shown once its trunks are here */
   private async load(src: string, slice: number, stand: Stand | null): Promise<Ground> {
     // a later slice in the season it arrives in, half a season on (the director moves the year there on the journey)
-    const g = readGround(src, { slice, ongoing: slice > 0 ? this.r.ongoing(JOURNEY_SEASON) : null, stand });
+    const g = await this.grounds.read(src, { slice, ongoing: slice > 0 ? this.r.ongoing(JOURNEY_SEASON) : null, stand });
     this.r.addTrunks(await fetchTrunks(trunksOf(g)));
     return g;
   }

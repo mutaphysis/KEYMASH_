@@ -12,6 +12,10 @@ does and how it draws: `README.md` here. Shared conventions: the root `CLAUDE.md
   Each draws from its own `stream(name)`, so a new one never changes another's numbers; slice 0 keeps the salts it
   always had. Readers keep no module-level state (two slices stand at once) and stay total (`test/mycelium.test.ts`
   reads random text).
+- **A ground is read in a worker** (`grounds.ts` → `ground.worker.ts`): a whole forest's readers take 50–70 ms, so
+  the player never reads one in a frame. A `Ground` is plain data (arrays, `Map`s, typed arrays; no classes, no
+  functions) and crosses as a structured clone; `test/world.test.ts` holds it to that. The readers' scratch (the
+  soil's and the floor's claims) stays in `World`.
 - **Season, weather and wind are the climate's** (`climate.ts`), read from `ctx.climate`, never from the ground. A
   feature reads where things stand; how they look in the weather is worked out at draw time from the live climate.
 - **One wind**: `wind.ts` on the CPU, `shaders/wind.glsl` on the GPU, the same formula, tuning `#define`d from TS
@@ -50,6 +54,8 @@ Readers (pure):
 - `ribbon.ts` — `Ribbons`: the one builder for lines through the soil (preallocated; `add`, `set`, `trisOf`).
 - `world.ts` — `readWorld`, `FEATURES`, `stream`, `Stand`, `trunksOf`. `space.ts` — `SoilSpace` (claims in hash
   grids, `steer`: the one avoidance rule, `horizonAt` = soil.glsl's horizons), `Surface` (floor claims, walks).
+- `ground.worker.ts` runs `readGround`; `grounds.ts` — `Grounds`, the player's client for it (reads on the main
+  thread if the worker won't load).
 
 The picture:
 - `render.ts` — `ForestRenderer`: camera, budget, targets, programs (hot relink), layer kinds, the one `ClimateNow`,
@@ -69,7 +75,8 @@ Camera and journey:
   moves on (`growing` → `rising` → `flying` → `landing`), an edit's journey, the camera on two springs following the
   story (`CAM_SPRING`, `PAN_*`, `ZOOM_*`, `bounds`), `hand()`. Timings in a `Tempo` (`JOURNEY`, `EDIT_JOURNEY`).
 - `story.ts` — `Story`: `at(age)` → `Shot`: follow → net → bloom → a finale of `FINALES` (tour, trees, treasure, web).
-- `player.ts` — input (drag, wheel, pinch), loading slices for the director, the debug menu in dev.
+- `player.ts` — input (drag, wheel, pinch), loading slices for the director (their grounds through `Grounds`), the
+  debug menu in dev.
 - `ease.ts`; `assets.ts` (`fetchAssets`, `fetchTrunks`); `mode.ts`, `sheet.ts` (with the piano's credits),
   `demos.ts`, `messages.ts`, `theme.css.ts`.
 
