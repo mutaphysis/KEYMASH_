@@ -180,7 +180,8 @@ function record(speed: number, journeyAt: number, pin: boolean, hide: string[]):
         return pr;
       };
     }
-    rec.frames.push([t, e - s, d?.shot ?? '', d?.phase ?? '', p.r?.budget?.pixels ?? 0, (now - rec.t0) / 1000]);
+    // the dt the player moved by (its pace, in real ms: the story's divided by the speed)
+    rec.frames.push([t, e - s, d?.shot ?? '', d?.phase ?? '', p.r?.budget?.pixels ?? 0, (now - rec.t0) / 1000, (p.pace?.dt ?? 0) / speed]);
   };
 }
 
@@ -335,8 +336,9 @@ try {
   });
   await new Promise((res) => setTimeout(res, (secs * 1000) / speed));
   const rec = await d.eval<any>(`window.__rec`);
-  // [story s, player ms, shot, phase, budget px, real s]: intervals in real time, every time printed the story's
-  const frames: [number, number, string, string, number, number][] = rec.frames;
+  // [story s, player ms, shot, phase, budget px, real s, paced ms]: intervals in real time, every time printed the
+  // story's
+  const frames: [number, number, string, string, number, number, number][] = rec.frames;
   const iv = frames.slice(1).map((f, i) => ({ t: f[0], dt: (f[5] - frames[i]![5]) * 1000, cpu: f[1], shot: f[2], phase: f[3] }));
   const sorted = iv.map((f) => f.dt).sort((x, y) => x - y);
   const q = (k: number) => sorted[Math.floor(k * (sorted.length - 1))]!.toFixed(1);
@@ -345,13 +347,24 @@ try {
     `${a.browser}: ${frames.length} frames in ${(secs / speed).toFixed(1)}s; interval median ${q(0.5)} ms, p95 ${q(0.95)}, p99 ${q(0.99)}, max ${q(1)}`,
   );
   // how steady the frame times are (seconds 2 … 12): a browser that stamps frames with the display's refresh is flat
-  const steady = iv.filter((f) => f.t > 2 && f.t < 12).map((f) => f.dt);
-  if (steady.length > 2) {
-    const m = steady.reduce((x, y) => x + y, 0) / steady.length;
-    const sd = Math.sqrt(steady.reduce((x, y) => x + (y - m) ** 2, 0) / steady.length);
-    const change = steady.slice(1).reduce((x, y, i) => x + Math.abs(y - steady[i]!), 0) / (steady.length - 1) / m;
-    console.log(`steadiness 2-12 s: mean ${m.toFixed(2)} ms, sd ${sd.toFixed(2)}, frame-to-frame change ${(100 * change).toFixed(1)}%`);
-  }
+  // and the dt the player moved by (its pace): what a pan shows
+  const steadiness = (label: string, xs: number[]) => {
+    if (xs.length < 3) return;
+    const m = xs.reduce((x, y) => x + y, 0) / xs.length;
+    const sd = Math.sqrt(xs.reduce((x, y) => x + (y - m) ** 2, 0) / xs.length);
+    const change = xs.slice(1).reduce((x, y, i) => x + Math.abs(y - xs[i]!), 0) / (xs.length - 1) / m;
+    console.log(`${label} 2-12 s: mean ${m.toFixed(2)} ms, sd ${sd.toFixed(2)}, frame-to-frame change ${(100 * change).toFixed(1)}%`);
+  };
+  const window = frames.slice(1).filter((f) => f[0] > 2 && f[0] < 12);
+  steadiness(
+    'steadiness',
+    iv.filter((f) => f.t > 2 && f.t < 12).map((f) => f.dt),
+  );
+  if (window.some((f) => f[6]))
+    steadiness(
+      'the dt moved by',
+      window.map((f) => f[6]),
+    );
   if (rec.warm !== undefined) console.log(`warm-up at the start: ${rec.warm.toFixed(1)} ms`);
   console.log('loads:', JSON.stringify(rec.loads.map((l: any) => ({ ...l, t: +l.t.toFixed(2), sync: l.sync && +l.sync.toFixed(1) }))));
   const med = Number(q(0.5));
