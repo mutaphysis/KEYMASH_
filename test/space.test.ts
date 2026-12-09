@@ -1,10 +1,17 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { mulberry32 } from '../src/lang/rng';
-import { heightAt, mossAt, readGround, SOIL_TILE, STRIP_H, WORLD } from '../src/modes/mycelium/ground';
+import { heightAt, mossAt, SOIL_TILE, STRIP_H, WORLD } from '../src/modes/mycelium/ground';
 import type { Terrain } from '../src/modes/mycelium/ground';
 import { createSoil, createSurface, HORIZON, soilHorizon, STEER_AHEAD } from '../src/modes/mycelium/space';
 import type { Shape, SoilSpace } from '../src/modes/mycelium/space';
+import { readWorld, TREES } from '../src/modes/mycelium/world';
+
+/** a text's terrain and its soil's claims (a Ground leaves the claims behind in the world) */
+const soiled = (src: string) => {
+  const w = readWorld(src);
+  return { ...w.terrain, soil: w.soil };
+};
 
 const flat: Terrain = {
   waves: [],
@@ -216,7 +223,7 @@ test('soil: a walk steered every step never goes into anything', () => {
 });
 
 test('soil: how deep the moss reaches, from the strip as render.ts lays it', () => {
-  const g = readGround('under the spruces');
+  const g = soiled('under the spruces');
   for (let x = WORLD.x0; x <= WORLD.x1; x += 25) {
     const m = g.soil.mossDepth(x);
     expect(m).toBeCloseTo(STRIP_H * (0.57 * mossAt(g, x) - 0.1));
@@ -301,7 +308,7 @@ test('soil: the horizons port soil.glsl: its constants, and a reading of its for
   };
 
   for (const src of ['under the spruces', 'a', '🍄🐌🪲']) {
-    const g = readGround(src);
+    const g = soiled(src);
     for (let i = 0; i < 1500; i++) {
       const x = WORLD.x0 + ((i * 7919) % 3750);
       const depth = (i * 104729) % 1600;
@@ -314,7 +321,7 @@ test('soil: the horizons port soil.glsl: its constants, and a reading of its for
 
 test('soil: the horizons follow depth on average, the borders bent', () => {
   for (const src of ['', 'under the spruces', 'grove 12', '\0\0']) {
-    const g = readGround(src);
+    const g = soiled(src);
     const mean: number[] = [];
     let bent = 0;
     for (let d = 0; d < 1400; d += 100) {
@@ -356,7 +363,8 @@ test('surface: claims, free, what is at a place, the top', () => {
 
 test("surface: the walks: the floor over the whole world, the front trunks' bark joined at their feet, all connected", () => {
   for (const src of ['', 'under the spruces', '🍄🐌🪲', ...Array.from({ length: 30 }, (_, i) => `grove ${i}`)]) {
-    const g = readGround(src);
+    const w = readWorld(src);
+    const g = { surface: w.surface, trees: w.get(TREES) };
     const walks = g.surface.walks();
     expect(g.surface.walks()).toBe(walks);
     const floor = walks.filter((w) => w.kind === 'floor');

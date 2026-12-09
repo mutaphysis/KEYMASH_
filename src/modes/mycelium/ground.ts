@@ -7,7 +7,6 @@ import type { Buried } from './buried';
 import type { Crown } from './crown';
 import type { Tree } from './trees';
 import type { Climate } from './climate';
-import type { SoilSpace, Surface } from './space';
 import { BURIED, CLIMATE, CROWN, readWorld, TREES } from './world';
 import type { WorldOptions } from './world';
 
@@ -42,11 +41,9 @@ export interface Ground {
   carried: boolean;
   /** what every feature of the world read (world.ts FEATURES), by its id: the four above, and every later feature's
    * own data, read with partOf. Plain data like the rest: what the readers needed while reading (streams, the order
-   * checks) stays behind in world.ts */
+   * checks, the claims in the soil and on the floor) stays behind in world.ts. No classes or functions anywhere in a
+   * ground: it must survive structuredClone (a worker reads it) */
   parts: ReadonlyMap<string, unknown>;
-  /** what the features claimed while they read: who takes which place in the soil and on the floor (space.ts) */
-  soil: SoilSpace;
-  surface: Surface;
 }
 
 /** the ground's shape alone: what the world's stages read before anything stands in it (world.ts) */
@@ -72,8 +69,6 @@ export function readGround(src: string, options: WorldOptions = {}): Ground {
     climate: w.get(CLIMATE),
     carried: !!options.ongoing,
     parts: w.parts,
-    soil: w.soil,
-    surface: w.surface,
   };
 }
 

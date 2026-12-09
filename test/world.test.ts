@@ -219,8 +219,8 @@ test('slices: the first is the ground the text always had, each later one anothe
     const first = readWorld(src, { slice: 0 });
     expect(first.terrain).toEqual({ waves: g.waves, bumps: g.bumps, bands: g.bands, drift: g.drift, moss: g.moss, ridge: g.ridge });
     for (const f of FEATURES) expect(first.get(f)).toEqual(partOf(g, f));
-    expect(first.soil).toEqual(g.soil);
-    expect(first.surface).toEqual(g.surface);
+    const plain = readWorld(src);
+    expect([first.soil, first.surface]).toEqual([plain.soil, plain.surface]);
     const slices = [1, 2, 3, 40].map((slice) => readWorld(src, { slice }));
     for (const [i, s] of slices.entries()) {
       expect(s.slice).toBe([1, 2, 3, 40][i]!);
