@@ -1,7 +1,13 @@
 // Plays MYCELIUM_ in real time in a real browser and records every frame: its interval, the player's own frame cost,
 // the director's phase and the story's shot, and when the next slice is loaded. Prints the frames over a budget.
 // Usage: bun scripts/frames.ts [--browser chromium|firefox|safari] [--secs 45] [--text <src>] [--headless]
-//        [--unlocked] [--gl] [--out <file.json>]
+//        [--unlocked] [--gl] [--calls] [--speed <k>] [--journey-at <s>] [--out <file.json>]
+// --speed k: the player's clock runs k times as fast (the story, the growth, the journeys; --secs counts its seconds,
+// and every time printed is its), the frames still drawn and timed in real time; up to 6 at 60 Hz (a frame's dt
+// is capped at 0.1 s). --journey-at s: on to the next slice at s (the director's moveOn, the dev Space key), with no
+// wait for the net: what the journey costs when nothing could be prepared ahead.
+// --calls: times the renderer's slice work (adding and dropping slices, a slice's setup, build, canopy, shade, each
+// layer's setup and build, and the trunks' uploads) and lists every call of 1 ms or more
 // --gl: logs what the GL context does for the first time in each frame (a program or texture first drawn with, an
 // upload, a mipmap, a new target, a late compile), and prints it beside the slow frames: a stall the player's own
 // time doesn't show is usually the browser's GPU work for one of those.
@@ -26,10 +32,16 @@ const { values: a } = parseArgs({
     headless: { type: 'boolean', default: false },
     unlocked: { type: 'boolean', default: false },
     gl: { type: 'boolean', default: false },
+    calls: { type: 'boolean', default: false },
+    speed: { type: 'string', default: '1' },
+    'journey-at': { type: 'string' },
     out: { type: 'string' },
   },
 });
+/** story seconds to play (the player's clock), how much faster than real time it runs */
 const secs = Number(a.secs);
+const speed = Math.max(0.1, Number(a.speed));
+const journeyAt = a['journey-at'] === undefined ? -1 : Number(a['journey-at']);
 const W = 1280;
 const H = 720;
 
@@ -112,7 +124,7 @@ async function safari(): Promise<Driver> {
 }
 
 /** in the page: starts the run if the click didn't, then records every frame of the player's loop */
-function record(): void {
+function record(speed: number, journeyAt: number): void {
   const w = window as any;
   const rec: any = (w.__rec = { frames: [], loads: [], t0: 0 });
   if (!w.KEYMASH.state.playing) w.KEYMASH.run();
@@ -126,25 +138,32 @@ function record(): void {
   };
   // the player's frame: its CPU cost (director + renderer + sound), wrapped once the run's loop is bound
   const loop = p.loop;
+  // story time: the frame's time as the player sees it (sped up by `speed` from the first frame on)
+  const story = (now: number) => rec.t0 + (now - rec.t0) * speed;
   p.loop = function (now: number) {
+    if (!rec.t0 && p.running) rec.t0 = now;
     const s = performance.now();
-    loop.call(p, now);
+    loop.call(p, rec.t0 ? story(now) : now);
     const e = performance.now();
     if (!p.running) return;
-    if (!rec.t0) rec.t0 = now;
     const d = p.director;
+    const t = (story(now) - rec.t0) / 1000;
+    if (journeyAt >= 0 && t >= journeyAt && !rec.moved && d) {
+      rec.moved = true;
+      d.moveOn();
+    }
     if (d && !d.__wrapped) {
       d.__wrapped = true;
       const load = d.load;
       d.load = (src: string, slice: number, stand: unknown) => {
         const ls = performance.now();
         const pr = load(src, slice, stand);
-        rec.loads.push({ t: (ls - rec.t0) / 1000, sync: performance.now() - ls, slice });
-        pr.then(() => rec.loads.push({ t: (performance.now() - rec.t0) / 1000, done: true, slice }));
+        rec.loads.push({ t: (story(ls) - rec.t0) / 1000, sync: performance.now() - ls, slice });
+        pr.then(() => rec.loads.push({ t: (story(performance.now()) - rec.t0) / 1000, done: true, slice }));
         return pr;
       };
     }
-    rec.frames.push([(now - rec.t0) / 1000, e - s, d?.shot ?? '', d?.phase ?? '', p.r?.budget?.pixels ?? 0]);
+    rec.frames.push([t, e - s, d?.shot ?? '', d?.phase ?? '', p.r?.budget?.pixels ?? 0, (now - rec.t0) / 1000]);
   };
 }
 
@@ -227,6 +246,43 @@ function watchGl(): void {
     });
 }
 
+/** in the page: the renderer's slice work timed, once its first slice stands (prototypes: every later slice too) */
+function watchCalls(): void {
+  const w = window as any;
+  const rec = w.__rec;
+  rec.calls = [];
+  const time = (o: any, fn: string, label: string) => {
+    const orig = o[fn];
+    if (typeof orig !== 'function' || orig.__timed) return;
+    o[fn] = function (this: unknown, ...args: unknown[]) {
+      const t = performance.now();
+      try {
+        return orig.apply(this, args);
+      } finally {
+        const ms = performance.now() - t;
+        if (ms >= 1) rec.calls.push([rec.frames.length, label, ms]);
+      }
+    };
+    o[fn].__timed = true;
+  };
+  const r = w.KEYMASH.player.r;
+  for (const fn of ['addSlice', 'dropSlice', 'addTrunks', 'preview', 'stand']) time(r, fn, `renderer.${fn}`);
+  const hook = setInterval(() => {
+    const sl = r.current;
+    if (!sl) return;
+    clearInterval(hook);
+    const S = Object.getPrototypeOf(sl);
+    for (const fn of ['setup', 'build', 'buildCrown', 'assignSlots', 'bakeShade', 'dispose']) time(S, fn, `slice.${fn}`);
+    for (const l of sl.layers) {
+      const P = Object.getPrototypeOf(l);
+      for (const fn of ['setup', 'build', 'dispose', 'hold', 'upload1']) time(P, fn, `${l.constructor.name}.${fn}`);
+    }
+    // the trunks' kind: textures made when the first holder stands a trunk
+    for (const k of r.kinds ?? [])
+      for (const fn of ['hold', 'upload1', 'release']) time(Object.getPrototypeOf(k), fn, `${k.constructor.name}.${fn}`);
+  }, 20);
+}
+
 const until = async (d: Driver, expr: string, ms: number) => {
   for (const end = Date.now() + ms; Date.now() < end; await new Promise((res) => setTimeout(res, 100)))
     if (await d.eval<boolean>(expr)) return;
@@ -250,20 +306,23 @@ try {
   await d.open(server.resolvedUrls!.local[0] + '?mode=mycelium&code=' + encodeURIComponent(a.text!));
   await until(d, `'KEYMASH' in window`, 60000);
   await d.click();
-  await d.eval(`(${record.toString()})()`);
+  await d.eval(`(${record.toString()})(${speed}, ${journeyAt})`);
   if (a.gl) await d.eval(`(${watchGl.toString()})()`);
+  if (a.calls) await d.eval(`(${watchCalls.toString()})()`);
   await until(d, `window.__rec.t0 > 0`, 60000).catch(async (e) => {
     console.log(await d!.eval(`[document.getElementById('boot')?.textContent, KEYMASH.player.running, KEYMASH.mode]`));
     throw e;
   });
-  await new Promise((res) => setTimeout(res, secs * 1000));
+  await new Promise((res) => setTimeout(res, (secs * 1000) / speed));
   const rec = await d.eval<any>(`window.__rec`);
-  const frames: [number, number, string, string, number][] = rec.frames;
-  const iv = frames.slice(1).map((f, i) => ({ t: f[0], dt: (f[0] - frames[i]![0]) * 1000, cpu: f[1], shot: f[2], phase: f[3] }));
+  // [story s, player ms, shot, phase, budget px, real s]: intervals in real time, every time printed the story's
+  const frames: [number, number, string, string, number, number][] = rec.frames;
+  const iv = frames.slice(1).map((f, i) => ({ t: f[0], dt: (f[5] - frames[i]![5]) * 1000, cpu: f[1], shot: f[2], phase: f[3] }));
   const sorted = iv.map((f) => f.dt).sort((x, y) => x - y);
   const q = (k: number) => sorted[Math.floor(k * (sorted.length - 1))]!.toFixed(1);
+  if (speed !== 1) console.log(`story at ${speed}× real time: ${secs} s of it in ${(secs / speed).toFixed(1)} s`);
   console.log(
-    `${a.browser}: ${frames.length} frames in ${secs}s; interval median ${q(0.5)} ms, p95 ${q(0.95)}, p99 ${q(0.99)}, max ${q(1)}`,
+    `${a.browser}: ${frames.length} frames in ${(secs / speed).toFixed(1)}s; interval median ${q(0.5)} ms, p95 ${q(0.95)}, p99 ${q(0.99)}, max ${q(1)}`,
   );
   // how steady the frame times are (seconds 2 … 12): a browser that stamps frames with the display's refresh is flat
   const steady = iv.filter((f) => f.t > 2 && f.t < 12).map((f) => f.dt);
@@ -287,6 +346,12 @@ try {
     for (const [n, what] of near) counts.set(`frame ${n - i - 1}: ${what}`, (counts.get(`frame ${n - i - 1}: ${what}`) ?? 0) + 1);
     for (const [k, c] of counts) console.log(`      ${k}${c > 1 ? ` ×${c}` : ''}`);
   }
+  if (a.calls) {
+    console.log('calls of 1 ms or more (t s: what ms), nested ones listed before the call holding them');
+    const at = (n: number) => frames[Math.min(n, frames.length - 1)]![0];
+    for (const [n, what, ms] of (rec.calls ?? []) as [number, string, number][])
+      console.log(`  ${at(n).toFixed(2)}: ${what} ${ms.toFixed(1)}`);
+  }
   if (a.gl) {
     // every first use after the start, by second, to see what comes in when
     console.log('gl: first uses and uploads after 2 s (t s: what)');
@@ -308,7 +373,9 @@ try {
     const mid = ds[ds.length >> 1]!;
     const cpu = w.reduce((x, f) => x + f.cpu, 0) / w.length;
     const px = frames.filter((f) => f[0] < s + 1).at(-1)![4];
-    const cols = [w.length, mid.toFixed(1), worst.toFixed(1), cpu.toFixed(1)].map((v) => String(v).padStart(6)).join('');
+    const cols = [Math.round(w.length * speed), mid.toFixed(1), worst.toFixed(1), cpu.toFixed(1)]
+      .map((v) => String(v).padStart(6))
+      .join('');
     console.log(`  ${String(s).padStart(2)}s${cols}  ${px}  ${w.at(-1)!.shot}`);
   }
   if (a.out) writeFileSync(a.out, JSON.stringify(rec));

@@ -109,7 +109,9 @@ entry in its section; the renderer applies it in `frame()`.
 - **Frames in real time** (`bun scripts/frames.ts`): plays a text in a real browser (`--browser chromium|firefox|safari`,
   one at a time, never in parallel) and prints every slow frame with the story's shot, the director's loads, and
   with `--gl` what the GPU did for the first time just before (a program's first draw, an upload, a new target).
-  `--unlocked` measures fps without vsync (it judders on screen). Chromium runs `--headless` (only the headless
+  `--unlocked` measures fps without vsync (it judders on screen). `--speed 4` runs the story four times as fast (a
+  journey at about 49 s in 12 s; frames still timed in real time), `--journey-at <s>` sets out at once, `--calls`
+  times the renderer's slice work. Chromium runs `--headless` (only the headless
   shell is installed); Safari needs "Allow remote automation" in its Developer settings once.
 - **Sound**: nothing is heard in tests. Listen in the lab (`bun scripts/sound/lab.ts`, scripts/sound/README.md),
   measure levels offline, and ask the user.
