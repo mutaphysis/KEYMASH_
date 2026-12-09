@@ -65,7 +65,8 @@ that is a normal shutdown, not a crash; nothing to fix. Port 5173 is often taken
   ships in the app.
 - `src/engine/worker.ts` — `WorkerCalls` (the page asks a worker, matched by id; where no worker loads, `here` answers
   on the main thread) and `serve` (the worker's side). Work that would cost frames goes there: MYCELIUM_'s grounds
-  (`grounds.ts`). Make the worker with `new Worker(new URL('./x.ts', import.meta.url), { type: 'module' })` written
+  (`grounds.ts`), pictures (`decode.ts`: `decode(blob, options)` for `createImageBitmap`, which Safari runs on the
+  page's thread, 16–25 ms a large picture). Make the worker with `new Worker(new URL('./x.ts', import.meta.url), { type: 'module' })` written
   out, the form Vite bundles; what crosses must survive structuredClone.
 - `src/engine/gl.ts` — WebGL2 programs (COOKIE_, MYCELIUM_): `Program` queues compile + link (`done()`, `link()`,
   `relink()`); a setter per active uniform by its GLSL type; `use(shared, own)` / `set(own)` by uniform name. Texture

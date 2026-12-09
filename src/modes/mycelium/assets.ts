@@ -2,6 +2,7 @@
 // as scripts/forest/matte/pack.py packs it (manifest.json lists every file and its size); only what the scene
 // uses is fetched. The download starts when the mode's code loads, so it runs while the user types; RUN waits
 // for it with a byte count on #boot.
+import { decode } from '../../engine/decode';
 import { atlases, frames, textures } from './assets/manifest.json';
 import { LEAVES, TRUNKS } from './trees';
 
@@ -179,6 +180,6 @@ async function bitmap(file: string, onBytes: (n: number) => void): Promise<Image
   }
   const blob = new Blob(chunks as BlobPart[], { type: 'image/webp' });
   // premultiplied here, so the upload needs no conversion and mipmaps don't bleed transparent texels' colour (a
-  // relief is opaque: unchanged by it)
-  return createImageBitmap(blob, { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' });
+  // relief is opaque: unchanged by it). Decoded in a worker: a forest's new trunks come in while one plays
+  return decode(blob, { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' });
 }
