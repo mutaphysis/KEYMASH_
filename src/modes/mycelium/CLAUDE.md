@@ -115,7 +115,10 @@ entry in its section; the renderer applies it in `frame()`.
   `--unlocked` measures fps without vsync (it judders on screen). `--speed 4` runs the story four times as fast (a
   journey at about 49 s in 12 s; frames still timed in real time), `--journey-at <s>` sets out at once, `--calls`
   times the renderer's slice work, `--hide sky,rain` leaves layers out. The steadiness line compares the frames'
-  timestamps with the `dt` the player moved by. The pixel budget stays pinned (a shadow says where it would have stepped), and
+  timestamps with the `dt` the player moved by. `--sync` reads a pixel of the scene back after every frame (the
+  GPU's time, roughly; it costs frames itself). For what the GPU really did, record a Metal System Trace
+  (`xcrun xctrace record --template 'Metal System Trace' --all-processes`) beside a Safari run: every pass's GPU
+  time in `com.apple.WebKit.GPU`, and ANGLE's own compute work (it found the flat varyings' index rewrites). The pixel budget stays pinned (a shadow says where it would have stepped), and
   every dropped frame (over 1.5 × the median) is listed. Chromium runs `--headless` (only the headless
   shell is installed); Safari needs "Allow remote automation" in its Developer settings once.
 - **Sound**: nothing is heard in tests. Listen in the lab (`bun scripts/sound/lab.ts`, scripts/sound/README.md),

@@ -9,7 +9,9 @@
 // The pixel budget is pinned where it starts, so a measurement keeps one resolution; a shadow budget reports where
 // the real one would have stepped (--free-budget lets it). Every frame over 1.5 × the median is listed: at 60 Hz a
 // single dropped frame is a 33 ms interval. --hide sky,rain,canopy: layers not drawn (the debug menu's), to find
-// which one a slow frame is.
+// which one a slow frame is. --sync waits for the GPU after every frame (a pixel read back) and times that: what a
+// frame costs the GPU, in a browser without timer queries (Safari). It costs frames itself: read its intervals as
+// such.
 // --calls: times the renderer's slice work (adding and dropping slices, a slice's setup, build, canopy, shade, each
 // layer's setup and build, and the trunks' uploads) and lists every call of 1 ms or more
 // --gl: logs what the GL context does for the first time in each frame (a program or texture first drawn with, an
@@ -40,6 +42,7 @@ const { values: a } = parseArgs({
     speed: { type: 'string', default: '1' },
     'free-budget': { type: 'boolean', default: false },
     hide: { type: 'string', default: '' },
+    sync: { type: 'boolean', default: false },
     'journey-at': { type: 'string' },
     out: { type: 'string' },
   },
@@ -130,7 +133,14 @@ async function safari(): Promise<Driver> {
 }
 
 /** in the page: starts the run if the click didn't, then records every frame of the player's loop */
-function record(speed: number, journeyAt: number, pin: boolean, hide: string[]): void {
+/** the slices drawn, each as its opacity and scale (a journey's crossing), the current one starred */
+function slicesOf(r: any): string {
+  return (r?.slices ?? [])
+    .map((s: any) => `${s === r.current ? '*' : ''}${s.view.opacity.toFixed(2)}x${s.view.scale.toFixed(2)}`)
+    .join(' ');
+}
+
+function record(speed: number, journeyAt: number, pin: boolean, hide: string[], sync: boolean): void {
   const w = window as any;
   const rec: any = (w.__rec = { frames: [], loads: [], t0: 0 });
   if (!w.KEYMASH.state.playing) w.KEYMASH.run();
@@ -143,6 +153,8 @@ function record(speed: number, journeyAt: number, pin: boolean, hide: string[]):
     rec.warm = performance.now() - t;
   };
   for (const id of hide) p.r.debug.hidden.add(id);
+  // flat varyings by the first vertex (engine/gl.ts firstVertex): without it ANGLE on Metal rewrites indices
+  rec.provoking = !!p.r.gl?.getExtension('WEBGL_provoking_vertex');
   // the budget pinned: a shadow of it hears every frame and tells where the real one would have stepped
   if (pin) {
     const b = p.r.budget;
@@ -163,6 +175,16 @@ function record(speed: number, journeyAt: number, pin: boolean, hide: string[]):
     loop.call(p, rec.t0 ? story(now) : now);
     const e = performance.now();
     if (!p.running) return;
+    // the GPU's share: a pixel of the scene's target read back waits for every draw into it (the canvas's would wait
+    // for the browser's swap as well)
+    let gpu = 0;
+    const gl = p.r?.gl;
+    const scene = p.r?.scene;
+    if (sync && gl && scene) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, scene.fbo);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, (rec.px ??= new Uint8Array(4)));
+      gpu = performance.now() - e;
+    }
     const d = p.director;
     const t = (story(now) - rec.t0) / 1000;
     if (journeyAt >= 0 && t >= journeyAt && !rec.moved && d) {
@@ -181,7 +203,17 @@ function record(speed: number, journeyAt: number, pin: boolean, hide: string[]):
       };
     }
     // the dt the player moved by (its pace, in real ms: the story's divided by the speed)
-    rec.frames.push([t, e - s, d?.shot ?? '', d?.phase ?? '', p.r?.budget?.pixels ?? 0, (now - rec.t0) / 1000, (p.pace?.dt ?? 0) / speed]);
+    rec.frames.push([
+      t,
+      e - s,
+      d?.shot ?? '',
+      d?.phase ?? '',
+      p.r?.budget?.pixels ?? 0,
+      (now - rec.t0) / 1000,
+      (p.pace?.dt ?? 0) / speed,
+      gpu,
+      (window as any).slicesOf(p.r),
+    ]);
   };
 }
 
@@ -250,6 +282,14 @@ function watchGl(): void {
     const n = typeof data === 'number' ? data : (data?.byteLength ?? 0);
     if (n > 256 * 1024) log(`bufferData ${(n / 1024).toFixed(0)} KB`);
   });
+  // draws ANGLE on Metal can't take as they are: an index offset not on 4 bytes (the indices copied to one that is, by a
+  // compute pass, again whenever the buffer changes), a triangle fan (indices made for it)
+  rec.odd = {};
+  const odd = (what: string) => (rec.odd[`${what} in ${name(program)}`] = (rec.odd[`${what} in ${name(program)}`] ?? 0) + 1);
+  for (const fn of ['drawElements', 'drawElementsInstanced'])
+    wrap(fn, (_gl, [, , , offset]) => void (offset % 4 && odd('index offset off 4 bytes')));
+  for (const fn of ['drawArrays', 'drawArraysInstanced'])
+    wrap(fn, (_gl, [mode]) => void (mode === WebGL2RenderingContext.TRIANGLE_FAN && odd('triangle fan')));
   for (const fn of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced'])
     wrap(fn, () => {
       if (program && !drawn.has(program)) {
@@ -327,7 +367,8 @@ try {
   await until(d, `'KEYMASH' in window`, 60000);
   await d.click();
   const hide = a.hide!.split(',').filter(Boolean);
-  await d.eval(`(${record.toString()})(${speed}, ${journeyAt}, ${!a['free-budget']}, ${JSON.stringify(hide)})`);
+  await d.eval(`window.slicesOf = ${slicesOf.toString()}`);
+  await d.eval(`(${record.toString()})(${speed}, ${journeyAt}, ${!a['free-budget']}, ${JSON.stringify(hide)}, ${a.sync})`);
   if (a.gl) await d.eval(`(${watchGl.toString()})()`);
   if (a.calls) await d.eval(`(${watchCalls.toString()})()`);
   await until(d, `window.__rec.t0 > 0`, 60000).catch(async (e) => {
@@ -336,9 +377,9 @@ try {
   });
   await new Promise((res) => setTimeout(res, (secs * 1000) / speed));
   const rec = await d.eval<any>(`window.__rec`);
-  // [story s, player ms, shot, phase, budget px, real s, paced ms]: intervals in real time, every time printed the
-  // story's
-  const frames: [number, number, string, string, number, number, number][] = rec.frames;
+  // [story s, player ms, shot, phase, budget px, real s, paced ms, GPU wait ms (--sync)]: intervals in real time,
+  // every time printed the story's
+  const frames: [number, number, string, string, number, number, number, number, string][] = rec.frames;
   const iv = frames.slice(1).map((f, i) => ({ t: f[0], dt: (f[5] - frames[i]![5]) * 1000, cpu: f[1], shot: f[2], phase: f[3] }));
   const sorted = iv.map((f) => f.dt).sort((x, y) => x - y);
   const q = (k: number) => sorted[Math.floor(k * (sorted.length - 1))]!.toFixed(1);
@@ -365,6 +406,7 @@ try {
       'the dt moved by',
       window.map((f) => f[6]),
     );
+  console.log(`WEBGL_provoking_vertex: ${rec.provoking ? 'offered' : 'not offered'}`);
   if (rec.warm !== undefined) console.log(`warm-up at the start: ${rec.warm.toFixed(1)} ms`);
   console.log('loads:', JSON.stringify(rec.loads.map((l: any) => ({ ...l, t: +l.t.toFixed(2), sync: l.sync && +l.sync.toFixed(1) }))));
   const med = Number(q(0.5));
@@ -389,6 +431,11 @@ try {
     for (const [n, what, ms] of (rec.calls ?? []) as [number, string, number][])
       console.log(`  ${at(n).toFixed(2)}: ${what} ${ms.toFixed(1)}`);
   }
+  if (a.gl && rec.odd) {
+    console.log('draws ANGLE on Metal turns into compute work (per frame, averaged):');
+    for (const [k, n] of Object.entries(rec.odd as Record<string, number>).sort((x, y) => y[1] - x[1]))
+      console.log(`  ${(n / frames.length).toFixed(1).padStart(6)}  ${k}`);
+  }
   if (a.gl) {
     // every first use after the start, by second, to see what comes in when
     console.log('gl: first uses and uploads after 2 s (t s: what)');
@@ -400,6 +447,23 @@ try {
       seen.set(k, (seen.get(k) ?? 0) + 1);
     }
     for (const [k, c] of seen) console.log(`  ${k}${c > 1 ? ` ×${c}` : ''}`);
+  }
+  if (a.sync) {
+    // the frames the GPU took longest over, and what it takes per shot and phase
+    console.log('GPU wait (--sync), the 15 longest (t s: ms, shot, phase):');
+    const byGpu = frames.slice(1).sort((x, y) => y[7] - x[7]);
+    for (const f of byGpu.slice(0, 15)) console.log(`  ${f[0].toFixed(2)}: ${f[7].toFixed(1)}  ${f[2]}  ${f[3]}  ${f[8]}`);
+    const groups = new Map<string, number[]>();
+    for (const f of frames.slice(1)) {
+      const k = `${f[2]} / ${f[3]}`;
+      groups.set(k, [...(groups.get(k) ?? []), f[7]]);
+    }
+    console.log('GPU wait per shot / phase: median, p90, max (ms)');
+    for (const [k, xs] of groups) {
+      xs.sort((x, y) => x - y);
+      const at = (q: number) => xs[Math.floor(q * (xs.length - 1))]!.toFixed(1);
+      console.log(`  ${k}: ${at(0.5)} ${at(0.9)} ${at(1)}  (${xs.length} frames)`);
+    }
   }
   console.log('per second: fps / median interval / worst interval / mean cpu / budget px / shot');
   for (let s = 0; s < secs; s++) {
