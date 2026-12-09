@@ -81,7 +81,7 @@ that is a normal shutdown, not a crash; nothing to fix. Port 5173 is often taken
   so compiling never stalls the page. In dev, saving a shader relinks what it changed in place (the index ends with
   `if (import.meta.hot) import.meta.hot.accept()`); a failing one keeps its old program and shows in Vite's overlay.
 - `src/ui/budget.ts` — `PixelBudget`: steps a renderer down a ladder of pixel budgets (`LADDER`) as frames come
-  slowly, never up on its own; hidden or unfocused frames don't count, coming back returns to the last good rung.
+  slowly, never up on its own; hidden or unfocused frames don't count, nor one drawn with `dt` 0 (a start's), coming back returns to the last good rung.
   `frame()` is true when the budget changed. COOKIE_ and MYCELIUM_ size their scene target with it, KEYMASH_ and
   PETRI_ their canvas.
 - `src/ui/follow.ts` — `CodeFollow`: keeps `#codeview` on what is being read, scrolling only when no line being read

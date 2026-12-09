@@ -42,8 +42,11 @@ export class PixelBudget {
     return Math.min(1, Math.sqrt(this.pixels / Math.max(1, w * h)));
   }
 
-  /** call once per drawn frame; true when the budget has just changed */
+  /** call once per drawn frame; true when the budget has just changed. A frame drawn with no time passing (dt 0: a
+   * start's first frame, a warm-up) is not the loop's and says nothing: the pause after it (a boot text's 420 ms) would
+   * count as one slow frame and step a fast device down for good */
   frame(dt: number): boolean {
+    if (dt <= 0) return false;
     const now = performance.now();
     // a hidden or unfocused page may be throttled: its frames say nothing about the device
     if (typeof document !== 'undefined' && (document.hidden || !document.hasFocus())) {
