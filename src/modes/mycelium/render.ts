@@ -55,7 +55,7 @@ import type { Air, Climate, ClimateChange, ClimateNow, ClimateRates } from './cl
 import { windOf } from './wind';
 import { clearTarget, freeTarget, target } from './gl';
 import type { Target } from './gl';
-import { touched } from '../../engine/gl';
+import { firstVertex, touched } from '../../engine/gl';
 import type { GL } from '../../engine/gl';
 import { programs, withWeather } from './shaders';
 import { PixelBudget } from '../../ui/budget';
@@ -316,6 +316,9 @@ export class ForestRenderer {
     const gl = s.gl;
     // a saved shader file (dev) relinks them in place; the baked shade comes from one of them
     const setup = ++this.setups;
+    // flat varyings are the same on all of a primitive's vertices here (per piece, leaf, tree, fly): the first
+    // vertex's, as Metal has it, so ANGLE needn't rewrite every such draw's indices
+    firstVertex(gl);
     s.p = s.pw = null;
     this.warmed = false;
     const bake = () => this.slices.forEach((sl) => sl.bakeShade());

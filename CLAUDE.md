@@ -74,6 +74,9 @@ that is a normal shutdown, not a crash; nothing to fix. Port 5173 is often taken
   units are shared by every program, so a draw sets its textures right before it. A program keeps its uniforms:
   `use()` sets `shared` again only after `touched(shared)`, so a shared value a program overrides in `own` it must
   override at every use. A name in `own` the source doesn't declare throws; `ShaderError` maps the log to file:line.
+  `firstVertex(gl)`: flat varyings from a primitive's first vertex (`WEBGL_provoking_vertex`), Metal's convention;
+  without it ANGLE on Metal (Safari, Chromium on a Mac) rewrites every such draw's indices in a compute pass. A
+  program with a `flat` varying keeps it the same on all of a primitive's vertices, so the convention changes nothing.
 - `src/engine/shaders.ts` — `shaders({ mode, files, head, programs, hot, url })`: a mode's `shaders/index.ts` hands
   over its files (eager `import.meta.glob` of `?raw`), the lines ahead of every stage, its `PROGRAMS` table, its
   `import.meta.hot` / `url`, and gets `sources()` and `await programs(gl, onSwap)`. `#include "x.glsl"` (each piece

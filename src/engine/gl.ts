@@ -43,6 +43,20 @@ const writes = new WeakMap<object, number>();
 
 /** `shared` (what a frame's programs share) was written: each program sets it again at its next use(). Writing a
  * texture needn't say so: shared textures are bound at every use */
+/**
+ * A `flat` varying from a primitive's first vertex, not its last (GL's): Metal's own convention. On Metal (Safari,
+ * Chromium on a Mac) ANGLE otherwise rewrites the indices of every draw whose program has a flat varying, in a compute
+ * pass of its own: 1–2 ms of GPU a frame for MYCELIUM_, 8–11 ms in the frame many new draws first come in. Only for
+ * programs whose flat values are the same on every vertex of a primitive (per instance, per piece): then the
+ * convention changes no pixel. Returns whether the browser offers it; again after a lost context.
+ */
+export function firstVertex(gl: WebGL2RenderingContext): boolean {
+  const ext = gl.getExtension('WEBGL_provoking_vertex');
+  if (!ext) return false;
+  ext.provokingVertexWEBGL(ext.FIRST_VERTEX_CONVENTION_WEBGL);
+  return true;
+}
+
 export function touched(shared: Values): void {
   writes.set(shared, (writes.get(shared) ?? 0) + 1);
 }

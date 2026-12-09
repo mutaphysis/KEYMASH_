@@ -26,6 +26,8 @@ does and how it draws: `README.md` here. Shared conventions: the root `CLAUDE.md
   `weathered(climate)`, so a calm forest's pictures stay byte-identical.
 - **Time**: growth runs on the slice's clock (`age` while `grows`); easing through `ease.ts` (`smooth`, `smoothstep`,
   `ramp`) with its timings named, not inline. Reduced motion (`gentle`) stills what moves.
+- **Flat varyings** are the same on all of a primitive's vertices (per piece, instance, tree, leaf):
+  `firstVertex` (src/engine/gl.ts) takes them from the first vertex, Metal's way, so ANGLE needn't rewrite indices.
 - **The uniforms every program shares** are `Shared` (layer.ts), one owner per group; whoever writes them calls
   `touched(common)` (src/engine/gl.ts only sets them again then).
 
