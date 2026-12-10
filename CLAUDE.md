@@ -21,6 +21,7 @@ bun scripts/sheet.ts # re-render cheat-sheet pictures + the picture table in src
 bun scripts/icons.ts # re-render public/ icons from scripts/icon.svg
 bun scripts/perf.ts  # MYCELIUM_ GPU perf report: frame time, cost per layer, overdraw, shader cost per fragment (--help)
 bun scripts/frames.ts # MYCELIUM_ in real time in Chromium, Firefox or Safari: every frame, the slow ones and why (--gl)
+bun scripts/capture.ts # MYCELIUM_'s newest capture (C on its stage in dev): what it says; --repro restores and draws it
 bun scripts/sound/lab.ts # MYCELIUM_ sound lab on :5190 (scripts/sound/README.md): listen, vote, compare the mix
 ```
 
@@ -115,6 +116,9 @@ that is a normal shutdown, not a crash; nothing to fix. Port 5173 is often taken
 - `scripts/icons.ts` — `scripts/icon.svg` → the PNGs in `public/` (bytes differ between Chromium versions: don't
   commit re-renders of an unchanged icon). `scripts/ui-icons.ts` — the UI icons. `scripts/checker-lint.ts` — oxlint +
   oxfmt for the dev overlay.
+- `scripts/capture.ts` — MYCELIUM_'s captures (C in dev, `debug/captures/`): reads one, `--repro` restores it;
+  `scripts/capture/plugin.ts` is the dev server's `/__capture`. Workflow:
+  [src/modes/mycelium/CLAUDE.md](src/modes/mycelium/CLAUDE.md), the `mycelium-capture` skill.
 - `scripts/perf.ts` — MYCELIUM_'s perf harness on the real GPU; its workflow:
   [src/modes/mycelium/CLAUDE.md](src/modes/mycelium/CLAUDE.md).
 

@@ -26,6 +26,7 @@ bun run analyze       # build, then open the bundle analyzer (DevTools for Rolld
 bun scripts/sheet.ts  # re-render the cheat-sheet pictures (see "Cheat-sheet pictures")
 bun scripts/icons.ts  # re-render the app icons from scripts/icon.svg
 bun scripts/perf.ts   # MYCELIUM_ performance report on the real GPU (--help for options)
+bun scripts/capture.ts  # MYCELIUM_'s newest capture (C on its stage in dev): what it says; --repro draws it again
 bun scripts/sound/lab.ts  # MYCELIUM_'s sound lab: listen to the piano, the composer, wind, rain, the mix
 ```
 
@@ -159,6 +160,7 @@ src/styles/global.css.ts the app shell's styles
 src/i18n.ts              language detection + defineMessages(); the shared UI's text
 scripts/sheet.ts         renders the cheat-sheet pictures (browser side: scripts/sheet/)
 scripts/perf.ts          MYCELIUM_'s GPU perf harness (browser side: scripts/perf/, GL instrumentation scripts/perf/gltrace.ts)
+scripts/capture.ts       MYCELIUM_'s captures: reads one, restores it in Chromium (dev server side: scripts/capture/plugin.ts)
 scripts/sound/           MYCELIUM_'s sound tools: the lab, the piano's cutting and packing (scripts/sound/README.md)
 scripts/icons.ts         renders the app icons
 scripts/ui-icons.ts      downloads the UI icons from the Iconify API and writes src/ui/icons/index.ts

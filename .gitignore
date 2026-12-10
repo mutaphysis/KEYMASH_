@@ -9,3 +9,6 @@ __pycache__/
 scripts/perf/out/
 scripts/sound/raw/
 .claude/worktrees/
+
+# MYCELIUM_ captures (the dev server writes them: scripts/capture/plugin.ts)
+debug/

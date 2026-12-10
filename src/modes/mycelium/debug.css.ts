@@ -72,3 +72,50 @@ globalStyle(`${panel} select`, {
   color: 'inherit',
 });
 globalStyle(`${panel} option`, { background: 'rgb(8,10,8)', color: vars.color.text });
+
+/** the capture (capture/capture.ts): over the frozen stage, a region dragged out on it, a bar for the note */
+export const captureLayer = style({
+  position: 'absolute',
+  inset: 0,
+  zIndex: 7,
+  cursor: 'crosshair',
+  touchAction: 'none',
+  boxShadow: `inset 0 0 0 2px ${rgba(vars.rgb.accent, 0.8)}`,
+});
+
+export const captureRegion = style({
+  position: 'absolute',
+  outline: `2px solid ${rgba(vars.rgb.accent, 1)}`,
+  boxShadow: '0 0 0 100vmax rgba(0,0,0,.35)',
+  pointerEvents: 'none',
+});
+
+export const captureBar = style({
+  position: 'absolute',
+  left: 8,
+  right: 8,
+  bottom: 8,
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: 6,
+  padding: '6px 8px',
+  borderRadius: 8,
+  background: 'rgba(8,10,8,.86)',
+  color: vars.color.text,
+  font: '11px/1.5 ui-monospace, monospace',
+  cursor: 'auto',
+});
+
+export const captureHint = style({ flexBasis: '100%', color: rgba(vars.rgb.fg, 0.7) });
+
+export const captureNote = style({
+  flex: 1,
+  minWidth: 160,
+  font: 'inherit',
+  padding: '3px 6px',
+  border: `1px solid ${rgba(vars.rgb.fg, 0.25)}`,
+  borderRadius: 6,
+  background: 'transparent',
+  color: 'inherit',
+});

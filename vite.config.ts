@@ -4,6 +4,7 @@ import checker from 'vite-plugin-checker';
 import { execSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { captures } from './scripts/capture/plugin.ts';
 
 // The modes a build ships; `bun run dev` has every mode. The header cycles through them in the
 // order of src/modes/index.ts.
@@ -58,6 +59,8 @@ export default defineConfig(({ command, mode }) => ({
   plugins: [
     vanillaExtractPlugin(),
     onlyModes(),
+    // dev: MYCELIUM_'s captures (C on its stage) written to debug/captures/
+    captures(),
     checker({
       enableBuild: false,
       overlay: { initialIsOpen: false },

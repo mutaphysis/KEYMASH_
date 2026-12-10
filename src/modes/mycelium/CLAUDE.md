@@ -39,6 +39,10 @@ the debug menu if it has one. It draws at the anchors in `ANCHORS` (layer.ts) wh
 A layer that draws only in some weather, season or time of day needs a climate in `WARM` (render.ts) that brings it:
 `warm()` draws every program once behind the boot text, since a browser builds a program's GPU pipeline at its
 first draw (Safari and Firefox stalled 100 ms the first time rain fell).
+A layer that keeps anything of its own from frame to frame that its ground, clock and climate don't give (a
+simulation, something eased: the falling leaves, the glints, the rain's slant) saves and loads it (`Layer.save` /
+`load`), and so does any other class that does (`Slice`, `ForestRenderer`, `Director`, `Story`, `Fall`): a capture
+that misses it restores a different frame (`bun scripts/capture.ts --repro` shows how far off).
 
 ## Files
 
@@ -98,11 +102,25 @@ Debug: `debug.ts` — `DebugMenu` (dev only, a dynamic import in player.ts): wea
 (`ForestRenderer.debug`), clocks, wind scale, layers on/off, wireframe, a journey, live values. A new knob is one
 entry in its section; the renderer applies it in `frame()`.
 
+Capture: `capture/` (dev only, imported after the debug menu). `capture.ts` — `Capture`: C freezes the player
+(`CaptureHost.freeze`: the loop and the sound stop), the state is taken and encoded at once, the frame drawn again
+(`ForestRenderer.still()`: `frame(0)` moves nothing) and read back; the overlay takes a region and a note; save draws
+the frame with each layer left out (`debug.hidden`) and posts everything to the dev server's `/__capture`
+(`scripts/capture/plugin.ts`, which adds the git state and puts the capture into frame.png's iTXt chunk:
+`scripts/capture/png.ts`). `snapshot.ts` — `snapshot(host)` / `restore(host, s)`: grounds by what they were asked
+with (`Grounds.askOf`) and read again, a digest saying whether they read differently now; everything else through
+the classes' `save` / `load` (`restore` for the director). `codec.ts` — JSON with typed arrays, Maps, Sets, the
+non-finite numbers, and shared objects kept shared (the renderer and the director compare some climates by identity).
+`file.ts` — `CaptureFile`, `CaptureNotes`, plain types the scripts read too. `restore` (via `KEYMASH.player.capture`)
+pins the stage at the capture's size (`CaptureHost.pin`); `step(n, dt)` plays on without sound (the piano's light
+stays as saved), so stepping is the same every time.
+
 ## Tests and tools
 
 - Tests (pure parts): `mycelium` (readGround on random text, its budget), `world`, `space`, `ribbon`, `mycorrhiza`,
-  `undergrowth`, `fall`, `wind`, `climate`, `lexicon`, `glints`, `story`, `director` (with fakes), `music`, `sound`,
-  `sampler`.
+  `undergrowth`, `fall`, `wind`, `climate`, `lexicon`, `glints`, `story`, `director` (with fakes; saved mid-journey
+  and restored), `music`, `sound`, `sampler`, `capture` (the codec, `rng`'s state, the PNG chunk, a fall and glints
+  saved and loaded).
 - The cheat sheet: `bun scripts/sheet.ts` (`mycelium` in scripts/sheet/shoot.ts: one renderer, `RATES`).
 - **Perf** (`bun scripts/perf.ts`, real GPU): `--label before`, change, `--compare before`; `--per-draw`,
   `--heatmaps`. The scene pictures are byte-identical between runs of the same code and the same texts in the same
@@ -125,6 +143,13 @@ entry in its section; the renderer applies it in `frame()`.
   `--unlocked` in Chromium the intervals give each layer's cost in exactly that frame. The pixel budget stays pinned (a shadow says where it would have stepped), and
   every dropped frame (over 1.5 × the median) is listed. Chromium runs `--headless` (only the headless
   shell is installed); Safari needs "Allow remote automation" in its Developer settings once.
+- **Captures** (`bun scripts/capture.ts [name] [--repro]`): what the user saw when something looked wrong, with the
+  whole state to draw it again. Start from the capture, not a guess: read the summary and look at `marked.jpg`,
+  `region.png` and the `without-<layer>.jpg` shots (`drawn` names the layers that draw in the region), then
+  `--repro` (it must say the frame matches: mean ~0, nothing in the region off by more than 8; a ground the readers
+  now read differently is said). Fix, run `--repro --out <dir>` again and compare the region before and after.
+  `--steps 30,120` for what moves, `--hide` and `--eval` to take it apart. The capture ran on `git.commit` with its
+  uncommitted `--diff`: a repro on other code shows that code. The `mycelium-capture` skill has the steps.
 - **Sound**: nothing is heard in tests. Listen in the lab (`bun scripts/sound/lab.ts`, scripts/sound/README.md),
   measure levels offline, and ask the user.
 

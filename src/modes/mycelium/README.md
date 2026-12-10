@@ -270,6 +270,15 @@ climate's sliders (each pins its value over the text's until reset), the clocks,
 on or off, the wireframe (each draw's edges in a colour per shader, with a legend of triangle counts), a journey now
 (also Space), and the live climate read out. A production build never loads it.
 
+**C** freezes the frame for a capture: drag a region over what is wrong (or none: the whole frame), write a note,
+Enter saves, Esc goes on. The dev server writes `debug/captures/<when>-<note>/` (git-ignored; `LATEST` names the
+newest): `frame.png`, the whole frame as drawn, carrying the forest's whole state and notes on what was going on in a
+text chunk; `marked.jpg` with the region drawn on it; `region.png`; and the region with each layer that draws there
+left out in turn (`without-<layer>.jpg`). `bun scripts/capture.ts` prints what a capture says (the note, the text,
+the camera, the climate, the journey, the last frames' timing, the page's errors, the commit and its uncommitted
+diff); `--repro` sets the same forest up in headless Chromium and draws the frame again beside the original, and
+`--steps` plays it on from there.
+
 ## Assets
 
 `assets/` is the forest library as `scripts/forest/matte/pack.py` packs it (atlases, textures, `manifest.json`), the

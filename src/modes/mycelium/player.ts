@@ -23,6 +23,7 @@ import { lifeStarts } from './undergrowth';
 import { t } from './messages';
 import { stage3d } from './theme.css';
 import type { DebugMenu } from './debug';
+import type { Capture } from './capture/capture';
 import { ForestSound } from './sound/sound';
 import { readWords } from './lexicon';
 
@@ -66,8 +67,13 @@ export class ForestPlayer implements ModePlayer {
   private gesture: { x: number; y: number; spread: number; t: number } | null = null;
   private vx = 0;
   private vy = 0;
-  /** dev builds: the debug menu, once loaded */
+  /** dev builds: the debug menu and the capture (capture/), once loaded */
   private debug: DebugMenu | null = null;
+  capture: Capture | null = null;
+  /** dev builds: held still by the capture (nothing moves, no input), and the stage held at a size of its own (a
+   * capture restored at the size it was taken at) */
+  private frozen = false;
+  private pinned: { w: number; h: number } | null = null;
   /** the piano and the wind (sound/) */
   private sound: ForestSound;
   /** whether the text playing names Christmas (read once per text: the sound's carols) */
@@ -93,7 +99,7 @@ export class ForestPlayer implements ModePlayer {
       (e) => {
         e.preventDefault();
         // on a journey the camera is the director's
-        if (this.director?.travelling) return;
+        if (this.director?.travelling || this.frozen) return;
         // from now on the camera is the hand's, not the story's (until the next slice)
         this.director?.hand();
         const k = e.deltaMode === 1 ? 16 : 1; // lines → pixels
@@ -113,19 +119,56 @@ export class ForestPlayer implements ModePlayer {
    * the Space key moves the forest on now (the director's journey, to look at it), unless it is typed into the editor */
   private async debugTools(): Promise<void> {
     window.addEventListener('keydown', (e) => {
-      if (e.code !== 'Space' || !this.running || (e.target as HTMLElement | null)?.closest?.('textarea, input')) return;
+      if (e.code !== 'Space' || !this.running || this.frozen || (e.target as HTMLElement | null)?.closest?.('textarea, input')) return;
       e.preventDefault();
       this.director?.moveOn();
     });
     const { DebugMenu } = await import('./debug');
     this.debug = new DebugMenu({ r: this.r, wrap: this.wrap, director: () => this.director });
     this.debug.show(this.running);
+    const { Capture } = await import('./capture/capture');
+    // what the capture needs of the player: to hold it still, save it, and set it up again
+    this.capture = new Capture({
+      r: this.r,
+      wrap: this.wrap,
+      canvas: this.canvas,
+      grounds: this.grounds,
+      running: () => this.running,
+      frozen: () => this.frozen,
+      src: () => this.src ?? '',
+      setSrc: (src) => (this.src = src),
+      fling: () => [this.vx, this.vy],
+      setFling: ([vx, vy]) => ([this.vx, this.vy] = [vx, vy]),
+      director: () => this.director,
+      direct: (src) => (this.director = new Director<Slice>(this.r, (s, n, stand) => this.load(s, n, stand), src, this.r.gentle)),
+      freeze: (on) => this.freeze(on),
+      step: (dt) => this.step(dt),
+      pin: (size) => {
+        this.pinned = size;
+        this.fit();
+      },
+    });
+  }
+
+  /** dev builds (the capture): nothing moves while frozen, the sound stops; thawed, it goes on from there */
+  private freeze(on: boolean): void {
+    if (on === this.frozen) return;
+    this.frozen = on;
+    cancelAnimationFrame(this.raf);
+    this.touches.clear();
+    this.gesture = null;
+    if (on) this.sound.stop();
+    else if (this.running) {
+      this.sound.start();
+      this.pace.reset();
+      this.raf = requestAnimationFrame(this.loop);
+    }
   }
 
   fit(): void {
     // layout size, not getBoundingClientRect: transition animations transform the app
-    const w = this.wrap.clientWidth;
-    const h = this.wrap.clientHeight;
+    const w = this.pinned?.w ?? this.wrap.clientWidth;
+    const h = this.pinned?.h ?? this.wrap.clientHeight;
     if (w < 2 || h < 2) return;
     this.fitW = w;
     this.fitH = h;
@@ -205,7 +248,9 @@ export class ForestPlayer implements ModePlayer {
   stop(_silent = false): void {
     this.run++;
     this.running = false;
+    this.frozen = false;
     this.active = false;
+    this.capture?.close();
     this.sound.stop();
     this.touches.clear();
     this.gesture = null;
@@ -253,7 +298,7 @@ export class ForestPlayer implements ModePlayer {
   }
 
   private down(e: PointerEvent): void {
-    if (!this.running) return;
+    if (!this.running || this.frozen) return;
     this.canvas.setPointerCapture(e.pointerId);
     this.canvas.classList.add('drag');
     this.touches.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
@@ -355,10 +400,19 @@ export class ForestPlayer implements ModePlayer {
   }
 
   private loop(now: number): void {
-    if (!this.running) return;
-    if (this.wrap.clientWidth !== this.fitW || this.wrap.clientHeight !== this.fitH) this.fit();
+    if (!this.running || this.frozen) return;
+    const t0 = performance.now();
+    if ((this.pinned?.w ?? this.wrap.clientWidth) !== this.fitW || (this.pinned?.h ?? this.wrap.clientHeight) !== this.fitH) this.fit();
     this.raf = requestAnimationFrame(this.loop);
     const dt = Math.min(0.1, this.pace.step(now) / 1000);
+    this.step(dt);
+    this.listen(dt);
+    this.debug?.tick(dt);
+    this.capture?.tick(now, dt, performance.now() - t0);
+  }
+
+  /** a frame of `dt` seconds: the fling, the director, the picture (the loop's, and a restored capture's steps) */
+  private step(dt: number): void {
     if (this.director?.travelling) this.vx = this.vy = 0;
     if (!this.gesture && (this.vx || this.vy)) {
       this.r.pan(this.vx * dt, this.vy * dt);
@@ -369,7 +423,5 @@ export class ForestPlayer implements ModePlayer {
     }
     this.director?.frame(dt);
     this.r.frame(dt);
-    this.listen(dt);
-    this.debug?.tick(dt);
   }
 }
