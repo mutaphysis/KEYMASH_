@@ -11,7 +11,8 @@
 // single dropped frame is a 33 ms interval. --hide sky,rain,canopy: layers not drawn (the debug menu's), to find
 // which one a slow frame is. --sync waits for the GPU after every frame (a pixel read back) and times that: what a
 // frame costs the GPU, in a browser without timer queries (Safari). It costs frames itself: read its intervals as
-// such. --freeze-at <s> stops the story there and draws that frame on (the GPU's work for it, again and again);
+// such. --pixels <n>: the scene at that many pixels (1400000 is the desktop's). --shot file.png: the page as the screen shows it at the end (with --freeze-at, the same frame each run).
+// --freeze-at <s> stops the story there and draws that frame on (the GPU's work for it, again and again);
 // --cycle far,sky,… then leaves one layer out a second at a time, in turn (none first): its cost in that very frame,
 // read off a Metal System Trace (CLAUDE.md of the mode).
 // --calls: times the renderer's slice work (adding and dropping slices, a slice's setup, build, canopy, shade, each
@@ -49,6 +50,8 @@ const { values: a } = parseArgs({
     cycle: { type: 'string', default: '' },
     'journey-at': { type: 'string' },
     out: { type: 'string' },
+    shot: { type: 'string' },
+    pixels: { type: 'string' },
   },
 });
 /** story seconds to play (the player's clock), how much faster than real time it runs */
@@ -64,6 +67,8 @@ interface Driver {
   open(url: string): Promise<void>;
   eval<T>(expr: string): Promise<T>;
   click(): Promise<void>;
+  /** the page as the screen shows it (the compositor's work included), as PNG bytes */
+  shot(): Promise<Buffer>;
   close(): Promise<void>;
 }
 
@@ -89,6 +94,7 @@ async function playwright(name: string): Promise<Driver> {
     open: async (url) => void (await page.goto(url)),
     eval: (expr) => page.evaluate(expr),
     click: () => page.mouse.click(W / 2, H / 2),
+    shot: () => page.screenshot(),
     close: () => browser.close(),
   };
 }
@@ -129,6 +135,7 @@ async function safari(): Promise<Driver> {
       const el = await call('POST', s + '/element', { using: 'css selector', value: '#stageWrap' });
       await call('POST', `${s}/element/${Object.values(el)[0]}/click`, {});
     },
+    shot: async () => Buffer.from((await call('GET', s + '/screenshot')) as string, 'base64'),
     close: async () => {
       await call('DELETE', s).catch(() => {});
       driver.kill();
@@ -144,7 +151,16 @@ function slicesOf(r: any): string {
     .join(' ');
 }
 
-function record(speed: number, journeyAt: number, pin: boolean, hide: string[], sync: boolean, freezeAt: number, cycle: string[]): void {
+function record(
+  speed: number,
+  journeyAt: number,
+  pin: boolean,
+  hide: string[],
+  sync: boolean,
+  freezeAt: number,
+  cycle: string[],
+  pixels: number,
+): void {
   const w = window as any;
   const rec: any = (w.__rec = { frames: [], loads: [], t0: 0 });
   if (!w.KEYMASH.state.playing) w.KEYMASH.run();
@@ -160,6 +176,8 @@ function record(speed: number, journeyAt: number, pin: boolean, hide: string[], 
   // flat varyings by the first vertex (engine/gl.ts firstVertex): without it ANGLE on Metal rewrites indices
   rec.provoking = !!p.r.gl?.getExtension('WEBGL_provoking_vertex');
   // the budget pinned: a shadow of it hears every frame and tells where the real one would have stepped
+  // a scene of this many pixels (a budget of one rung): what a smaller scene would change
+  if (pixels > 0) p.r.budget = new p.r.budget.constructor([pixels]);
   if (pin) {
     const b = p.r.budget;
     const shadow = new b.constructor();
@@ -389,7 +407,7 @@ try {
   const hide = a.hide!.split(',').filter(Boolean);
   await d.eval(`window.slicesOf = ${slicesOf.toString()}`);
   await d.eval(
-    `(${record.toString()})(${speed}, ${journeyAt}, ${!a['free-budget']}, ${JSON.stringify(hide)}, ${a.sync}, ${a['freeze-at'] === undefined ? -1 : Number(a['freeze-at'])}, ${JSON.stringify(a.cycle!.split(',').filter(Boolean))})`,
+    `(${record.toString()})(${speed}, ${journeyAt}, ${!a['free-budget']}, ${JSON.stringify(hide)}, ${a.sync}, ${a['freeze-at'] === undefined ? -1 : Number(a['freeze-at'])}, ${JSON.stringify(a.cycle!.split(',').filter(Boolean))}, ${Number(a.pixels ?? 0)})`,
   );
   if (a.gl) await d.eval(`(${watchGl.toString()})()`);
   if (a.calls) await d.eval(`(${watchCalls.toString()})()`);
@@ -398,6 +416,7 @@ try {
     throw e;
   });
   await new Promise((res) => setTimeout(res, (secs * 1000) / speed));
+  if (a.shot) writeFileSync(a.shot, await d.shot());
   const rec = await d.eval<any>(`window.__rec`);
   // [story s, player ms, shot, phase, budget px, real s, paced ms, GPU wait ms (--sync)]: intervals in real time,
   // every time printed the story's
