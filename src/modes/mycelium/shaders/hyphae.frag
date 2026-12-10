@@ -84,6 +84,13 @@ const float TIP = 0.4;
 /** a tip's glow between the piano's notes, and what a note (its band's, by the strand's width) adds */
 const float TIP_REST = 0.5;
 const float TIP_BEAT = 1.2;
+/** the widths over which a strand turns into a cord (a bundle of threads: a rhizomorph); how far apart its fibres lie
+ * (view units across, and how long they run along it), how much its edge wanders in and out (share of its half width),
+ * and how far past its end its longest fibres reach (half widths) */
+const vec2 CORD_FROM = vec2(1.6, 3.2);
+const vec2 FIBRE = vec2(0.8, 20.0);
+const float CORD_WANDER = 0.22;
+const float FRAY = 1.6;
 /** by night: how much brighter the glow gets, and how much of it spills onto the soil around the strand */
 const float NIGHT_GLOW = 0.44;
 const float NIGHT_SPILL = 0.108;
@@ -115,11 +122,32 @@ void main() {
   float thread = ribbonCover(d, vWidth * 0.5, pxd);
   // fibrous: the thread's brightness wanders along it
   thread *= 0.65 + 0.35 * vnoise(vec2(vArc * 0.2, vSeed * 50.0));
+  // a thick strand is a cord, a bundle of threads, not a tube: fibres run along it, it thins and lets the soil through
+  // toward its edges (round, not flat), its edge wanders in and out as the bundle bulges and thins, and at its end the
+  // fibres fray out, each ending on its own, instead of a round cap. Fine threads stay as they were
+  float cord = smoothstep(CORD_FROM.x, CORD_FROM.y, vWidth);
+  // its fibres' pattern inside it (1 elsewhere): its light comes from them too
+  float weave = 1.0;
+  if (cord > 0.0) {
+    float r = vWidth * 0.5;
+    float fibres = 0.55 * vnoise(vec2(vArc / FIBRE.y, vAcross / FIBRE.x + vSeed * 37.0)) +
+      0.45 * vnoise(vec2(vArc / (0.45 * FIBRE.y), vAcross / (0.45 * FIBRE.x) + vSeed * 11.0));
+    float edge = r * (1.0 - CORD_WANDER * vnoise(vec2(vArc / 11.0, sign(vAcross) * 7.0 + vSeed * 19.0)));
+    // past the end: a fibre strong here reaches up to FRAY half widths on, a weak one stops short
+    float reach = over / mix(0.25, FRAY, smoothstep(0.3, 0.75, fibres));
+    float dc = length(vec2(reach + ahead, vAcross * r / edge));
+    float u = min(abs(vAcross) / edge, 1.0);
+    float body = (0.3 + 0.7 * sqrt(1.0 - u * u)) * (0.2 + 0.9 * smoothstep(0.3, 0.7, fibres));
+    // where it frays, only its fibres
+    body *= mix(1.0, smoothstep(0.4, 0.7, fibres), smoothstep(0.0, 0.5 * r, over));
+    thread = mix(thread, ribbonCover(dc, r, pxd) * body, cord);
+    weave = mix(1.0, 0.25 + body, cord * (1.0 - smoothstep(edge, edge + 1.5, dc)));
+  }
   // the fuzz: streaks running along the thread, thinning out away from it
   float side = sign(vAcross);
   float fuzz = vnoise(vec2(vArc * 0.45 + side * 17.0, d * 0.9 + vSeed * 31.0));
   fuzz = smoothstep(0.55, 0.95, fuzz) * exp(-d / (1.2 + vWidth)) * 0.55;
-  float halo = exp(-d * d / (vHalf * vHalf * 0.12));
+  float halo = exp(-d * d / (vHalf * vHalf * 0.12)) * weave;
 
   float fresh = exp(-age * FRESH_DECAY);
   float tip = smoothstep(TIP, 0.0, age);
