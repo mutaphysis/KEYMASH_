@@ -255,7 +255,10 @@ async function scenario(o: BenchOptions, main: Rig, text: string, view: string):
   const draws = once(main);
   const images: Record<string, string> = { scene: main.cv.toDataURL('image/jpeg', 0.85) };
   const groups = [...new Set(draws.map((d) => d.group))];
-  const scene = draws.find((d) => d.fbo)?.fbo ?? null;
+  // the renderer's scene target (private; TS only): the first target drawn into is the sky's, a sixth the size
+  const scene = (main.r as unknown as { scene: { fbo: WebGLFramebuffer } | null }).scene?.fbo ?? null;
+  if (!scene || !draws.some((d) => d.fbo === scene))
+    throw new Error('ForestRenderer has no scene target any more: update scripts/perf/bench.ts');
   const [tw, th] = main.trace.sizes.get(scene) ?? [1, 1];
 
   // CPU: one frame() call at a time, the GPU idle before it
