@@ -73,6 +73,8 @@ export class GLTrace {
   counting = false;
   /** this frame's draws, since begin() */
   draws: Draw[] = [];
+  /** the targets counting has emptied this frame (begin() forgets them) */
+  private emptied = new Set<WebGLFramebuffer | null>();
   /** each framebuffer's size, as the viewport last set while it was bound */
   sizes = new Map<WebGLFramebuffer | null, [number, number]>();
 
@@ -175,8 +177,10 @@ export class GLTrace {
     gl.bindFramebuffer = (target, fb) => {
       raw.bindFramebuffer(target, fb);
       this.fbo = fb;
-      // counting starts every target empty (the renderer never clears: its sky covers everything)
-      if (this.counting) {
+      // counting starts every target empty, once a frame: the renderer binds a target again within a frame (the
+      // scene, after a layer drew into a target of its own), and that must not lose what it counted
+      if (this.counting && !this.emptied.has(fb)) {
+        this.emptied.add(fb);
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
       }
@@ -215,6 +219,7 @@ export class GLTrace {
   begin(): void {
     this.draws = [];
     this.nth.clear();
+    this.emptied.clear();
   }
 
   /** waits until the GPU has finished everything sent so far: a texel read from every target, so no driver can

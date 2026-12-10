@@ -429,15 +429,23 @@ async function bench(o: BenchOptions): Promise<BenchResult> {
     const g = readGround(text);
     const trunks = await fetchTrunks(trunksOf(g));
     main.r.addTrunks(trunks);
-    main.r.setGround(g);
-    main.r.home();
-    if (firstFrame < 0) {
-      const t1 = performance.now();
-      main.r.frame(DT);
-      main.trace.sync();
-      firstFrame = performance.now() - t1;
-    }
     for (const view of o.views) {
+      // every view from its text's ground anew: a view's measurements run frames, as many as it has groups, and the
+      // next view's picture must not depend on that (a change that adds a program would move every later picture on)
+      main.r.setGround(g);
+      // and its clocks from 0 (time is private; TS only): the wind and the grain run on it
+      const clock = main.r as unknown as { time: number };
+      if (typeof clock.time !== 'number') throw new Error('ForestRenderer has no time field any more: update scripts/perf/bench.ts');
+      clock.time = 0;
+      // the beads' run too (the renderer adds it up across grounds)
+      main.r.piano.run = 0;
+      main.r.home();
+      if (firstFrame < 0) {
+        const t1 = performance.now();
+        main.r.frame(DT);
+        main.trace.sync();
+        firstFrame = performance.now() - t1;
+      }
       console.log(`perf: ${JSON.stringify(text.slice(0, 40))} · ${view}`);
       scenarios.push(await scenario(o, main, text, view));
     }

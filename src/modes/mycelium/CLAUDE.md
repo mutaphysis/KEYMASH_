@@ -105,8 +105,9 @@ entry in its section; the renderer applies it in `frame()`.
   `sampler`.
 - The cheat sheet: `bun scripts/sheet.ts` (`mycelium` in scripts/sheet/shoot.ts: one renderer, `RATES`).
 - **Perf** (`bun scripts/perf.ts`, real GPU): `--label before`, change, `--compare before`; `--per-draw`,
-  `--heatmaps`. The scene pictures are byte-identical between runs of the same code: `cmp` them to prove a refactor
-  changes no pixel (add night, rain, snow and fog texts: a calm forest draws no weather twin). On Apple GPUs timer
+  `--heatmaps`. The scene pictures are byte-identical between runs of the same code and the same texts in the same
+  order (each view starts from its text's ground anew, its clocks at 0): `cmp` them to prove a refactor changes no
+  pixel (add night, rain, snow and fog texts: a calm forest draws no weather twin). On Apple GPUs timer
   queries split the render pass: trust the ablation. Draws are grouped by program name (`scripts/perf/gltrace.ts`);
   a new program that should split into several groups extends `group` in bench.ts.
 - **Frames in real time** (`bun scripts/frames.ts`): plays a text in a real browser (`--browser chromium|firefox|safari`,
