@@ -5,7 +5,7 @@
 // into it. Pure and DOM-free: layers/fall.ts gives it the crowns' undersides and the floor, and draws what it holds.
 // The season decides how many fall: a few in summer, a flurry in autumn, the last dry ones in winter. With reduced
 // motion nothing moves: the leaves only lie on the floor.
-import { mulberry32 } from '../../lang/rng';
+import { rng } from '../../lang/rng';
 import type { ClimateNow } from './climate';
 import { smooth, smoothstep } from './ease';
 import { WORLD } from './ground';
@@ -140,12 +140,21 @@ function rateOf(air: FallAir, g: number): number {
 const FAR_FULL = 60;
 export const fallShare = (air: FallAir): number => Math.min(1, rateOf(air, gust(air, 0)) / FAR_FULL);
 
+/** a fall as capture.ts saves it: plain data */
+export interface FallState {
+  leaves: Leaf[];
+  shed: number;
+  rng: number;
+  due: number;
+  warming: { air: FallAir; t: number } | null;
+}
+
 export class Fall {
   readonly leaves: Leaf[] = [];
   /** how many have let go since the last reset (prewarm included) */
   shed = 0;
   private spawns: Spawn[] = [];
-  private r = mulberry32(1);
+  private r = rng(1);
   private due = 0;
   /** the prewarm still to run: the air it runs in, the floor, how far it has got (s) */
   private warming: { air: FallAir; floor: (x: number) => number; t: number } | null = null;
@@ -154,7 +163,7 @@ export class Fall {
    * `later`, as warm() is called. `still` (reduced motion): only leaves lying on the floor, none falling */
   reset(spawns: Spawn[], seed: number, air: FallAir, floor: (x: number) => number, still: boolean, later = false): void {
     this.spawns = spawns;
-    this.r = mulberry32(seed);
+    this.r = rng(seed);
     this.leaves.length = 0;
     this.due = 0;
     this.shed = 0;
@@ -179,6 +188,28 @@ export class Fall {
   /** whether the prewarm has run */
   get ready(): boolean {
     return this.warming === null;
+  }
+
+  /** where it stands (capture.ts): the leaves, the random state, what is due and what is left of the prewarm */
+  save(): FallState {
+    const w = this.warming;
+    return {
+      leaves: structuredClone(this.leaves),
+      shed: this.shed,
+      rng: this.r.state,
+      due: this.due,
+      warming: w && { air: { ...w.air }, t: w.t },
+    };
+  }
+
+  /** as saved, falling from `spawns` (its layer's, whose seasons it moves on) to `floor` */
+  load(s: FallState, spawns: Spawn[], floor: (x: number) => number): void {
+    this.spawns = spawns;
+    this.leaves.splice(0, this.leaves.length, ...structuredClone(s.leaves));
+    this.shed = s.shed;
+    this.r = rng(s.rng);
+    this.due = s.due;
+    this.warming = s.warming && { air: { ...s.warming.air }, floor, t: s.warming.t };
   }
 
   /** runs the prewarm on for about `ms` milliseconds (at least a step; all of it without). A journey's next forest

@@ -20,3 +20,21 @@ export function mulberry32(a: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** mulberry32 whose state can be read and set again (MYCELIUM_'s capture saves it): the same numbers as
+ * mulberry32(a) */
+export interface Rng {
+  (): number;
+  state: number;
+}
+
+export function rng(a: number): Rng {
+  const r = (() => {
+    const s = (r.state = (r.state + 0x6d2b79f5) | 0);
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }) as Rng;
+  r.state = a | 0;
+  return r;
+}

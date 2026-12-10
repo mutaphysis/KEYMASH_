@@ -286,6 +286,10 @@ export interface Layer {
   /** its materials in the wireframe's legend, and their edges (the wire program, over the finished picture) */
   legend(clock: Clock): WireMaterial[];
   wire(ctx: DrawCtx): void;
+  /** what it keeps from frame to frame that its ground, clock and climate don't give it (the falling leaves, the
+   * glints), as plain data, for a capture (capture/); load sets it again in a slice built from the same ground */
+  save?(): unknown;
+  load?(state: unknown): void;
   dispose(gl: GL | null): void;
 }
 

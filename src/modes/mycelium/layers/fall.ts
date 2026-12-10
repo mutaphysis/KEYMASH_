@@ -11,7 +11,7 @@ import type { Assets } from '../assets';
 import { treeSeason } from '../crown';
 import { smooth } from '../ease';
 import { FALL_FRAMES, FALL_MAX, Fall, fallShare, showsOf } from '../fall';
-import type { FallAir, Leaf, Spawn } from '../fall';
+import type { FallAir, FallState, Leaf, Spawn } from '../fall';
 import { heightAt } from '../ground';
 import type { Ground } from '../ground';
 import type { GL, Values } from '../../../engine/gl';
@@ -172,6 +172,18 @@ class FallLayer implements Layer {
     else if (!f.clock.gentle) this.fall.step(f.clock.dt, f.climate, this.floor);
     // with reduced motion nothing moves after the reset: nothing to fill or upload
     else return;
+    if (this.fall.ready) this.quads();
+  }
+
+  /** the fall as it stands; null while a new forest's is still to start (its first frame) */
+  save(): FallState | null {
+    return this.fresh || !this.ground ? null : this.fall.save();
+  }
+
+  load(s: FallState | null): void {
+    if (!s || !this.ground) return;
+    this.fresh = false;
+    this.fall.load(s, this.spawns, this.floor);
     if (this.fall.ready) this.quads();
   }
 

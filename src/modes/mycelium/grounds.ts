@@ -18,8 +18,19 @@ export class Grounds {
     ({ src, options }) => readGround(src, options),
   );
 
+  /** what each ground was asked with (capture/ saves the asks, not the grounds), by its trees: a slice's copy of a
+   * ground (render.ts onwardOf spreads it) has the same */
+  private asks = new WeakMap<object, GroundAsk>();
+
   /** the ground of `src` (readGround's), read off the main thread */
-  read(src: string, options: GroundAsk['options'] = {}): Promise<Ground> {
-    return this.calls.call({ src, options });
+  async read(src: string, options: GroundAsk['options'] = {}): Promise<Ground> {
+    const ground = await this.calls.call({ src, options });
+    this.asks.set(ground.trees, { src, options });
+    return ground;
+  }
+
+  /** what ground `g` (or a slice's copy of it) was read with */
+  askOf(g: Ground): GroundAsk | null {
+    return this.asks.get(g.trees) ?? null;
   }
 }

@@ -77,7 +77,7 @@ import { RaysKind } from './layers/rays';
 import { SnowKind } from './layers/snow';
 import { FallKind } from './layers/fall';
 import { Leaves, SHADE_GRID, SHADE_RECT, Slice } from './slice';
-import type { Part, Stage } from './slice';
+import type { Part, SliceState, Stage } from './slice';
 
 const WIRE_POST: RGBA = [1, 0.35, 0.85, 0.9];
 /** view units from the top of the stage to the bottom, whatever its size */
@@ -120,6 +120,27 @@ export interface Debug {
   rates: ClimateRates | null;
   wind: number;
   hidden: Set<string>;
+}
+
+/** the renderer as capture/ saves it (ForestRenderer.save) */
+export interface RendererState {
+  cam: { x: number; y: number };
+  zoom: number;
+  forward: number;
+  time: number;
+  piano: PianoLight;
+  climate: ClimateNow | null;
+  text: Climate | null;
+  trip: { text: Climate; from: ClimateNow; to: ClimateNow } | null;
+  goal: { text: Climate | null; goal: Climate | null };
+  debug: Omit<Debug, 'hidden'> & { hidden: string[] };
+  wire: boolean;
+  /** the budget's pixels (Infinity: the top rung, a pixel per CSS pixel), the scene target it gave */
+  scene: { pixels: number; w: number; h: number };
+  /** the stage in CSS pixels, the canvas's pixels per CSS pixel, the canvas */
+  size: { w: number; h: number; dpr: number; canvas: [number, number] };
+  current: number;
+  slices: SliceState[];
 }
 
 export class ForestRenderer {
@@ -777,6 +798,96 @@ export class ForestRenderer {
       if (++c.frames === PREPARE_AT) this.aside = this.sized(gl, this.aside);
     }
     gl.bindVertexArray(null);
+  }
+
+  /** everything the picture stands on that its grounds don't give (capture/): the camera, the clock, the piano, the
+   * climate and what it steps toward, the debug menu's overrides, the budget, each slice's own. Live objects, not
+   * copies: encode it at once. Objects shared here (a ground's climate as the text the climate follows) stay shared
+   * through capture/codec.ts, so load gets them back as one */
+  save(): RendererState {
+    return {
+      cam: { ...this.cam },
+      zoom: this.zoom,
+      forward: this.forward,
+      time: this.time,
+      piano: this.piano,
+      climate: this.climate,
+      text: this.text,
+      trip: this.trip,
+      goal: { text: this.goalOf.text, goal: this.goalOf.goal },
+      debug: { ...this.debug, hidden: [...this.debug.hidden] },
+      wire: this.wire,
+      scene: { pixels: this.budget.pixels, w: this.scene?.w ?? 0, h: this.scene?.h ?? 0 },
+      size: { w: this.W, h: this.H, dpr: this.dpr, canvas: [this.cv.width, this.cv.height] },
+      current: this.current ? this.slices.indexOf(this.current) : -1,
+      slices: this.slices.map((s) => s.save()),
+    };
+  }
+
+  /** as saved, every slice built again from `grounds` (one per saved slice, read from the same inputs, their trunks
+   * added already), in place of the slices shown; the budget pinned at the saved one. The objects in `s` are taken
+   * over, not copied */
+  load(s: RendererState, grounds: readonly Ground[]): void {
+    const stage = this.stage;
+    if (!stage) return;
+    this.drop();
+    while (this.slices.length) this.dropSlice(this.slices[0]!);
+    grounds.forEach((g, i) => {
+      const sl = new Slice(stage, g);
+      this.slices.push(sl);
+      sl.load(s.slices[i]!);
+    });
+    this.current = this.slices[s.current] ?? this.slices.at(-1) ?? null;
+    Object.assign(this.cam, s.cam);
+    this.zoom = s.zoom;
+    this.forward = s.forward;
+    this.time = s.time;
+    const { bands, ...piano } = s.piano;
+    Object.assign(this.piano, piano);
+    this.piano.bands.set(bands);
+    this.climate = s.climate;
+    this.text = s.text;
+    this.trip = s.trip;
+    const d = this.debug;
+    d.climate = s.debug.climate;
+    d.rates = s.debug.rates;
+    d.wind = s.debug.wind;
+    d.hidden.clear();
+    for (const id of s.debug.hidden) d.hidden.add(id);
+    this.goalOf = { change: d.climate, text: s.goal.text, goal: s.goal.goal };
+    this.wire = s.wire;
+    this.budget = new PixelBudget([s.scene.pixels]);
+  }
+
+  /** the frame drawn again as it stands (no time passing: a frame of dt 0 moves nothing) and read back: the canvas's
+   * pixels, the top row first (capture/). Null before anything can be drawn */
+  still(): ImageData | null {
+    const gl = this.gl;
+    if (!gl || !this.stage?.p || !this.current) return null;
+    this.frame(0);
+    const w = this.cv.width;
+    const h = this.cv.height;
+    const px = new Uint8ClampedArray(w * h * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    // GL's rows run from the bottom
+    const row = w * 4;
+    const tmp = new Uint8ClampedArray(row);
+    for (let y = 0; y < h >> 1; y++) {
+      const a = y * row;
+      const b = (h - 1 - y) * row;
+      tmp.set(px.subarray(a, a + row));
+      px.copyWithin(a, b, b + row);
+      px.set(tmp, b);
+    }
+    return new ImageData(px, w, h);
+  }
+
+  /** the GPU as the browser names it (capture/'s notes) */
+  gpu(): string {
+    const gl = this.gl;
+    const info = gl?.getExtension('WEBGL_debug_renderer_info');
+    return gl ? String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : 'no WebGL2';
   }
 
   /** the materials the wireframe colours in the current slice, with their triangles, back to front: what the legend

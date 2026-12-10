@@ -152,6 +152,15 @@ function spaced<T>(xs: readonly T[], xOf: (s: T) => number, apart: number): T[] 
   return out;
 }
 
+/** what a story works out as it goes (the rest comes from its sights): capture/ saves it */
+export interface StoryState {
+  front: [number, number];
+  grown: number;
+  sum: number[];
+  stops: (readonly [number, number, number])[] | null;
+  web: [number, number];
+}
+
 export class Story {
   private sights: Sights;
   /** the net's points by birth: their world places, births (sorted), so a window of them is a range */
@@ -240,6 +249,15 @@ export class Story {
   private get bloomAt(): [number, number] {
     const m = this.bloom;
     return m ? [m.delay - BLOOM_LEAD, m.delay + GROW + BLOOM_STAY] : [FOLLOW + NET_HOLD, FOLLOW + NET_HOLD];
+  }
+
+  /** what it has worked out so far (capture/) */
+  save(): StoryState {
+    return structuredClone({ front: this.front, grown: this.grown, sum: this.sum, stops: this.stops, web: this.web });
+  }
+
+  load(s: StoryState): void {
+    ({ front: this.front, grown: this.grown, sum: this.sum, stops: this.stops, web: this.web } = structuredClone(s));
   }
 
   /** the shot at `age` seconds into the slice's life (asked frame by frame, `age` never going back) */

@@ -29,6 +29,14 @@ export interface Piece {
   r: number;
 }
 
+/** the glints as capture/ saves them */
+export interface GlintState {
+  held: number[];
+  at: number[];
+  count: number[];
+  last: number;
+}
+
 export class Glints {
   /** per piece: seconds it has been in the middle, when it last glinted (clock time), how many times it has */
   private held: number[];
@@ -63,6 +71,20 @@ export class Glints {
         this.count[i]!++;
       }
     });
+  }
+
+  /** where it stands (capture/): plain data */
+  save(): GlintState {
+    return { held: [...this.held], at: [...this.at], count: [...this.count], last: this.last };
+  }
+
+  /** as saved, if saved for as many pieces */
+  load(s: GlintState): void {
+    if (s.held.length !== this.pieces.length) return;
+    this.held = [...s.held];
+    this.at = [...s.at];
+    this.count = [...s.count];
+    this.last = s.last;
   }
 
   /** per piece two floats into `out`: seconds since its last glint at clock `time` (NEVER if none), how many it has had

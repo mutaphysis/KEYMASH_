@@ -50,6 +50,15 @@ class RainLayer implements Layer {
     this.draws = 0;
   }
 
+  /** the slant it has eased to (capture/) */
+  save(): number {
+    return this.slant;
+  }
+
+  load(slant: number): void {
+    this.slant = slant;
+  }
+
   draw(at: Anchor, ctx: DrawCtx): void {
     if (ctx.climate.rain <= 0) return;
     if (at === 'sky') this.pass(ctx, ctx.p.rainFar, -1);

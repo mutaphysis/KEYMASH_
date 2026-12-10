@@ -174,6 +174,47 @@ interface Next {
   failed: boolean;
 }
 
+/** a slice asked for, as capture/ saves it: what it was asked with */
+interface NextState {
+  src: string;
+  slice: number;
+  stand: Stand | null;
+  failed: boolean;
+}
+
+/** the director as capture/ saves it (Director.save): its fields, slices as indices into the forest's */
+export interface DirectorState {
+  phase: Phase;
+  src: string;
+  slice: number;
+  t: number;
+  full: number;
+  time: number;
+  wanted: string | null;
+  edited: number;
+  asked: boolean;
+  next: NextState | null;
+  /** 'next': the same slice asked for */
+  front: NextState | 'next' | null;
+  mist: number;
+  tempo: 'journey' | 'edit';
+  leaving: number;
+  coming: number;
+  from: number[];
+  gap: number;
+  rise: number;
+  set: number[];
+  handed: number;
+  seasons: number;
+  passed: number;
+  toward: Climate | null;
+  heldIn: number;
+  aim: number[] | null;
+  aimVel: number[];
+  vel: number[];
+  told: Shot['name'] | null;
+}
+
 export class Director<S extends Shown> {
   phase: Phase = 'growing';
   /** the text shown and which slice of its forest */
@@ -225,6 +266,94 @@ export class Director<S extends Shown> {
     private gentle: boolean,
   ) {
     this.src = src;
+  }
+
+  /** where it stands, as plain data (capture/): slices by `indexOf` (-1: none); a slice asked for by what it was
+   * asked with, its ground read again on load. Live objects (the climate an edit travels to): encode it at once */
+  save(indexOf: (s: S) => number): DirectorState {
+    const at = (s: S | null) => (s ? indexOf(s) : -1);
+    const ask = (n: Next | null): NextState | null => n && { src: n.src, slice: n.slice, stand: n.stand, failed: n.failed };
+    return {
+      phase: this.phase,
+      src: this.src,
+      slice: this.slice,
+      t: this.t,
+      full: this.full,
+      time: this.time,
+      wanted: this.wanted,
+      edited: this.edited,
+      asked: this.asked,
+      next: ask(this.next),
+      front: this.front && this.front === this.next ? 'next' : ask(this.front),
+      mist: this.mist,
+      tempo: this.tempo === EDIT_JOURNEY ? 'edit' : 'journey',
+      leaving: at(this.leaving),
+      coming: at(this.coming),
+      from: [...this.from],
+      gap: this.gap,
+      rise: this.rise,
+      set: [...this.set],
+      handed: this.handed,
+      seasons: this.seasons,
+      passed: this.passed,
+      toward: this.toward,
+      heldIn: at(this.heldIn),
+      aim: this.aim && [...this.aim],
+      aimVel: [...this.aimVel],
+      vel: [...this.vel],
+      told: this.told,
+    };
+  }
+
+  /** as saved, its slices the forest's again by `sliceAt`; the slices it had asked for are read again (resolves once
+   * they are: until then a journey waits). What the next slice stands on is the forest's own object again where it is
+   * the same, so the director doesn't ask for it anew */
+  restore(s: DirectorState, sliceAt: (i: number) => S | null): Promise<void> {
+    this.phase = s.phase;
+    this.src = s.src;
+    this.slice = s.slice;
+    this.t = s.t;
+    this.full = s.full;
+    this.time = s.time;
+    this.wanted = s.wanted;
+    this.edited = s.edited;
+    this.asked = s.asked;
+    this.mist = s.mist;
+    this.tempo = s.tempo === 'edit' ? EDIT_JOURNEY : JOURNEY;
+    this.leaving = sliceAt(s.leaving);
+    this.coming = sliceAt(s.coming);
+    this.from = [s.from[0]!, s.from[1]!, s.from[2]!];
+    this.gap = s.gap;
+    this.rise = s.rise;
+    this.set = [...s.set];
+    this.handed = s.handed;
+    this.seasons = s.seasons;
+    this.passed = s.passed;
+    this.toward = s.toward;
+    this.heldIn = sliceAt(s.heldIn);
+    this.aim = s.aim && [...s.aim];
+    this.aimVel = [...s.aimVel];
+    this.vel = [...s.vel];
+    this.told = s.told;
+    const on = this.leaving ?? this.forest.current;
+    const standing = on && this.forest.stand(on);
+    const loads: Promise<void>[] = [];
+    const ask = (n: NextState | null): Next | null => {
+      if (!n) return null;
+      const stand = n.stand && standing && JSON.stringify(n.stand) === JSON.stringify(standing) ? standing : n.stand;
+      const next: Next = { src: n.src, slice: n.slice, stand, ground: null, failed: n.failed };
+      if (!n.failed)
+        loads.push(
+          this.load(n.src, n.slice, stand).then(
+            (g) => void (next.ground = g),
+            () => void (next.failed = true),
+          ),
+        );
+      return next;
+    };
+    this.next = ask(s.next);
+    this.front = s.front === 'next' ? this.next : ask(s.front);
+    return Promise.all(loads).then(() => {});
   }
 
   /** the text was edited: its forest comes next (the newest text wins); back to the text shown, none */

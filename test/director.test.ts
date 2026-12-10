@@ -15,7 +15,8 @@ import {
   PREFETCH,
   STAY,
 } from '../src/modes/mycelium/director';
-import type { CameraStory, Forest, Load, Shown } from '../src/modes/mycelium/director';
+import type { CameraStory, DirectorState, Forest, Load, Shown } from '../src/modes/mycelium/director';
+import { decode, encode } from '../src/modes/mycelium/capture/codec';
 import { JOURNEY_SEASON } from '../src/modes/mycelium/climate';
 import { FAR_BACK, FAR_FRONT, FAR_STEP } from '../src/modes/mycelium/far';
 import { WORLD } from '../src/modes/mycelium/ground';
@@ -645,3 +646,60 @@ test("a journey from close up rises longer, carrying the story's motion on: no s
   expect(rose).toBeGreaterThan(EDIT_JOURNEY.rise + 0.3);
   expect(fastest).toBeLessThan(RISE_MAX * 1.1);
 });
+
+/** what the forest holds that a director moves (the renderer's part of a capture) */
+function keep(f: FakeForest) {
+  return {
+    cam: { ...f.cam },
+    zoom: f.zoom,
+    forward: f.forward,
+    year: f.year,
+    current: f.current,
+    slices: [...f.slices],
+    views: f.slices.map((s) => structuredClone(s.view)),
+    ages: f.slices.map((s) => s.clock.age),
+    grows: f.slices.map((s) => s.grows),
+  };
+}
+function put(f: FakeForest, k: ReturnType<typeof keep>) {
+  Object.assign(f.cam, k.cam);
+  f.zoom = k.zoom;
+  f.forward = k.forward;
+  f.year = k.year;
+  f.current = k.current;
+  f.slices = [...k.slices];
+  k.slices.forEach((s, i) => {
+    s.view = structuredClone(k.views[i]!);
+    s.clock.age = k.ages[i]!;
+    s.grows = k.grows[i]!;
+  });
+}
+const where = (d: Director<FakeSlice>, f: FakeForest) => [
+  d.phase,
+  f.cam.x,
+  f.cam.y,
+  f.zoom,
+  f.forward,
+  f.year,
+  f.slices.length,
+  f.current?.view.opacity,
+];
+
+for (const [name, start] of [
+  ['a journey', ready],
+  ['an edit’s journey', edited],
+] as const)
+  test(`a director saved mid-way through ${name} (capture/) and restored goes on as the one it was saved from`, async () => {
+    const { f, d } = await start();
+    until(d, f, () => d.phase === 'flying');
+    run(d, f, 0.4, 0.01);
+    const saved = decode<DirectorState>(JSON.parse(JSON.stringify(encode(d.save((s) => f.slices.indexOf(s))))));
+    const before = keep(f);
+    run(d, f, 6, 0.01);
+    const went = where(d, f);
+    put(f, before);
+    const again = new Director(f, async (src, slice) => ground(`${src}${slice}`), 'x', false);
+    await again.restore(saved, (i) => before.slices[i] ?? null);
+    run(again, f, 6, 0.01);
+    expect(where(again, f)).toEqual(went);
+  });

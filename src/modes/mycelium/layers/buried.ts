@@ -5,7 +5,7 @@ import type { Assets, AtlasKey } from '../assets';
 import { atlases, frames } from '../assets/manifest.json';
 import { BURIED_MAX, TREASURE_MAX, isGem, isTreasure, reach as reachOf } from '../buried';
 import { Glints } from '../glints';
-import type { Piece } from '../glints';
+import type { GlintState, Piece } from '../glints';
 import type { Buried } from '../buried';
 import { heightAt } from '../ground';
 import type { Ground } from '../ground';
@@ -169,6 +169,15 @@ class BuriedLayer implements Layer {
       v[o++] = isGem(b.frame) ? 1 : 0;
     }
     return o;
+  }
+
+  /** when the treasures glinted */
+  save(): GlintState {
+    return this.glints.save();
+  }
+
+  load(s: GlintState): void {
+    this.glints.load(s);
   }
 
   /** over the soil: the treasures' halos, every shadow (dropped a little, blurred), the pictures, then the glints

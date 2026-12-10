@@ -20,6 +20,8 @@ import { WORLD } from './ground';
 import type { Ground } from './ground';
 import { FLECKS, partOf, trunksOf } from './world';
 import { Story, sightsOf } from './story';
+import type { StoryState } from './story';
+import type { FarWoods } from './far';
 import { CALM, weathered } from './climate';
 import type { ClimateNow, RGB } from './climate';
 import { clearTarget, texture, vao, vertexBuffer } from './gl';
@@ -291,6 +293,20 @@ function shadeBox(v: Float32Array, at: number, count: number, stride: number): [
   return [c0, r0, Math.max(0, c1 - c0), Math.max(0, r1 - r0)];
 }
 
+/** a slice as capture/ saves it (Slice.save): plain data */
+export interface SliceState {
+  clock: { time: number; dt: number; age: number };
+  view: SliceView;
+  grows: boolean;
+  metrics: [string, number][];
+  shadeLean: number;
+  rays: { leans: number[]; mix: number };
+  floor: { leans: number[]; mix: number };
+  far: { woods: FarWoods | null; mist: [number, number][] };
+  layers: Record<string, unknown>;
+  story: StoryState | null;
+}
+
 export class Slice {
   /** its clock: the renderer's time, its own age */
   readonly clock: Clock;
@@ -454,6 +470,57 @@ export class Slice {
     return (this.told ??= new Story(sightsOf(this.shown)));
   }
   private told: Story | null = null;
+
+  /** what its ground doesn't give, as plain data (capture/): its clock and view, the leans its shade was baked at, its
+   * far woods as the director left them, its layers' own state, its story's */
+  save(): SliceState {
+    const layers: Record<string, unknown> = {};
+    for (const l of this.layers) {
+      const s = l.save?.();
+      if (s !== undefined) layers[this.ids.get(l)!] = s;
+    }
+    const { time, dt, age } = this.clock;
+    return {
+      clock: { time, dt, age },
+      view: structuredClone(this.view),
+      grows: this.grows,
+      metrics: [...this.metrics],
+      shadeLean: this.shadeLean,
+      rays: { leans: [...this.rays.leans], mix: this.rays.mix },
+      floor: { leans: [...this.floor.leans], mix: this.floor.mix },
+      far: { woods: this.far.woods, mist: [...this.far.mist] },
+      layers,
+      story: this.told?.save() ?? null,
+    };
+  }
+
+  /** as saved, in a slice built from the same ground; its shade baked again at the saved leans (each tile was last
+   * baked at the lean it keeps) */
+  load(s: SliceState): void {
+    Object.assign(this.clock, s.clock);
+    Object.assign(this.view, structuredClone(s.view));
+    this.grows = s.grows;
+    this.metrics.clear();
+    for (const [k, v] of s.metrics) this.metrics.set(k, v);
+    this.shadeLean = s.shadeLean;
+    for (const [pair, saved] of [
+      [this.rays, s.rays],
+      [this.floor, s.floor],
+    ] as const) {
+      pair.leans[0] = saved.leans[0];
+      pair.leans[1] = saved.leans[1];
+      pair.mix = saved.mix;
+    }
+    if (s.far.woods && s.far.woods !== this.far.woods) this.far.set(s.far.woods, this.live());
+    this.far.mist.clear();
+    for (const [d, m] of s.far.mist) this.far.mist.set(d, m);
+    for (const l of this.layers) {
+      const state = s.layers[this.ids.get(l)!];
+      if (state !== undefined) l.load?.(state);
+    }
+    if (s.story) this.story.load(s.story);
+    this.bakeShade();
+  }
 
   private live(): GL | null {
     return this.stage.lost ? null : this.stage.gl;
