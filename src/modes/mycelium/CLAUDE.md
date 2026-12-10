@@ -118,7 +118,10 @@ entry in its section; the renderer applies it in `frame()`.
   timestamps with the `dt` the player moved by. `--sync` reads a pixel of the scene back after every frame (the
   GPU's time, roughly; it costs frames itself). For what the GPU really did, record a Metal System Trace
   (`xcrun xctrace record --template 'Metal System Trace' --all-processes`) beside a Safari run: every pass's GPU
-  time in `com.apple.WebKit.GPU`, and ANGLE's own compute work (it found the flat varyings' index rewrites). The pixel budget stays pinned (a shadow says where it would have stepped), and
+  time in `com.apple.WebKit.GPU`, ANGLE's own compute work (it found the flat varyings' index rewrites), and the GPU's
+  clock (`gpu-performance-state-intervals`: Safari's M4 sits at Minimum, so a heavier frame drops until it ramps).
+  `--freeze-at <s> --cycle far,trunks,…` holds the story at one frame and leaves a layer out each second: with
+  `--unlocked` in Chromium the intervals give each layer's cost in exactly that frame. The pixel budget stays pinned (a shadow says where it would have stepped), and
   every dropped frame (over 1.5 × the median) is listed. Chromium runs `--headless` (only the headless
   shell is installed); Safari needs "Allow remote automation" in its Developer settings once.
 - **Sound**: nothing is heard in tests. Listen in the lab (`bun scripts/sound/lab.ts`, scripts/sound/README.md),

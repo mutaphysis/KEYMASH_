@@ -11,7 +11,9 @@
 // single dropped frame is a 33 ms interval. --hide sky,rain,canopy: layers not drawn (the debug menu's), to find
 // which one a slow frame is. --sync waits for the GPU after every frame (a pixel read back) and times that: what a
 // frame costs the GPU, in a browser without timer queries (Safari). It costs frames itself: read its intervals as
-// such.
+// such. --freeze-at <s> stops the story there and draws that frame on (the GPU's work for it, again and again);
+// --cycle far,sky,… then leaves one layer out a second at a time, in turn (none first): its cost in that very frame,
+// read off a Metal System Trace (CLAUDE.md of the mode).
 // --calls: times the renderer's slice work (adding and dropping slices, a slice's setup, build, canopy, shade, each
 // layer's setup and build, and the trunks' uploads) and lists every call of 1 ms or more
 // --gl: logs what the GL context does for the first time in each frame (a program or texture first drawn with, an
@@ -43,6 +45,8 @@ const { values: a } = parseArgs({
     'free-budget': { type: 'boolean', default: false },
     hide: { type: 'string', default: '' },
     sync: { type: 'boolean', default: false },
+    'freeze-at': { type: 'string' },
+    cycle: { type: 'string', default: '' },
     'journey-at': { type: 'string' },
     out: { type: 'string' },
   },
@@ -140,7 +144,7 @@ function slicesOf(r: any): string {
     .join(' ');
 }
 
-function record(speed: number, journeyAt: number, pin: boolean, hide: string[], sync: boolean): void {
+function record(speed: number, journeyAt: number, pin: boolean, hide: string[], sync: boolean, freezeAt: number, cycle: string[]): void {
   const w = window as any;
   const rec: any = (w.__rec = { frames: [], loads: [], t0: 0 });
   if (!w.KEYMASH.state.playing) w.KEYMASH.run();
@@ -168,7 +172,23 @@ function record(speed: number, journeyAt: number, pin: boolean, hide: string[], 
   // the player's frame: its CPU cost (director + renderer + sound), wrapped once the run's loop is bound
   const loop = p.loop;
   // story time: the frame's time as the player sees it (sped up by `speed` from the first frame on)
-  const story = (now: number) => rec.t0 + (now - rec.t0) * speed;
+  // frozen: the story's clock held where it stopped, the real one going on (the cycle's seconds)
+  rec.cycle = [];
+  const story = (now: number) => {
+    const t = rec.t0 + (now - rec.t0) * speed;
+    if (freezeAt < 0 || t - rec.t0 < freezeAt * 1000) return t;
+    rec.frozenAt ??= now;
+    const k = Math.floor((now - rec.frozenAt) / 1000);
+    if (k !== rec.k) {
+      rec.k = k;
+      const id = k === 0 ? '' : (cycle[(k - 1) % cycle.length] ?? '');
+      p.r.debug.hidden.clear();
+      for (const h of hide) p.r.debug.hidden.add(h);
+      for (const h of id.split('+').filter(Boolean)) p.r.debug.hidden.add(h);
+      rec.cycle.push([(now - rec.t0) / 1000, id || 'none']);
+    }
+    return rec.t0 + freezeAt * 1000;
+  };
   p.loop = function (now: number) {
     if (!rec.t0 && p.running) rec.t0 = now;
     const s = performance.now();
@@ -368,7 +388,9 @@ try {
   await d.click();
   const hide = a.hide!.split(',').filter(Boolean);
   await d.eval(`window.slicesOf = ${slicesOf.toString()}`);
-  await d.eval(`(${record.toString()})(${speed}, ${journeyAt}, ${!a['free-budget']}, ${JSON.stringify(hide)}, ${a.sync})`);
+  await d.eval(
+    `(${record.toString()})(${speed}, ${journeyAt}, ${!a['free-budget']}, ${JSON.stringify(hide)}, ${a.sync}, ${a['freeze-at'] === undefined ? -1 : Number(a['freeze-at'])}, ${JSON.stringify(a.cycle!.split(',').filter(Boolean))})`,
+  );
   if (a.gl) await d.eval(`(${watchGl.toString()})()`);
   if (a.calls) await d.eval(`(${watchCalls.toString()})()`);
   await until(d, `window.__rec.t0 > 0`, 60000).catch(async (e) => {
@@ -479,6 +501,25 @@ try {
       .join('');
     console.log(`  ${String(s).padStart(2)}s${cols}  ${px}  ${w.at(-1)!.shot}`);
   }
+  // the cycle's steps in real seconds since the first frame: match them to a trace by the freeze's start
+  // and each step's frames (the first 0.2 s of a step left out: the change settling): what leaving it out saves
+  const steps = (rec.cycle ?? []) as [number, string][];
+  const none: number[] = [];
+  const stepMs = steps.map(([t, id], i) => {
+    const end = steps[i + 1]?.[0] ?? Infinity;
+    const xs = iv
+      .filter((_, j) => frames[j + 1]![5] >= t + 0.2 && frames[j + 1]![5] < end)
+      .map((f) => f.dt)
+      .sort((x, y) => x - y);
+    const med = xs[xs.length >> 1] ?? NaN;
+    if (id === 'none') none.push(med);
+    return [t, id, med, xs.length] as const;
+  });
+  const base = none.length ? none.reduce((x, y) => x + y, 0) / none.length : NaN;
+  for (const [t, id, med, n] of stepMs)
+    console.log(
+      `cycle at ${t.toFixed(2)} s real: ${id.padEnd(10)} left out, median interval ${med.toFixed(2)} ms (${n} frames)${id === 'none' ? '' : `, saves ${(base - med).toFixed(2)}`}`,
+    );
   if (a.out) writeFileSync(a.out, JSON.stringify(rec));
 } finally {
   await d?.close();
