@@ -25,6 +25,7 @@ flat out float vMix;
 flat out float vAtlas;
 flat out vec4 vLook;
 flat out float vCut;
+flat out float vTall;
 
 void main() {
   // its top bent sideways, more the higher up, and dipping a little, so it bends rather than stretches; along its lean
@@ -43,5 +44,6 @@ void main() {
   vAtlas = aAtlas;
   vLook = aLook;
   vCut = aCut;
+  vTall = aSway.w;
   gl_Position = toClip(p);
 }

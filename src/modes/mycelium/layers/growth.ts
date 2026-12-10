@@ -17,6 +17,7 @@ import { MUSHROOMS, PLANTS, partOf } from '../world';
 import type { GL } from '../../../engine/gl';
 import { texture, vao, vertexBuffer } from '../gl';
 import { edges, freeMesh } from '../layer';
+import { PACK_DEPTH } from './snow';
 import type { Anchor, DrawCtx, FrameCtx, Layer, LayerKind, RGBA, WireMaterial } from '../layer';
 
 /** rows per plant from its foot to its top (the wind bends it along them); floats per vertex: position at rest, uv,
@@ -268,7 +269,8 @@ class GrowthLayer implements Layer {
       this.uploaded = this.plantsUp = true;
     }
     const [uPlants, uShrooms0, uShrooms1] = this.kind.tex as [WebGLTexture, WebGLTexture, WebGLTexture];
-    ctx.p.growth.use(ctx.common, { uPlants, uShrooms0, uShrooms1, uGain: GAIN, uDrawn: DRAWN });
+    // uDepth: the pack's, as layers/snow.ts draws it: the mushrooms stand down in it (growth.frag)
+    ctx.p.growth.use(ctx.common, { uPlants, uShrooms0, uShrooms1, uGain: GAIN, uDrawn: DRAWN, uDepth: PACK_DEPTH * ctx.climate.pack });
     gl.bindVertexArray(this.mesh);
     const per = (ROWS - 1) * 6;
     gl.drawElements(gl.TRIANGLES, n * per, gl.UNSIGNED_SHORT, first * per * 2);

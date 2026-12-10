@@ -20,7 +20,7 @@ import type { RidgeKind } from './ridge';
 
 const WIRE: RGBA = [0.85, 0.95, 1, 0.9];
 /** how deep the pack lies on average at a full pack (view units, 3.75 a cm: about 13 cm) */
-const DEPTH = 48;
+export const PACK_DEPTH = 48;
 /** the ribbons reach this far under the curve they lie on (the floor's, the hill's) and over it: room for the moss
  * tips poking through below (on the hill: all the way down its cushions, past where the floor hides them) and the
  * deepest drift above */
@@ -117,7 +117,7 @@ class SnowLayer implements Layer {
       const hill = at === 'ridge';
       const clock = ctx.clock;
       (hill ? ctx.p.snowHill : ctx.p.snowpack).use(ctx.common, {
-        uDepth: DEPTH * c.pack,
+        uDepth: PACK_DEPTH * c.pack,
         uTime: clock.gentle ? 0 : clock.time,
         uLook: clock.gentle ? 0 : ctx.view.x,
       });

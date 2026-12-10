@@ -14,12 +14,11 @@
 #include "groundat.glsl"
 #include "shademap.glsl"
 #include "air.glsl"
+#include "snowtop.glsl"
 
 in vec2 vWorld;
 in float vFloor;
 
-uniform float uDepth; // how deep the pack lies on average (view units; it grows while it snows with uPack, env.glsl)
-uniform vec2 uDrift;  // where the noise is read
 uniform float uTime;  // the glints' twinkle (0 with reduced motion)
 uniform float uLook;  // the camera's x: the glints move with it, as glints do
 
@@ -30,19 +29,6 @@ const vec3 BLUE = vec3(0.6, 0.73, 0.92);   // the blue light deep in the pack
 const vec3 HOARY = vec3(0.72, 0.75, 0.8);   // depth hoar at the bottom: coarse, greyer
 const float STRATUM = 9.0;                 // a snowfall's layer is about this thick (view units, 2–3 cm)
 const float HILL_SHADE = 0.92;             // the hill is a little darker than the floor in front
-
-/** the pack's top above the curve at x: drifts over long stretches, ripples, deeper in the floor's hollows */
-float packTop(float x) {
-  float s = 0.3 + 1.3 * fbm(vec2(x / 320.0, 4.2) + uDrift);
-  // soft lumps where clumps of flakes landed together, a hand across
-  s += 0.22 * (vnoise(vec2(x / 38.0, 1.3) + uDrift) - 0.5) + 0.1 * (vnoise(vec2(x / 11.0, 5.7)) - 0.5);
-#ifndef HILL
-  // the wind fills the hollows and scours the tops of mounds
-  float hollow = 0.5 * (floorAt(x - 70.0) + floorAt(x + 70.0)) - floorAt(x);
-  s += clamp(hollow / 25.0, -0.35, 0.6);
-#endif
-  return uDepth * max(s, 0.15) + 0.8 * (vnoise(vec2(x / 5.0, 8.1)) - 0.5);
-}
 
 /** a crystal catching the light now and then, at a jittered point of a small grid; turning away as the eye moves */
 float glint(float down) {

@@ -14,6 +14,7 @@
 #include "env.glsl"
 #include "air.glsl"
 #include "shademap.glsl"
+#include "snowtop.glsl"
 
 in vec2 vWorld;
 in vec2 vUV;
@@ -23,6 +24,7 @@ flat in float vMix;
 flat in float vAtlas;
 flat in vec4 vLook;
 flat in float vCut;
+flat in float vTall;
 
 uniform sampler2D uPlants;   // premultiplied
 uniform sampler2D uShrooms0; // premultiplied: the mushrooms, a life whole on either page
@@ -34,6 +36,12 @@ out vec4 o;
 
 /** how ragged the moss's top in front of a mushroom is (view units, either way) */
 const float RAG = 4.0;
+/** in snow a mushroom stands down in it: cut off over the moss's line by this share of the pack's depth there
+ * (snowtop.glsl: its drifts with it), fading out over SNOW_SOFT view units into it, but never over more than
+ * SNOW_HIDES of its height (its cap stays in sight). The pack's whole depth would bury most of one */
+const float SNOW_SINK = 0.3;
+const float SNOW_SOFT = 3.0;
+const float SNOW_HIDES = 0.45;
 /** how deep snow lies on a mushroom's cap under a full pack (view units: the picture has 4 texels to one) */
 const float CAP_SNOW = 3.0;
 
@@ -68,6 +76,14 @@ void main() {
   // tufts a few units across
   float above = vWorld.y - vCut - RAG * (2.0 * fbm(vec2(vWorld.x / 4.0, 7.3)) - 1.0);
   c *= vLook.w * (drawn ? smoothstep(-1.0, 1.5, above) : smoothstep(-6.0, 8.0, vFoot));
+#ifdef WEATHER
+  // in snow a mushroom stands down in the pack: cut off over the moss's line, as much higher as the pack lies deep
+  // there (its drifts), fading out softly as into powder; never over more than SNOW_HIDES of it
+  if (drawn && uPack > 0.0) {
+    float snow = min(vCut + SNOW_SINK * packTop(vWorld.x), vWorld.y - vFoot + SNOW_HIDES * vTall);
+    c *= smoothstep(0.0, SNOW_SOFT, vWorld.y - snow);
+  }
+#endif
   if (c.a < 0.003) discard;
   vec3 rgb = c.rgb / c.a;
   float l = luma(rgb);

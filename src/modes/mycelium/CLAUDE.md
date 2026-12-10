@@ -78,7 +78,7 @@ The picture:
   fireflies, rays, rain, snow; `curve.ts`, `picture.ts` helpers.
 - `shaders/` — one GLSL piece per file, `#include`d; `index.ts` holds `PROGRAMS`, `LIT`, the `#define`s taken from TS.
   Shared pieces: `env` (`lit()`, `Surface`), `wind`, `fleck`, `air`, `sky`, `fog`, `far`, `fardepth`, `soil`,
-  `strip`, `mossfill`, `floorat`, `groundat`, `ribbon`, `crown`, `shademap`, `leaves`, `season`, `noise`, `hex`.
+  `strip`, `mossfill`, `floorat`, `groundat`, `snowtop`, `ribbon`, `crown`, `shademap`, `leaves`, `season`, `noise`, `hex`.
 
 Camera and journey:
 - `director.ts` — `Director` (pure, `Forest` / `Load` interfaces): watches the slice's metrics, prefetches the next,
