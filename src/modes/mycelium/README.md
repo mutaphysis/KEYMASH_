@@ -216,7 +216,8 @@ lab where every sound was picked: [scripts/sound/README.md](../../../scripts/sou
 ## How it is drawn
 
 WebGL2 on its own canvas, in 2D: a camera panned and zoomed over the world, no perspective. Each frame is drawn into a
-target sized by the pixel budget (`src/ui/budget.ts`), then onto the canvas through a gentle contrast curve, vignette
+target of a pixel per CSS pixel (on a 2× screen stretched exactly 2:1), fewer only where the pixel budget
+(`src/ui/budget.ts`) steps down on a slow device, then onto the canvas through a gentle contrast curve, vignette
 and grain.
 
 - **Slices.** What is drawn is one or more slices of forest (`slice.ts`): everything built from one text and slice

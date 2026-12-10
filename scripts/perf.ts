@@ -24,7 +24,7 @@ const HELP = `bun scripts/perf.ts [options]
                      (default: home,wide,canopy,crowns)
   --size <WxH>       the stage in CSS pixels (default 1280x720)
   --dpr <n>          device pixel ratio (default 2; the renderer caps it at 2)
-  --pixels <n>       the scene target's pixel budget (default ${LADDER[0]}, the desktop's; phones start at ${LADDER[3]})
+  --pixels <n>       the scene target's pixel budget (default Infinity: the desktop's, a pixel per CSS pixel; phones start at ${LADDER[3]})
   --frames <n>       frames per measurement (default 20)
   --rounds <n>       measurements per configuration (default 5)
   --timer-frames <n> frames timed by GPU queries (default 10)
@@ -44,7 +44,7 @@ const { values: a } = parseArgs({
     views: { type: 'string', default: 'home,wide,canopy,crowns' },
     size: { type: 'string', default: '1280x720' },
     dpr: { type: 'string', default: '2' },
-    pixels: { type: 'string', default: String(LADDER[0]) },
+    pixels: { type: 'string', default: 'Infinity' },
     frames: { type: 'string', default: '20' },
     rounds: { type: 'string', default: '5' },
     'timer-frames': { type: 'string', default: '10' },

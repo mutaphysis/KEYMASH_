@@ -11,7 +11,7 @@
 // single dropped frame is a 33 ms interval. --hide sky,rain,canopy: layers not drawn (the debug menu's), to find
 // which one a slow frame is. --sync waits for the GPU after every frame (a pixel read back) and times that: what a
 // frame costs the GPU, in a browser without timer queries (Safari). It costs frames itself: read its intervals as
-// such. --pixels <n>: the scene at that many pixels (1400000 is the desktop's). --shot file.png: the page as the screen shows it at the end (with --freeze-at, the same frame each run).
+// such. --pixels <n>: the scene at that many pixels (the desktop's: a pixel per CSS pixel). --shot file.png: the page as the screen shows it at the end (with --freeze-at, the same frame each run).
 // --freeze-at <s> stops the story there and draws that frame on (the GPU's work for it, again and again);
 // --cycle far,sky,… then leaves one layer out a second at a time, in turn (none first): its cost in that very frame,
 // read off a Metal System Trace (CLAUDE.md of the mode).

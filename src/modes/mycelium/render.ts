@@ -58,7 +58,7 @@ import type { Target } from './gl';
 import { firstVertex, touched } from '../../engine/gl';
 import type { GL } from '../../engine/gl';
 import { programs, withWeather } from './shaders';
-import { PixelBudget } from '../../ui/budget';
+import { LADDER, PixelBudget } from '../../ui/budget';
 import type { LayerKind, PianoLight, RGBA, Shared, View, WireMaterial } from './layer';
 import { BEAD_RUN, MEAN_BEAT } from './layer';
 import { SkyKind } from './layers/sky';
@@ -84,8 +84,9 @@ const WIRE_POST: RGBA = [1, 0.35, 0.85, 0.9];
 export const VIEW_H = 720;
 /** where the forest floor sits when the camera is at rest: this share of the view from the top */
 const FLOOR_AT = 0.38;
-/** a desktop starts at the top of the pixel ladder (src/ui/budget.ts), a touch screen this many steps down */
-const TOUCH = 3;
+/** a desktop starts at the top of the pixel ladder (a pixel per CSS pixel, however many that is; then
+ * src/ui/budget.ts's), a touch screen this many steps down (420k) */
+const TOUCH = 4;
 /** how far out and in the camera zooms (1: VIEW_H tall) */
 const ZOOM = [0.5, 4] as const;
 /**
@@ -150,6 +151,8 @@ export class ForestRenderer {
   private uploaded = false;
   private W = 1;
   private H = 1;
+  /** canvas pixels per CSS pixel (the display's, at most 2) */
+  private dpr = 1;
   private budget: PixelBudget;
   /** the scene target, and one for a slice laid over the others with an opacity */
   private scene: Target | null = null;
@@ -273,7 +276,10 @@ export class ForestRenderer {
     this.cv = cv;
     this.gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, premultipliedAlpha: true });
     this.ok = !!this.gl;
-    this.budget = new PixelBudget(undefined, typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches ? 0 : TOUCH);
+    this.budget = new PixelBudget(
+      [Infinity, ...LADDER],
+      typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches ? 0 : TOUCH,
+    );
     const gl = this.gl;
     this.stage = gl && {
       gl,
@@ -629,7 +635,7 @@ export class ForestRenderer {
   resize(cssW: number, cssH: number): void {
     this.W = Math.max(1, cssW);
     this.H = Math.max(1, cssH);
-    const dpr = Math.min(typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, 2);
+    const dpr = (this.dpr = Math.min(typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, 2));
     const w = Math.max(1, Math.round(this.W * dpr));
     const h = Math.max(1, Math.round(this.H * dpr));
     if (this.cv.width !== w || this.cv.height !== h) {
@@ -639,9 +645,17 @@ export class ForestRenderer {
     this.clamp();
   }
 
-  /** target `t` at the size the canvas and the current budget ask for (a new one if it isn't) */
+  /**
+   * target `t` at the size the canvas and the current budget ask for (a new one if it isn't): a pixel per CSS pixel
+   * at most, so on a dpr 2 screen post stretches it exactly 2:1, every scene pixel four of the canvas's, evenly soft
+   * and steady as it pans (a stretch of 1.23, the 1.4 MP budget's at 1280×720, softened some pixels more than others,
+   * and cost Safari dropped frames at its GPU's lowest clock). However large the window: a full screen of 1710×1073
+   * is 1.83 MP, which Safari's GPU at its lowest clock draws late at the heaviest moments (the zoom-out, a journey's
+   * handover), a few frames a minute, until it clocks up; we keep the sharpness. The canvas stays at the screen's
+   * pixels: a smaller one, stretched by the page, dropped far more frames in Safari. A slow device's budget goes lower
+   */
   private sized(gl: GL, t: Target | null): Target {
-    const k = this.budget.scale(this.cv.width, this.cv.height);
+    const k = Math.min(1 / this.dpr, this.budget.scale(this.cv.width, this.cv.height));
     const w = Math.max(1, Math.round(this.cv.width * k));
     const h = Math.max(1, Math.round(this.cv.height * k));
     if (t && (t.w !== w || t.h !== h)) {
