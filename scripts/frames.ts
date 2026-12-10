@@ -424,6 +424,12 @@ try {
   const iv = frames.slice(1).map((f, i) => ({ t: f[0], dt: (f[5] - frames[i]![5]) * 1000, cpu: f[1], shot: f[2], phase: f[3] }));
   const sorted = iv.map((f) => f.dt).sort((x, y) => x - y);
   const q = (k: number) => sorted[Math.floor(k * (sorted.length - 1))]!.toFixed(1);
+  // the canvas and the scene as the run ended (the scene: the budget's and the renderer's cap on it, in pixels)
+  const size = await d.eval<number[]>(
+    `(() => { const r = window.KEYMASH?.player?.r; return r ? [r.cv.width, r.cv.height, r.scene?.w ?? 0, r.scene?.h ?? 0] : []; })()`,
+  );
+  if (size.length)
+    console.log(`canvas ${size[0]}×${size[1]}, scene ${size[2]}×${size[3]} (${((size[2]! * size[3]!) / 1e6).toFixed(2)} MP)`);
   if (speed !== 1) console.log(`story at ${speed}× real time: ${secs} s of it in ${(secs / speed).toFixed(1)} s`);
   console.log(
     `${a.browser}: ${frames.length} frames in ${(secs / speed).toFixed(1)}s; interval median ${q(0.5)} ms, p95 ${q(0.95)}, p99 ${q(0.99)}, max ${q(1)}`,
