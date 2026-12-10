@@ -161,6 +161,8 @@ void main() {
   vec2 p = vWorld;
   float px = pxOf(p);
   float c = curtain(p);
+  // how hard it rains is how many drops fall (the streaks' density, as the splashes' rate), not how bright each is:
+  // scaled by both, a drizzle's streaks went with the square of it and vanished (0.13: 4/255 at most) beside its splashes
   float rain = uRain * c;
   vec3 air = airAt(p.y);
   vec3 drop = dropLight();
@@ -168,12 +170,12 @@ void main() {
   // two layers further and further off: denser, thinner, slower, fainter, toward the air's colour
   float a = 0.2 * streaks(p, px, 3.5, 190.0, 1060.0, 44.0, 0.45, rain, 1.0);
   a += 0.14 * streaks(p + 31.0, px, 2.0, 110.0, 830.0, 27.0, 0.3, rain, 2.0);
-  o = vec4(mix(air, drop, 0.6) * a, a) * uRain;
+  o = vec4(mix(air, drop, 0.6) * a, a);
 #else
   vec3 col = mix(air, drop, 0.5);
   float veil = uRain * (0.05 + 0.1 * c);
   if (uPart == 2) {
-    float a = (midStreaks(p, px, rain) + nearStreaks(p, px, rain)) * uRain;
+    float a = midStreaks(p, px, rain) + nearStreaks(p, px, rain);
     o = vec4(col * a, a) + vec4(air * veil, veil) * (1.0 - a);
     return;
   }
@@ -188,13 +190,13 @@ void main() {
   float sky = floorShadeAt(p).r;
   float shelter = mix(0.55, 1.0, sky);
   if (uPart == 1) {
-    float a = nearStreaks(p, px, rain * shelter) * uRain;
+    float a = nearStreaks(p, px, rain * shelter);
     vec4 s = vec4(col * a, a) * open;
     if (abs(below - uLift * 0.35) < 70.0) s += vec4(drop, 0.8) * min(uMoving * shelter * splashes(p, px), 1.0) * 0.8;
     o = s;
     return;
   }
-  float a = midStreaks(p, px, rain * shelter) * uRain;
+  float a = midStreaks(p, px, rain * shelter);
   float rim;
   float drip = uMoving * min(1.0, 1.5 * uRain) * (1.0 - sky) * drips(p, px, rim);
   vec4 s = vec4(col * a, a) * open;
