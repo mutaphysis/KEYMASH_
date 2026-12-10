@@ -74,7 +74,8 @@ class HyphaeLayer implements Layer {
     if (!r.triCount || !this.mesh) return;
     const gl = ctx.gl;
     const { gentle, age } = ctx.clock;
-    ctx.p.hyphae.use(ctx.common, {
+    // the threads, then their light over all of them (hyphae.frag): the same ribbons twice
+    const own = {
       uGrow: gentle ? 1e9 : age + ctx.piano.ahead,
       uAge: gentle ? 1e9 : age,
       uPulse: gentle ? 0 : 1,
@@ -86,9 +87,12 @@ class HyphaeLayer implements Layer {
       uSap: SAP,
       uFruit: this.fruit,
       uGlowPad: GLOW,
-    });
+    };
     gl.bindVertexArray(this.mesh.tris);
-    gl.drawElements(gl.TRIANGLES, r.triCount, gl.UNSIGNED_SHORT, 0);
+    for (const p of [ctx.p.hyphae, ctx.p.hyphaeGlow]) {
+      p.use(ctx.common, own);
+      gl.drawElements(gl.TRIANGLES, r.triCount, gl.UNSIGNED_SHORT, 0);
+    }
   }
 
   legend(): WireMaterial[] {

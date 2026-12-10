@@ -39,6 +39,8 @@ const LIT = {
   // the trees' roots (shadow and bark) and the mycelium on them
   roots: ['roots.vert', 'roots.frag'],
   hyphae: ['hyphae.vert', 'hyphae.frag'],
+  // and their light, added over every thread: no lit(), but its night glow and spill are the WEATHER twin's
+  hyphaeGlow: ['hyphae.vert', 'hyphae.frag', 'GLOW'],
   // slice.ts: a canopy piece's body, and its fringe of hanging leaves cut out at their edges
   crown: ['crown.vert', 'crown.frag'],
   crownFringe: ['crown.vert', 'crown.frag', 'CUTOUT'],

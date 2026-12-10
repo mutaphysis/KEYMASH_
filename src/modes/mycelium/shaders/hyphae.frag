@@ -11,6 +11,9 @@
 // breaks the moss, then a quiet flow into it; the cord and its knot stay in sight right up under the moss. By night
 // the foxfire is what shows: the thread dims under the moon (lit()), its glow grows and spills
 // softly onto the soil around.
+// Two passes over the same ribbons (layers/hyphae.ts): the threads, covering what lies behind them, then with GLOW
+// their light, added over every thread: in one pass a strand drawn later covered the glow of a cord it crosses, and by
+// night its dim thread showed as a dark streak across the light.
 
 #include "env.glsl"
 #include "ribbon.glsl"
@@ -159,9 +162,11 @@ void main() {
     mix(1.0, 0.55, smoothstep(300.0, 850.0, vDepth));
   if (ri >= 0 && fruit < 0.0) fade *= smoothstep(vMoss + BARREN_TOP, vMoss + BARREN_TOP + BARREN_FADE, vDepth);
   if (vLead > 0.0) fade *= smoothstep(0.0, vLead, vAlong);
+#ifndef GLOW
   float a = clamp(thread + fuzz, 0.0, 1.0) * fade * 0.85;
   Surface s = surface(vec4(uThread * a, a), SOIL, vWorld, vDepth, px);
-  vec3 rgb = lit(s);
+  o = vec4(lit(s), a);
+#else
   // a bead's halo comes with a note, wider the stronger (within the glow's pad: hyphae.ts GLOW); without one the
   // bead is its thread's width
   float beadHalo = min(beat, 1.0) * exp(-d * d / (vHalf * vHalf * 0.12 * (1.0 + BEAT_WIDE * beat)));
@@ -181,5 +186,6 @@ void main() {
     glow = glow * (1.0 + NIGHT_GLOW * uNight) + uGlow * fade * uNight * NIGHT_SPILL * spill * spill;
   }
 #endif
-  o = vec4(rgb + glow, a);
+  o = vec4(glow, 0.0);
+#endif
 }
