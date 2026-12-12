@@ -2,5 +2,14 @@
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "printWidth": 140,
   "singleQuote": true,
-  "ignorePatterns": ["dist", "bun.lock", "public", "*.md", "src/modes/*/assets", ".claude", "native/target"]
+  "ignorePatterns": [
+    "dist",
+    "bun.lock",
+    "public",
+    "*.md",
+    "src/modes/*/assets",
+    ".claude",
+    "native/target",
+    "native/forest/fixtures/*.json"
+  ]
 }

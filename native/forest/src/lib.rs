@@ -1,0 +1,6 @@
+//! MYCELIUM_'s forest in Rust: the readers (pure, as the TS ones: the same text gives the same forest) and the
+//! renderer on wgpu, drawing with the web's own shaders turned into WGSL (the `shaders` tool).
+pub mod floor;
+pub mod ground;
+pub mod rng;
+pub mod world;

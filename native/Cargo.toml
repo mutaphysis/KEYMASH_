@@ -1,7 +1,7 @@
 # MYCELIUM_ in Rust: one forest for the desktop (quick runs), tvOS (Metal) and later the web (wasm + WebGPU).
 [workspace]
 resolver = "2"
-members = ["shaders"]
+members = ["shaders", "forest"]
 
 [workspace.dependencies]
 naga = { version = "31", features = ["spv-in", "wgsl-out"] }
