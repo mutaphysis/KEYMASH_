@@ -1,0 +1,12 @@
+[package]
+name = "forest-desktop"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+forest = { path = "../forest" }
+wgpu = { workspace = true }
+serde_json = { workspace = true }
+winit = "0.30"
+pollster = "0.4"
+image = { version = "0.25", default-features = false, features = ["png"] }

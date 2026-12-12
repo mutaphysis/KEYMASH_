@@ -1,0 +1,223 @@
+//! The forest in a desktop window, for quick runs: `cargo run -p forest-desktop -- [text]` (from native/, after
+//! `cargo run -p shaders`). Arrow keys pan, + and - zoom. `--shot out.png [text]` draws one frame headless (1280 × 720)
+//! into a PNG and exits: for checking a change without a window; `--cam x,y,halfW,halfH` sets its camera (the web's
+//! uCam, to compare with a frame of the web).
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use forest::ground::read_terrain;
+use forest::render::{Common, Pictures, Renderer};
+use forest::rng::hash;
+use forest::world::stream;
+use winit::application::ApplicationHandler;
+use winit::event::{ElementState, KeyEvent, WindowEvent};
+use winit::event_loop::{ActiveEventLoop, EventLoop};
+use winit::keyboard::{Key, NamedKey};
+use winit::window::{Window, WindowId};
+
+struct Gpu {
+    window: Arc<Window>,
+    surface: wgpu::Surface<'static>,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    config: wgpu::SurfaceConfiguration,
+    renderer: Renderer,
+}
+
+struct App {
+    text: String,
+    root: PathBuf,
+    gpu: Option<Gpu>,
+}
+
+impl App {
+    fn start(&self, event_loop: &ActiveEventLoop) -> Result<Gpu, String> {
+        let window = Arc::new(
+            event_loop
+                .create_window(Window::default_attributes().with_title(format!("MYCELIUM_ · {}", self.text)).with_inner_size(winit::dpi::LogicalSize::new(1280, 720)))
+                .map_err(|e| e.to_string())?,
+        );
+        let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
+        desc.backends = wgpu::Backends::METAL;
+        let instance = wgpu::Instance::new(desc);
+        let surface = instance.create_surface(window.clone()).map_err(|e| e.to_string())?;
+        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions { compatible_surface: Some(&surface), ..Default::default() }))
+            .map_err(|e| e.to_string())?;
+        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor { required_limits: adapter.limits(), ..Default::default() }))
+            .map_err(|e| e.to_string())?;
+        let size = window.inner_size();
+        let mut config = surface.get_default_config(&adapter, size.width.max(1), size.height.max(1)).ok_or("no surface config")?;
+        // WebGL's canvas takes the shaders' numbers as they are: no sRGB encoding on the way out
+        config.format = config.format.remove_srgb_suffix();
+        surface.configure(&device, &config);
+
+        let terrain = read_terrain(&mut stream(hash(&self.text), "terrain", 0));
+        let pictures = Pictures::load(&self.root.join("../src/modes/mycelium/assets"))?;
+        let mut renderer = Renderer::new(&device, &queue, config.format, &self.root.join("target/shaders"), &pictures, terrain, common(&self.root)?)?;
+        renderer.cam[2] = renderer.cam[3] * size.width as f64 / size.height.max(1) as f64;
+        renderer.frame(&queue, &device, &device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: config.format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        }).create_view(&Default::default()));
+        renderer.report_unset();
+        Ok(Gpu { window, surface, device, queue, config, renderer })
+    }
+}
+
+impl ApplicationHandler for App {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.gpu.is_some() {
+            return;
+        }
+        match self.start(event_loop) {
+            Ok(g) => {
+                g.window.request_redraw();
+                self.gpu = Some(g);
+            }
+            Err(e) => {
+                eprintln!("forest: {e}");
+                event_loop.exit();
+            }
+        }
+    }
+
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
+        let Some(g) = self.gpu.as_mut() else { return };
+        match event {
+            WindowEvent::CloseRequested => event_loop.exit(),
+            WindowEvent::Resized(size) => {
+                g.config.width = size.width.max(1);
+                g.config.height = size.height.max(1);
+                g.surface.configure(&g.device, &g.config);
+                g.renderer.cam[2] = g.renderer.cam[3] * g.config.width as f64 / g.config.height as f64;
+                g.window.request_redraw();
+            }
+            WindowEvent::KeyboardInput { event: KeyEvent { logical_key, state: ElementState::Pressed, .. }, .. } => {
+                let cam = &mut g.renderer.cam;
+                let step = cam[3] * 0.2;
+                match logical_key.as_ref() {
+                    Key::Named(NamedKey::ArrowLeft) => cam[0] -= step,
+                    Key::Named(NamedKey::ArrowRight) => cam[0] += step,
+                    Key::Named(NamedKey::ArrowUp) => cam[1] += step,
+                    Key::Named(NamedKey::ArrowDown) => cam[1] -= step,
+                    Key::Character("+") | Key::Character("=") => (cam[2], cam[3]) = (cam[2] / 1.25, cam[3] / 1.25),
+                    Key::Character("-") => (cam[2], cam[3]) = (cam[2] * 1.25, cam[3] * 1.25),
+                    Key::Named(NamedKey::Escape) => event_loop.exit(),
+                    _ => {}
+                }
+                g.window.request_redraw();
+            }
+            WindowEvent::RedrawRequested => {
+                let frame = match g.surface.get_current_texture() {
+                    wgpu::CurrentSurfaceTexture::Success(f) | wgpu::CurrentSurfaceTexture::Suboptimal(f) => f,
+                    other => {
+                        eprintln!("forest: no frame: {other:?}");
+                        g.surface.configure(&g.device, &g.config);
+                        return;
+                    }
+                };
+                let view = frame.texture.create_view(&Default::default());
+                g.renderer.frame(&g.queue, &g.device, &view);
+                g.queue.present(frame);
+                g.window.request_redraw();
+            }
+            _ => {}
+        }
+    }
+}
+
+/// the shared values the web renderer had (fixtures/common.ts), until the climate is ported
+fn common(root: &std::path::Path) -> Result<Common, String> {
+    let file = root.join("forest/fixtures/common-summer.json");
+    let fixture: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&file).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    Ok(fixture["common"]
+        .as_object()
+        .ok_or("fixture: no common")?
+        .iter()
+        .map(|(k, v)| (k.clone(), v.as_array().map(|a| a.iter().filter_map(|x| x.as_f64()).collect()).unwrap_or_else(|| vec![v.as_f64().unwrap_or(0.0)])))
+        .collect())
+}
+
+/// one frame of `text` into a PNG, no window
+fn shot(root: &std::path::Path, text: &str, out: &str, cam: Option<[f64; 4]>) -> Result<(), String> {
+    let (w, h) = (1280u32, 720u32);
+    let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
+    desc.backends = wgpu::Backends::METAL;
+    let instance = wgpu::Instance::new(desc);
+    let adapter = pollster::block_on(instance.request_adapter(&Default::default())).map_err(|e| e.to_string())?;
+    let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor { required_limits: adapter.limits(), ..Default::default() }))
+        .map_err(|e| e.to_string())?;
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let terrain = read_terrain(&mut stream(hash(text), "terrain", 0));
+    let pictures = Pictures::load(&root.join("../src/modes/mycelium/assets"))?;
+    let mut r = Renderer::new(&device, &queue, format, &root.join("target/shaders"), &pictures, terrain, common(root)?)?;
+    r.cam[2] = r.cam[3] * w as f64 / h as f64;
+    if let Some(c) = cam {
+        r.cam = c;
+    }
+    let target = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("shot"),
+        size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    let t0 = std::time::Instant::now();
+    r.frame(&queue, &device, &target.create_view(&Default::default()));
+    r.report_unset();
+    let buf = device.create_buffer(&wgpu::BufferDescriptor {
+        label: None,
+        size: (w * h * 4) as u64,
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let mut enc = device.create_command_encoder(&Default::default());
+    enc.copy_texture_to_buffer(
+        target.as_image_copy(),
+        wgpu::TexelCopyBufferInfo { buffer: &buf, layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(w * 4), rows_per_image: Some(h) } },
+        wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+    );
+    queue.submit([enc.finish()]);
+    buf.slice(..).map_async(wgpu::MapMode::Read, |_| {});
+    device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| e.to_string())?;
+    eprintln!("frame drawn and read back in {:.1} ms", t0.elapsed().as_secs_f64() * 1000.0);
+    let pixels = buf.slice(..).get_mapped_range().map_err(|e| format!("{e:?}"))?.to_vec();
+    image::RgbaImage::from_raw(w, h, pixels).ok_or("readback size")?.save(out).map_err(|e| e.to_string())
+}
+
+fn main() {
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    let mut cam = None;
+    if let Some(i) = args.iter().position(|a| a == "--cam") {
+        let v: Vec<f64> = args.get(i + 1).map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect()).unwrap_or_default();
+        cam = <[f64; 4]>::try_from(v.as_slice()).ok();
+        args.drain(i..(i + 2).min(args.len()));
+    }
+    if let Some(i) = args.iter().position(|a| a == "--shot") {
+        let out = args.get(i + 1).cloned().unwrap_or_else(|| "frame.png".into());
+        args.drain(i..(i + 2).min(args.len()));
+        let text = if args.is_empty() { "summer".to_string() } else { args.join(" ") };
+        if let Err(e) = shot(&root, &text, &out, cam) {
+            eprintln!("forest: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    let text = args.join(" ");
+    let text = if text.is_empty() { "summer".to_string() } else { text };
+    let event_loop = EventLoop::new().expect("event loop");
+    let mut app = App { text, root, gpu: None };
+    event_loop.run_app(&mut app).expect("run");
+}

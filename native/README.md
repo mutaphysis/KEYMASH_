@@ -1,0 +1,33 @@
+# MYCELIUM_ in Rust
+
+The forest moving from TypeScript + WebGL2 to Rust + wgpu: one codebase for the desktop (quick runs), the Apple TV
+(Metal) and later the web again (wasm + WebGPU). So far: the forest floor (terrain, the moss-and-soil strip, the soil
+horizons), drawn by the web's own `ground` shader.
+
+```sh
+cd native
+cargo run -p shaders                                   # the web's GLSL → WGSL in target/shaders (run after a shader changes)
+cargo run -p forest-desktop -- night winter            # a window; arrow keys pan, + and - zoom
+cargo run -p forest-desktop -- --shot out.png summer   # one frame headless into a PNG (--cam x,y,halfW,halfH)
+cargo test -p forest                                   # the port reads what the TS readers read
+```
+
+Needs Rust (rustup), and for the shaders bun, glslang and spirv-opt (`brew install glslang spirv-tools`).
+
+## Crates
+
+- `shaders` — the GLSL in `src/modes/mycelium/shaders/` stays the one source. `dump.ts` writes every program's stages as
+  WebGL compiles them (`#include`s, `#define`s); glslang makes SPIR-V (`-R`: a stage's loose uniforms into one block);
+  spirv-opt splits each `sampler2D` into a texture and a sampler; naga writes WGSL, its bindings numbered by name so both
+  stages agree, and `<program>.json` with each uniform's offset. All 50 programs go through.
+- `forest` — the readers, ported line by line so the same text gives the same forest (`rng`, `world` streams,
+  `ground`, the floor's mesh in `floor`); `gpu` (a program's uniforms set by name, as `src/engine/gl.ts` does; pictures
+  premultiplied and mipmapped as the web uploads them); `render`.
+- `forest-desktop` — winit + wgpu on Metal.
+
+## Holding it to the web
+
+- `forest/fixtures/terrain.ts` writes what the TS readers read for a few texts (one with a lone surrogate and a NUL);
+  `tests/terrain.rs` compares. Run it again when a reader changes.
+- Until the climate is ported, the light, sky and wind are a web frame's shared uniforms:
+  `bun native/forest/fixtures/common.ts summer` with the dev server running.
