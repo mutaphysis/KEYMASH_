@@ -8,7 +8,11 @@
 //!    (naga's SPIR-V reader takes no combined ones). Both keep the old binding.
 //! 4. naga: SPIR-V → WGSL, with the bindings numbered again, by name across both stages of a program so they agree:
 //!    the vertex stage's uniform block at 0, the fragment stage's at 1, then a texture and its sampler per name.
-//! 5. The vertex stage's position times `FLIP_Y`, an override constant (1 unless the pipeline sets it): WebGL keeps a
+//! 5. Uniform arrays of scalars and vec2s padded as std140 lays them out, an element per 16 bytes: WGSL has no
+//!    array stride, so `array<f32, 56>` would read them 4 apart (and wgpu refuses it in a uniform buffer). Each such
+//!    element becomes a struct of 16 bytes, aligned to 16 as std140 aligns every array (`Std140_f32 { @align(16)
+//!    @size(16) v: f32 }`), each read of one `[i].v`. The WGSL is then read back and validated, as wgpu will.
+//! 6. The vertex stage's position times `FLIP_Y`, an override constant (1 unless the pipeline sets it): WebGL keeps a
 //!    target's rows bottom-up, wgpu top-down, so what reads a target by screen position (post's uScene, the sky)
 //!    would find it upside down. A pass into a target sets −1 and stores it as WebGL does (gl_FragCoord too); the
 //!    pass onto the screen keeps 1.
@@ -149,7 +153,52 @@ fn wgsl(m: &naga::Module) -> Result<String, String> {
     naga::back::wgsl::write_string(m, &info, naga::back::wgsl::WriterFlags::empty()).map_err(|e| e.to_string())
 }
 
-/// the vertex stage's position, as its entry point hands it on, times FLIP_Y (step 5)
+/// the uniform block's arrays of 4- and 8-byte elements as std140 pads them (step 5)
+fn padded(wgsl: &str) -> Result<String, String> {
+    let Some(start) = wgsl.find("struct gl_DefaultUniformBlock {") else { return Ok(wgsl.to_string()) };
+    let end = start + wgsl[start..].find("\n}").ok_or("uniform block unclosed")?;
+    let member = regex::Regex::new(r"(?m)^(\s+)(\w+): array<(f32|i32|u32|vec2<(?:f32|i32|u32)>), (\d+)>,$").unwrap();
+    let mut out = wgsl.to_string();
+    let mut wrappers = std::collections::BTreeSet::new();
+    let block = &wgsl[start..end];
+    for c in member.captures_iter(block) {
+        let (name, ty, n) = (&c[2], &c[3], &c[4]);
+        let wrapper = format!("Std140_{}", ty.replace(['<', '>'], "_").trim_end_matches('_'));
+        wrappers.insert(format!("struct {wrapper} {{\n    @align(16) @size(16) v: {ty},\n}}\n"));
+        // aligned on the member too: naga doesn't carry the element's alignment up to the array
+        out = out.replacen(&c[0], &format!("{}@align(16) {name}: array<{wrapper}, {n}>,", &c[1]), 1);
+        let read = regex::Regex::new(&format!(r"\.{name}\[([^\]]+)\]")).unwrap();
+        out = read.replace_all(&out, format!(".{name}[$1].v")).into_owned();
+        // every use of it must have been a read of one element
+        let uses = out.matches(&format!(".{name}")).count();
+        let reads = out.matches(&format!(".{name}[")).count();
+        if uses != reads {
+            return Err(format!("{name}: used whole, not only an element at a time"));
+        }
+    }
+    let defs: String = wrappers.into_iter().collect();
+    Ok(format!("{defs}{}{out}", if defs.is_empty() { "" } else { "\n" }))
+}
+
+/// the uniform block as the WGSL lays it out is where the reflection says (and the renderer writes) each member
+fn same_layout(m: &naga::Module, block: Option<&Block>) -> Result<(), String> {
+    let Some(block) = block else { return Ok(()) };
+    for (_, g) in m.global_variables.iter() {
+        if g.space != AddressSpace::Uniform {
+            continue;
+        }
+        let TypeInner::Struct { members, .. } = &m.types[g.ty].inner else { continue };
+        for want in &block.members {
+            let got = members.iter().find(|x| x.name.as_deref() == Some(&want.name)).ok_or(format!("WGSL lost {}", want.name))?;
+            if got.offset != want.offset {
+                return Err(format!("WGSL puts {} at {}, std140 at {}", want.name, got.offset, want.offset));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// the vertex stage's position, as its entry point hands it on, times FLIP_Y (step 6)
 fn flippable(wgsl: &str) -> Result<String, String> {
     let entry = wgsl.find("@vertex").ok_or("no @vertex entry point")?;
     let (head, tail) = wgsl.split_at(entry);
@@ -185,7 +234,14 @@ fn main() {
         for stage in ["vert", "frag"] {
             let r = module(&glsl.join(format!("{name}.{stage}")), stage, &work).and_then(|mut m| {
                 rebind(&mut m, stage, &mut refl);
-                let src = if stage == "vert" { flippable(&wgsl(&m)?)? } else { wgsl(&m)? };
+                let src = padded(&wgsl(&m)?)?;
+                let src = if stage == "vert" { flippable(&src)? } else { src };
+                // as wgpu will read it: WGSL keeps no array strides, so a layout the IR held may not survive the trip
+                let back = naga::front::wgsl::parse_str(&src).map_err(|e| format!("WGSL: {}", e.emit_to_string(&src)))?;
+                naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+                    .validate(&back)
+                    .map_err(|e| format!("WGSL: {:?}", e.into_inner()))?;
+                same_layout(&back, refl.blocks.get(stage))?;
                 std::fs::write(out.join(format!("{name}.{stage}.wgsl")), src).map_err(|e| e.to_string())
             });
             if let Err(e) = r {

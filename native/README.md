@@ -22,7 +22,9 @@ Needs Rust (rustup), and for the shaders bun, glslang and spirv-opt (`brew insta
   spirv-opt splits each `sampler2D` into a texture and a sampler; naga writes WGSL, its bindings numbered by name so both
   stages agree, and `<program>.json` with each uniform's offset. All 50 programs go through. WebGL keeps a target's
   rows bottom-up, wgpu top-down: every vertex stage's position is multiplied by an override `FLIP_Y`, −1 in a pass
-  into a target (so it is stored, and its `gl_FragCoord` read, as in WebGL), 1 in post's onto the screen.
+  into a target (so it is stored, and its `gl_FragCoord` read, as in WebGL), 1 in post's onto the screen. Uniform
+  arrays of floats and vec2s are padded as std140 lays them out (WGSL keeps no array stride), and the WGSL is read back
+  and validated, its block's offsets held to the reflection's.
 - `forest` — the readers, ported line by line so the same text gives the same forest (`rng`, `world` streams,
   `ground`, the floor's mesh in `floor`, `lexicon`'s words, `trees`, `crown` and its flecks, `climate` with its
   simulation and air, `wind`); `assets` (pictures by the web's keys, measured as picture.ts does); `layers`, one module
