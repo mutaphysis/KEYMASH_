@@ -9,7 +9,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use forest::climate::{pass_year, set_clock, settled, step_climate, ClimateNow, CLIMATE_RATES};
-use forest::render::{Pictures, Renderer};
+use forest::assets::Assets;
+use forest::render::{Renderer, PICTURES};
 use forest::world::{read_world, World};
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, KeyEvent, WindowEvent};
@@ -65,7 +66,7 @@ impl App {
         surface.configure(&device, &config);
 
         let (world, now) = begin(&self.text);
-        let pictures = Pictures::load(&self.root.join("../src/modes/mycelium/assets"))?;
+        let pictures = Assets::load(&self.root.join("../src/modes/mycelium/assets"), &PICTURES)?;
         let mut renderer = Renderer::new(&device, &queue, config.format, &self.root.join("target/shaders"), &pictures, &world)?;
         renderer.cam[2] = renderer.cam[3] * size.width as f64 / size.height.max(1) as f64;
         renderer.frame(&device, &queue, &device.create_texture(&wgpu::TextureDescriptor {
@@ -170,7 +171,7 @@ fn shot(root: &std::path::Path, text: &str, out: &str, cam: Option<[f64; 4]>, at
     for _ in 0..(at * 60.0).round() as u64 {
         step_climate(&mut now, &world.climate, 1.0 / 60.0, false, &CLIMATE_RATES, None);
     }
-    let pictures = Pictures::load(&root.join("../src/modes/mycelium/assets"))?;
+    let pictures = Assets::load(&root.join("../src/modes/mycelium/assets"), &PICTURES)?;
     let mut r = Renderer::new(&device, &queue, format, &root.join("target/shaders"), &pictures, &world)?;
     r.cam[2] = r.cam[3] * w as f64 / h as f64;
     if let Some(c) = cam {

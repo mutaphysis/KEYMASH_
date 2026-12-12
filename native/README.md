@@ -1,8 +1,8 @@
 # MYCELIUM_ in Rust
 
 The forest moving from TypeScript + WebGL2 to Rust + wgpu: one codebase for the desktop (quick runs), the Apple TV
-(Metal) and later the web again (wasm + WebGPU). So far: the sky, the forest floor (terrain, the moss-and-soil strip,
-the soil horizons) and post, drawn by the web's own shaders, in the text's climate (season, time of day, weather), which runs on
+(Metal) and later the web again (wasm + WebGPU). So far: the sky, the mossy hill, the forest floor (terrain, the
+moss-and-soil strip, the soil horizons) and post, drawn by the web's own shaders, in the text's climate (season, time of day, weather), which runs on
 as on the web.
 
 ```sh
@@ -25,14 +25,15 @@ Needs Rust (rustup), and for the shaders bun, glslang and spirv-opt (`brew insta
   into a target (so it is stored, and its `gl_FragCoord` read, as in WebGL), 1 in post's onto the screen.
 - `forest` — the readers, ported line by line so the same text gives the same forest (`rng`, `world` streams,
   `ground`, the floor's mesh in `floor`, `lexicon`'s words, `trees`, `crown` and its flecks, `climate` with its
-  simulation and air, `wind`); `gpu` (a program's uniforms set by name, as `src/engine/gl.ts` does; pictures
+  simulation and air, `wind`); `assets` (pictures by the web's keys, measured as picture.ts does); `layers`, one module
+  per layers/*.ts (`Lit`: a lit program and its WEATHER twin); `gpu` (a program's uniforms set by name, as `src/engine/gl.ts` does; pictures
   premultiplied and mipmapped as the web uploads them); `render`.
 - `forest-desktop` — winit + wgpu on Metal.
 
 ## Holding it to the web
 
 - `forest/fixtures/terrain.ts` writes what the TS readers read for a few texts (one with a lone surrogate and a NUL);
-  `tests/terrain.rs` compares. Run it again when a reader changes.
+  `tests/terrain.rs` compares; the hill's mesh too. Run it again when a reader changes.
 - `forest/fixtures/world.ts` does the same for the words, trees, crown, flecks and climate of ten texts, and five
   minutes of the climate stepping (spells of weather, an edit halfway) with the air and light it gives; `tests/world.rs`.
 - `forest/fixtures/common.ts` dumps a web frame's shared uniforms (`bun native/forest/fixtures/common.ts summer`, the

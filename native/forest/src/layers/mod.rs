@@ -1,0 +1,196 @@
+//! The layers of a slice of forest, as layers/*.ts: each draws at its anchor (layer.ts ANCHORS), back to front, with
+//! the web's own programs. What they share: `Draw` (a program ready to draw), `Lit` (a lit program and its WEATHER
+//! twin), `Stock` (the textures every layer may read), and the frame's values (`Frame`).
+use std::collections::HashMap;
+use std::path::Path;
+
+use crate::assets::Assets;
+use crate::gpu::{self, Bindings, Program};
+
+pub mod ground;
+pub mod ridge;
+pub mod sky;
+
+/// the scene's targets: RGBA8, as gl.ts's target(); WebGL's numbers as they are, no sRGB
+pub const SCENE: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+
+/// what a layer needs to make its draws
+pub struct Kit<'a> {
+    pub device: &'a wgpu::Device,
+    pub queue: &'a wgpu::Queue,
+    pub shaders: &'a Path,
+    pub assets: &'a Assets,
+    pub stock: &'a Stock,
+}
+
+/// textures and samplers several layers read: the shade map (a single texel until the canopy is ported: it shades
+/// nothing), the moss carpets
+pub struct Stock {
+    pub shade: wgpu::TextureView,
+    pub moss: wgpu::TextureView,
+    /// gl.ts's wraps, trilinear
+    pub clamp: wgpu::Sampler,
+    pub repeat: wgpu::Sampler,
+    /// for what is read exactly (texelFetch)
+    pub nearest: wgpu::Sampler,
+}
+
+pub type Textures<'a> = HashMap<&'a str, (&'a wgpu::TextureView, &'a wgpu::Sampler)>;
+
+impl Stock {
+    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, assets: &Assets) -> Stock {
+        let shade = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("shade"),
+            size: wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        // red: the sky's light left, green: what shows
+        queue.write_texture(
+            shade.as_image_copy(),
+            &[255, 255, 0, 255],
+            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(4), rows_per_image: None },
+            wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
+        );
+        let moss = assets.texture(device, queue, &MOSSES);
+        let view = |t: &wgpu::Texture| t.create_view(&Default::default());
+        Stock {
+            shade: view(&shade),
+            moss: view(&moss),
+            clamp: gpu::sampler(device, "clamp", "clamp"),
+            repeat: gpu::sampler(device, "repeat", "repeat"),
+            nearest: gpu::nearest(device),
+        }
+    }
+
+    /// the shared textures by their GLSL names; a layer adds its own
+    pub fn textures(&self) -> Textures<'_> {
+        HashMap::from([("uShadeMap", (&self.shade, &self.clamp)), ("uMossFill", (&self.moss, &self.repeat))])
+    }
+}
+
+/// the moss carpets (layers/ground.ts): one array, repeating
+pub const MOSSES: [&str; 4] = ["moss-0", "moss-1", "moss-2", "moss-3"];
+
+/// this frame's values every layer may take: the shared uniforms by name, the output's size, whether the climate
+/// brings weather (the lit programs' twins draw then)
+pub struct Frame<'a> {
+    pub shared: Vec<(&'a str, Vec<f64>)>,
+    pub size: [u32; 2],
+    pub weathered: bool,
+}
+
+impl Frame<'_> {
+    pub fn aspect(&self) -> [f64; 2] {
+        [self.size[0] as f64 / self.size[1].max(1) as f64, 1.0]
+    }
+}
+
+pub trait Layer {
+    /// its uniforms for this frame, uploaded
+    fn set(&mut self, queue: &wgpu::Queue, f: &Frame);
+    /// what it draws ahead of the scene's pass, in passes of its own (the sky)
+    fn prepare(&self, _enc: &mut wgpu::CommandEncoder, _f: &Frame) {}
+    /// its draws in the scene's pass
+    fn draw(&self, pass: &mut wgpu::RenderPass, f: &Frame);
+    /// a new output size
+    fn resize(&mut self, _device: &wgpu::Device, _size: [u32; 2]) {}
+    /// its draws, for reporting uniforms nothing set
+    fn draws(&self) -> Vec<&Draw>;
+}
+
+/// a program ready to draw: its pipeline, uniforms and textures (None until the textures it reads exist)
+pub struct Draw {
+    pub program: Program,
+    pub pipe: wgpu::RenderPipeline,
+    pub bind: Bindings,
+    pub group: Option<wgpu::BindGroup>,
+}
+
+impl Draw {
+    /// `onto`: the output's format, for the draw onto it (post); None for one into the frame's targets
+    pub fn new(
+        device: &wgpu::Device,
+        shaders: &Path,
+        name: &str,
+        onto: Option<wgpu::TextureFormat>,
+        buffers: &[Option<wgpu::VertexBufferLayout>],
+        blend: Option<wgpu::BlendState>,
+    ) -> Result<Draw, String> {
+        let program = Program::load(device, shaders, name, &[])?;
+        let pipe = program.pipeline(device, onto.unwrap_or(SCENE), buffers, blend, onto.is_none());
+        let bind = program.bindings(device);
+        Ok(Draw { program, pipe, bind, group: None })
+    }
+
+    /// a layer's draw into the scene, premultiplied as render.ts blends every layer (ONE, ONE_MINUS_SRC_ALPHA), its
+    /// textures bound
+    pub fn layer(kit: &Kit, name: &str, buffers: &[Option<wgpu::VertexBufferLayout>], textures: &Textures) -> Result<Draw, String> {
+        let mut d = Draw::new(kit.device, kit.shaders, name, None, buffers, Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING))?;
+        d.bind_textures(kit.device, textures);
+        Ok(d)
+    }
+
+    pub fn bind_textures(&mut self, device: &wgpu::Device, textures: &Textures) {
+        self.group = Some(self.program.bind_group(device, &self.bind, textures));
+    }
+
+    /// its uniforms: the shared values, then its own; uploaded
+    pub fn set(&mut self, queue: &wgpu::Queue, shared: &[(&str, Vec<f64>)], own: &[(&str, &[f64])]) {
+        for (k, v) in shared {
+            self.program.set(&mut self.bind, k, v);
+        }
+        for (k, v) in own {
+            self.program.set(&mut self.bind, k, v);
+        }
+        self.bind.upload(queue);
+    }
+
+    /// its pipeline and textures on `pass`, for draws of its own
+    pub fn bind<'p>(&self, pass: &mut wgpu::RenderPass<'p>) {
+        pass.set_pipeline(&self.pipe);
+        pass.set_bind_group(0, self.group.as_ref().expect("a draw without its textures"), &[]);
+    }
+
+    /// a full-screen triangle (screen.vert: no buffers)
+    pub fn screen(&self, pass: &mut wgpu::RenderPass) {
+        self.bind(pass);
+        pass.draw(0..3, 0..1);
+    }
+}
+
+/// a lit program and its WEATHER twin (shaders/index.ts): a frame draws with the twin while the climate brings any
+/// weather to the surfaces, as slice.ts does. Both kept up to date, so the frame the weather comes or goes draws with
+/// everything set
+pub struct Lit(pub [Draw; 2]);
+
+impl Lit {
+    pub fn new(kit: &Kit, name: &str, buffers: &[Option<wgpu::VertexBufferLayout>], textures: &Textures) -> Result<Lit, String> {
+        Ok(Lit([Draw::layer(kit, name, buffers, textures)?, Draw::layer(kit, &format!("{name}Weather"), buffers, textures)?]))
+    }
+
+    pub fn set(&mut self, queue: &wgpu::Queue, shared: &[(&str, Vec<f64>)], own: &[(&str, &[f64])]) {
+        for d in &mut self.0 {
+            d.set(queue, shared, own);
+        }
+    }
+
+    pub fn pick(&self, f: &Frame) -> &Draw {
+        &self.0[f.weathered as usize]
+    }
+}
+
+/// a buffer holding `bytes` (padded to 4, as wgpu copies)
+pub fn buffer(device: &wgpu::Device, queue: &wgpu::Queue, label: &str, usage: wgpu::BufferUsages, bytes: &[u8]) -> wgpu::Buffer {
+    let size = bytes.len().next_multiple_of(4).max(4);
+    let b = device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size: size as u64, usage: usage | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+    let mut padded = bytes.to_vec();
+    padded.resize(size, 0);
+    queue.write_buffer(&b, 0, &padded);
+    b
+}
