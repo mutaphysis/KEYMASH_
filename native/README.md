@@ -2,13 +2,14 @@
 
 The forest moving from TypeScript + WebGL2 to Rust + wgpu: one codebase for the desktop (quick runs), the Apple TV
 (Metal) and later the web again (wasm + WebGPU). So far: the forest floor (terrain, the moss-and-soil strip, the soil
-horizons), drawn by the web's own `ground` shader.
+horizons), drawn by the web's own `ground` shader, in the text's climate (season, time of day, weather), which runs on
+as on the web.
 
 ```sh
 cd native
 cargo run -p shaders                                   # the web's GLSL → WGSL in target/shaders (run after a shader changes)
-cargo run -p forest-desktop -- night winter            # a window; arrow keys pan, + and - zoom
-cargo run -p forest-desktop -- --shot out.png summer   # one frame headless into a PNG (--cam x,y,halfW,halfH)
+cargo run -p forest-desktop -- night winter            # a window; arrows pan, + - zoom, . , an hour, y a season
+cargo run -p forest-desktop -- --shot out.png summer   # one frame headless into a PNG (--cam x,y,halfW,halfH, --at s)
 cargo test -p forest                                   # the port reads what the TS readers read
 ```
 
@@ -32,5 +33,6 @@ Needs Rust (rustup), and for the shaders bun, glslang and spirv-opt (`brew insta
   `tests/terrain.rs` compares. Run it again when a reader changes.
 - `forest/fixtures/world.ts` does the same for the words, trees, crown, flecks and climate of ten texts, and five
   minutes of the climate stepping (spells of weather, an edit halfway) with the air and light it gives; `tests/world.rs`.
-- Until the climate is ported, the light, sky and wind are a web frame's shared uniforms:
-  `bun native/forest/fixtures/common.ts summer` with the dev server running.
+- `forest/fixtures/common.ts` dumps a web frame's shared uniforms (`bun native/forest/fixtures/common.ts summer`, the
+  dev server running), to compare with. What the ground measures in its pictures (`meanColor`) differs by browser, by
+  up to a fifth: the port follows headless Chromium's.

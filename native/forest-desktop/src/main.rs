@@ -1,14 +1,16 @@
 //! The forest in a desktop window, for quick runs: `cargo run -p forest-desktop -- [text]` (from native/, after
-//! `cargo run -p shaders`). Arrow keys pan, + and - zoom. `--shot out.png [text]` draws one frame headless (1280 × 720)
-//! into a PNG and exits: for checking a change without a window; `--cam x,y,halfW,halfH` sets its camera (the web's
-//! uCam, to compare with a frame of the web).
+//! `cargo run -p shaders`). Arrow keys pan, + and - zoom; . and , move the day an hour, y the year a season; the
+//! climate runs on as on the web (a day in five minutes, spells of weather). `--shot out.png [text]` draws one frame
+//! headless (1280 × 720) into a PNG and exits: for checking a change without a window; `--cam x,y,halfW,halfH` sets its
+//! camera (the web's uCam, to compare with a frame of the web), `--at seconds` steps the climate that long first.
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use forest::ground::read_terrain;
-use forest::render::{Common, Pictures, Renderer};
-use forest::rng::hash;
-use forest::world::stream;
+use std::time::Instant;
+
+use forest::climate::{pass_year, set_clock, settled, step_climate, ClimateNow, CLIMATE_RATES};
+use forest::render::{Pictures, Renderer};
+use forest::world::{read_world, World};
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, KeyEvent, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
@@ -22,12 +24,22 @@ struct Gpu {
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
     renderer: Renderer,
+    world: World,
+    now: ClimateNow,
+    last: Instant,
 }
 
 struct App {
     text: String,
     root: PathBuf,
     gpu: Option<Gpu>,
+}
+
+/// the text's first slice of forest, its climate settled
+fn begin(text: &str) -> (World, ClimateNow) {
+    let world = read_world(text);
+    let now = settled(&world.climate);
+    (world, now)
 }
 
 impl App {
@@ -51,9 +63,9 @@ impl App {
         config.format = config.format.remove_srgb_suffix();
         surface.configure(&device, &config);
 
-        let terrain = read_terrain(&mut stream(hash(&self.text), "terrain", 0));
+        let (world, now) = begin(&self.text);
         let pictures = Pictures::load(&self.root.join("../src/modes/mycelium/assets"))?;
-        let mut renderer = Renderer::new(&device, &queue, config.format, &self.root.join("target/shaders"), &pictures, terrain, common(&self.root)?)?;
+        let mut renderer = Renderer::new(&device, &queue, config.format, &self.root.join("target/shaders"), &pictures, &world)?;
         renderer.cam[2] = renderer.cam[3] * size.width as f64 / size.height.max(1) as f64;
         renderer.frame(&queue, &device, &device.create_texture(&wgpu::TextureDescriptor {
             label: None,
@@ -65,9 +77,9 @@ impl App {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             view_formats: &[],
             texture_binding_view_dimension: None,
-        }).create_view(&Default::default()));
+        }).create_view(&Default::default()), &now);
         renderer.report_unset();
-        Ok(Gpu { window, surface, device, queue, config, renderer })
+        Ok(Gpu { window, surface, device, queue, config, renderer, now, last: Instant::now(), world })
     }
 }
 
@@ -100,6 +112,7 @@ impl ApplicationHandler for App {
                 g.window.request_redraw();
             }
             WindowEvent::KeyboardInput { event: KeyEvent { logical_key, state: ElementState::Pressed, .. }, .. } => {
+                let day = g.now.c.day;
                 let cam = &mut g.renderer.cam;
                 let step = cam[3] * 0.2;
                 match logical_key.as_ref() {
@@ -109,6 +122,9 @@ impl ApplicationHandler for App {
                     Key::Named(NamedKey::ArrowDown) => cam[1] -= step,
                     Key::Character("+") | Key::Character("=") => (cam[2], cam[3]) = (cam[2] / 1.25, cam[3] / 1.25),
                     Key::Character("-") => (cam[2], cam[3]) = (cam[2] * 1.25, cam[3] * 1.25),
+                    Key::Character(".") => set_clock(&mut g.now, Some(day + 1.0 / 24.0), None),
+                    Key::Character(",") => set_clock(&mut g.now, Some(day - 1.0 / 24.0), None),
+                    Key::Character("y") => pass_year(&mut g.now, 1.0),
                     Key::Named(NamedKey::Escape) => event_loop.exit(),
                     _ => {}
                 }
@@ -124,7 +140,11 @@ impl ApplicationHandler for App {
                     }
                 };
                 let view = frame.texture.create_view(&Default::default());
-                g.renderer.frame(&g.queue, &g.device, &view);
+                // a long stall (the window dragged, the machine asleep) is not five minutes of weather at once
+                let dt = g.last.elapsed().as_secs_f64().min(0.25);
+                g.last = Instant::now();
+                step_climate(&mut g.now, &g.world.climate, dt, false, &CLIMATE_RATES, None);
+                g.renderer.frame(&g.queue, &g.device, &view, &g.now);
                 g.queue.present(frame);
                 g.window.request_redraw();
             }
@@ -133,20 +153,8 @@ impl ApplicationHandler for App {
     }
 }
 
-/// the shared values the web renderer had (fixtures/common.ts), until the climate is ported
-fn common(root: &std::path::Path) -> Result<Common, String> {
-    let file = root.join("forest/fixtures/common-summer.json");
-    let fixture: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&file).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-    Ok(fixture["common"]
-        .as_object()
-        .ok_or("fixture: no common")?
-        .iter()
-        .map(|(k, v)| (k.clone(), v.as_array().map(|a| a.iter().filter_map(|x| x.as_f64()).collect()).unwrap_or_else(|| vec![v.as_f64().unwrap_or(0.0)])))
-        .collect())
-}
-
 /// one frame of `text` into a PNG, no window
-fn shot(root: &std::path::Path, text: &str, out: &str, cam: Option<[f64; 4]>) -> Result<(), String> {
+fn shot(root: &std::path::Path, text: &str, out: &str, cam: Option<[f64; 4]>, at: f64) -> Result<(), String> {
     let (w, h) = (1280u32, 720u32);
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
     desc.backends = wgpu::Backends::METAL;
@@ -155,9 +163,13 @@ fn shot(root: &std::path::Path, text: &str, out: &str, cam: Option<[f64; 4]>) ->
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor { required_limits: adapter.limits(), ..Default::default() }))
         .map_err(|e| e.to_string())?;
     let format = wgpu::TextureFormat::Rgba8Unorm;
-    let terrain = read_terrain(&mut stream(hash(text), "terrain", 0));
+    let (world, mut now) = begin(text);
+    // the web's frames are 1/60 s apart: stepping by them keeps the spells of weather where the web's fall
+    for _ in 0..(at * 60.0).round() as u64 {
+        step_climate(&mut now, &world.climate, 1.0 / 60.0, false, &CLIMATE_RATES, None);
+    }
     let pictures = Pictures::load(&root.join("../src/modes/mycelium/assets"))?;
-    let mut r = Renderer::new(&device, &queue, format, &root.join("target/shaders"), &pictures, terrain, common(root)?)?;
+    let mut r = Renderer::new(&device, &queue, format, &root.join("target/shaders"), &pictures, &world)?;
     r.cam[2] = r.cam[3] * w as f64 / h as f64;
     if let Some(c) = cam {
         r.cam = c;
@@ -174,7 +186,7 @@ fn shot(root: &std::path::Path, text: &str, out: &str, cam: Option<[f64; 4]>) ->
         texture_binding_view_dimension: None,
     });
     let t0 = std::time::Instant::now();
-    r.frame(&queue, &device, &target.create_view(&Default::default()));
+    r.frame(&queue, &device, &target.create_view(&Default::default()), &now);
     r.report_unset();
     let buf = device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
@@ -205,11 +217,16 @@ fn main() {
         cam = <[f64; 4]>::try_from(v.as_slice()).ok();
         args.drain(i..(i + 2).min(args.len()));
     }
+    let mut at = 0.0;
+    if let Some(i) = args.iter().position(|a| a == "--at") {
+        at = args.get(i + 1).and_then(|s| s.parse().ok()).unwrap_or(0.0);
+        args.drain(i..(i + 2).min(args.len()));
+    }
     if let Some(i) = args.iter().position(|a| a == "--shot") {
         let out = args.get(i + 1).cloned().unwrap_or_else(|| "frame.png".into());
         args.drain(i..(i + 2).min(args.len()));
         let text = if args.is_empty() { "summer".to_string() } else { args.join(" ") };
-        if let Err(e) = shot(&root, &text, &out, cam) {
+        if let Err(e) = shot(&root, &text, &out, cam, at) {
             eprintln!("forest: {e}");
             std::process::exit(1);
         }

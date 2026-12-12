@@ -75,3 +75,19 @@ fn picture_sizes_match_the_manifest() {
     assert_eq!(t["ground"]["h"].as_f64(), Some(GROUND_PICTURE[1]));
     assert_eq!(t["soil-0"]["w"].as_f64(), Some(SOIL_PICTURE_W));
 }
+
+/// what the renderer measures in the pictures (layers/picture.ts meanColor) is what a browser measures, near enough:
+/// each shrinks the band with its own filter, and the mean being geometric, they differ by up to a fifth (the strip's
+/// colour, red, 0.151 in headless Chromium's drawImage, 0.169 in the web frame of fixtures/common-summer.json). Held
+/// to headless Chromium's, which the port follows
+#[test]
+fn picture_measures_match_chromium() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let p = forest::render::Pictures::load(&root.join("../../src/modes/mycelium/assets")).unwrap();
+    let chromium = [0.1507907423963904, 0.11930318008805425, 0.08650088858619835];
+    for k in 0..3 {
+        assert!((p.earth[k] - chromium[k]).abs() <= 0.05 * chromium[k], "earth {:?} vs {chromium:?}", p.earth);
+    }
+    let web: serde_json::Value = serde_json::from_str(include_str!("../fixtures/common-summer.json")).unwrap();
+    close(p.moss_tile, web["common"]["uMossTile"].as_f64().unwrap(), "uMossTile");
+}
