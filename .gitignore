@@ -12,3 +12,6 @@ scripts/sound/raw/
 
 # MYCELIUM_ captures (the dev server writes them: scripts/capture/plugin.ts)
 debug/
+
+# MYCELIUM_ in Rust (native/): cargo output, the generated WGSL
+native/target/

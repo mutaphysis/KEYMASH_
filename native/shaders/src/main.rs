@@ -1,0 +1,196 @@
+//! MYCELIUM_'s GLSL, as the web compiles it, turned into WGSL for wgpu: the GLSL stays the one source while the
+//! forest moves to Rust. `cargo run -p shaders` (from native/):
+//!
+//! 1. `bun shaders/dump.ts`: every program's stages, #includes and #defines in place (src/engine/shaders.ts).
+//! 2. glslang: GLSL → SPIR-V. `#version 300 es` becomes 450; `-R` gathers the loose uniforms of a stage into one
+//!    block (gl_DefaultUniformBlock), the bindings and locations are numbered automatically.
+//! 3. spirv-opt `--split-combined-image-sampler`: a `sampler2D` becomes a texture and a sampler, as WebGPU has them
+//!    (naga's SPIR-V reader takes no combined ones). Both keep the old binding.
+//! 4. naga: SPIR-V → WGSL, with the bindings numbered again, by name across both stages of a program so they agree:
+//!    the vertex stage's uniform block at 0, the fragment stage's at 1, then a texture and its sampler per name.
+//!
+//! Writes `native/target/shaders/<program>.vert.wgsl`, `.frag.wgsl` and `<program>.json` (its blocks' members with
+//! their offsets, its textures and samplers by name and binding): the renderer sets uniforms by name from it, as
+//! src/engine/gl.ts does. Needs bun, glslang and spirv-opt (Homebrew: glslang, spirv-tools) on PATH.
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use naga::{AddressSpace, ResourceBinding, TypeInner};
+use serde::Serialize;
+
+#[derive(Serialize, Default)]
+struct Reflection {
+    /// per stage ("vert", "frag") its uniform block, if it has one
+    blocks: BTreeMap<String, Block>,
+    /// texture name → binding (its sampler is binding + 1)
+    textures: BTreeMap<String, Texture>,
+}
+
+#[derive(Serialize)]
+struct Block {
+    binding: u32,
+    size: u32,
+    members: Vec<Member>,
+}
+
+#[derive(Serialize)]
+struct Member {
+    name: String,
+    offset: u32,
+    /// the WGSL type, e.g. "vec3<f32>" or "array<vec4<f32>, 8>"
+    ty: String,
+    size: u32,
+}
+
+#[derive(Serialize)]
+struct Texture {
+    binding: u32,
+    sampler: Option<u32>,
+    /// "2d", "2d_array", …; whether it holds floats, ints or uints
+    dim: String,
+    kind: String,
+}
+
+fn run(cmd: &mut Command) -> Result<(), String> {
+    let out = cmd.output().map_err(|e| format!("{cmd:?}: {e}"))?;
+    if out.status.success() {
+        return Ok(());
+    }
+    Err(format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)))
+}
+
+/// one stage's GLSL file → split SPIR-V → a naga module
+fn module(glsl: &Path, stage: &str, work: &Path) -> Result<naga::Module, String> {
+    let name = glsl.file_name().unwrap().to_string_lossy().to_string();
+    let src = std::fs::read_to_string(glsl).map_err(|e| e.to_string())?;
+    // 450 for Vulkan's rules; the `precision` lines stay, they mean nothing there
+    let src = src.replacen("#version 300 es", "#version 450", 1);
+    let g = work.join(format!("{name}.glsl"));
+    std::fs::write(&g, src).map_err(|e| e.to_string())?;
+    let spv = work.join(format!("{name}.spv"));
+    let split = work.join(format!("{name}.split.spv"));
+    run(Command::new("glslang").args(["-V", "-R", "--auto-map-bindings", "--auto-map-locations", "-S", stage]).arg(&g).arg("-o").arg(&spv))?;
+    run(Command::new("spirv-opt").arg("--split-combined-image-sampler").arg(&spv).arg("-o").arg(&split))?;
+    let bytes = std::fs::read(&split).map_err(|e| e.to_string())?;
+    // WebGL's clip space (y up), not Vulkan's: naga would flip y for a SPIR-V written for Vulkan
+    let options = naga::front::spv::Options { adjust_coordinate_space: false, ..Default::default() };
+    naga::front::spv::parse_u8_slice(&bytes, &options).map_err(|e| format!("{e:?}"))
+}
+
+fn wgsl_type(m: &naga::Module, ty: naga::Handle<naga::Type>) -> String {
+    use naga::common::wgsl::TypeContext;
+    let gctx = m.to_ctx();
+    gctx.type_to_string(ty)
+}
+
+/// renumbers a stage's resources (see the top) and records them. The split names a texture `<name>_image` and its
+/// sampler `<name>_sampler`: both are recorded under `<name>`, the GLSL uniform's
+fn rebind(m: &mut naga::Module, stage: &str, refl: &mut Reflection) {
+    let handles: Vec<_> = m.global_variables.iter().map(|(h, _)| h).collect();
+    let base = |n: &str, suffix: &str| n.strip_suffix(suffix).unwrap_or(n).to_string();
+    // textures first, so a sampler finds its texture whichever comes first
+    for pass in 0..2 {
+        for &h in &handles {
+            let (space, ty, name) = {
+                let v = &m.global_variables[h];
+                (v.space, v.ty, v.name.clone().unwrap_or_default())
+            };
+            let binding = match (pass, space, &m.types[ty].inner) {
+                (0, AddressSpace::Uniform, TypeInner::Struct { members, span }) => {
+                    let binding = if stage == "vert" { 0 } else { 1 };
+                    let members = members
+                        .iter()
+                        .map(|s| Member {
+                            name: s.name.clone().unwrap_or_default(),
+                            offset: s.offset,
+                            ty: wgsl_type(m, s.ty),
+                            size: m.types[s.ty].inner.size(m.to_ctx()),
+                        })
+                        .collect();
+                    refl.blocks.insert(stage.into(), Block { binding, size: *span, members });
+                    binding
+                }
+                (0, AddressSpace::Handle, &TypeInner::Image { dim, arrayed, class }) => {
+                    let next = 2 + 2 * refl.textures.len() as u32;
+                    let t = refl.textures.entry(base(&name, "_image")).or_insert_with(|| Texture {
+                        binding: next,
+                        sampler: None,
+                        dim: format!("{dim:?}{}", if arrayed { "Array" } else { "" }),
+                        kind: match class {
+                            naga::ImageClass::Sampled { kind, .. } => format!("{kind:?}"),
+                            other => format!("{other:?}"),
+                        },
+                    });
+                    t.binding
+                }
+                (1, AddressSpace::Handle, TypeInner::Sampler { .. }) => {
+                    let Some(t) = refl.textures.get_mut(&base(&name, "_sampler")) else {
+                        panic!("{stage}: sampler {name} has no texture");
+                    };
+                    t.sampler = Some(t.binding + 1);
+                    t.binding + 1
+                }
+                _ => continue,
+            };
+            m.global_variables[h].binding = Some(ResourceBinding { group: 0, binding });
+        }
+    }
+}
+
+fn wgsl(m: &naga::Module) -> Result<String, String> {
+    let info = naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+        .validate(m)
+        .map_err(|e| format!("{:?}", e.into_inner()))?;
+    naga::back::wgsl::write_string(m, &info, naga::back::wgsl::WriterFlags::empty()).map_err(|e| e.to_string())
+}
+
+fn main() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    let out = root.join("target/shaders");
+    let glsl = out.join("glsl");
+    let work = out.join("spv");
+    for d in [&glsl, &work] {
+        std::fs::create_dir_all(d).unwrap();
+    }
+    if let Err(e) = run(Command::new("bun").arg(root.join("shaders/dump.ts")).arg(&glsl)) {
+        eprintln!("dump: {e}");
+        std::process::exit(1);
+    }
+    let only: Vec<String> = std::env::args().skip(1).collect();
+    let mut names: Vec<String> = std::fs::read_dir(&glsl)
+        .unwrap()
+        .filter_map(|e| e.ok()?.file_name().to_str()?.strip_suffix(".vert").map(String::from))
+        .filter(|n| only.is_empty() || only.contains(n))
+        .collect();
+    names.sort();
+    let (mut ok, mut failed) = (0, Vec::new());
+    for name in &names {
+        let mut refl = Reflection::default();
+        let mut result = Ok(());
+        for stage in ["vert", "frag"] {
+            let r = module(&glsl.join(format!("{name}.{stage}")), stage, &work).and_then(|mut m| {
+                rebind(&mut m, stage, &mut refl);
+                std::fs::write(out.join(format!("{name}.{stage}.wgsl")), wgsl(&m)?).map_err(|e| e.to_string())
+            });
+            if let Err(e) = r {
+                result = Err(format!("{stage}: {e}"));
+                break;
+            }
+        }
+        match result {
+            Ok(()) => {
+                std::fs::write(out.join(format!("{name}.json")), serde_json::to_string_pretty(&refl).unwrap()).unwrap();
+                ok += 1;
+            }
+            Err(e) => failed.push(format!("{name}: {}", e.lines().take(6).collect::<Vec<_>>().join("\n    "))),
+        }
+    }
+    for f in &failed {
+        eprintln!("{f}");
+    }
+    println!("{ok} / {} programs → {}", names.len(), out.display());
+    if !failed.is_empty() {
+        std::process::exit(1);
+    }
+}
