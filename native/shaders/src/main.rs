@@ -8,6 +8,10 @@
 //!    (naga's SPIR-V reader takes no combined ones). Both keep the old binding.
 //! 4. naga: SPIR-V → WGSL, with the bindings numbered again, by name across both stages of a program so they agree:
 //!    the vertex stage's uniform block at 0, the fragment stage's at 1, then a texture and its sampler per name.
+//! 5. The vertex stage's position times `FLIP_Y`, an override constant (1 unless the pipeline sets it): WebGL keeps a
+//!    target's rows bottom-up, wgpu top-down, so what reads a target by screen position (post's uScene, the sky)
+//!    would find it upside down. A pass into a target sets −1 and stores it as WebGL does (gl_FragCoord too); the
+//!    pass onto the screen keeps 1.
 //!
 //! Writes `native/target/shaders/<program>.vert.wgsl`, `.frag.wgsl` and `<program>.json` (its blocks' members with
 //! their offsets, its textures and samplers by name and binding): the renderer sets uniforms by name from it, as
@@ -145,6 +149,16 @@ fn wgsl(m: &naga::Module) -> Result<String, String> {
     naga::back::wgsl::write_string(m, &info, naga::back::wgsl::WriterFlags::empty()).map_err(|e| e.to_string())
 }
 
+/// the vertex stage's position, as its entry point hands it on, times FLIP_Y (step 5)
+fn flippable(wgsl: &str) -> Result<String, String> {
+    let entry = wgsl.find("@vertex").ok_or("no @vertex entry point")?;
+    let (head, tail) = wgsl.split_at(entry);
+    let found: Vec<_> = tail.match_indices(".gl_Position;").collect();
+    let [(at, m)] = found.as_slice() else { return Err(format!("{} positions handed on, not 1", found.len())) };
+    let tail = format!("{}.gl_Position * vec4<f32>(1f, FLIP_Y, 1f, 1f);{}", &tail[..*at], &tail[at + m.len()..]);
+    Ok(format!("override FLIP_Y: f32 = 1f;\n\n{head}{tail}"))
+}
+
 fn main() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
     let out = root.join("target/shaders");
@@ -171,7 +185,8 @@ fn main() {
         for stage in ["vert", "frag"] {
             let r = module(&glsl.join(format!("{name}.{stage}")), stage, &work).and_then(|mut m| {
                 rebind(&mut m, stage, &mut refl);
-                std::fs::write(out.join(format!("{name}.{stage}.wgsl")), wgsl(&m)?).map_err(|e| e.to_string())
+                let src = if stage == "vert" { flippable(&wgsl(&m)?)? } else { wgsl(&m)? };
+                std::fs::write(out.join(format!("{name}.{stage}.wgsl")), src).map_err(|e| e.to_string())
             });
             if let Err(e) = r {
                 result = Err(format!("{stage}: {e}"));

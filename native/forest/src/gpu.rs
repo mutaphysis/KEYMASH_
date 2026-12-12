@@ -105,18 +105,26 @@ impl Program {
         Ok(Program { name: name.into(), vs, fs, layout, pipeline_layout, refl })
     }
 
-    /// a pipeline drawing this program into `format`, its vertices from `buffers`
+    /// a pipeline drawing this program into `format`, its vertices from `buffers`; `target`: into a texture something
+    /// reads again, whose rows it then stores bottom-up as WebGL does (the shaders tool's FLIP_Y), not onto the screen
     pub fn pipeline(
         &self,
         device: &wgpu::Device,
         format: wgpu::TextureFormat,
         buffers: &[Option<wgpu::VertexBufferLayout>],
         blend: Option<wgpu::BlendState>,
+        target: bool,
     ) -> wgpu::RenderPipeline {
+        let flip: &[(&str, f64)] = if target { &[("FLIP_Y", -1.0)] } else { &[] };
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(&self.name),
             layout: Some(&self.pipeline_layout),
-            vertex: wgpu::VertexState { module: &self.vs, entry_point: Some("main"), compilation_options: Default::default(), buffers },
+            vertex: wgpu::VertexState {
+                module: &self.vs,
+                entry_point: Some("main"),
+                compilation_options: wgpu::PipelineCompilationOptions { constants: flip, ..Default::default() },
+                buffers,
+            },
             fragment: Some(wgpu::FragmentState {
                 module: &self.fs,
                 entry_point: Some("main"),

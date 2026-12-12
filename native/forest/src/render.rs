@@ -1,5 +1,6 @@
-//! The picture, a layer at a time as render.ts draws it. So far the forest floor alone (layers/ground.ts): the
-//! moss-and-soil strip along the curve, the soil horizons below, their bend baked once per ground (soilbend.frag).
+//! The picture, a layer at a time as render.ts draws it: the sky worked out small (layers/sky.ts), the scene into a
+//! target of its own (the sky shown from there, then the forest floor of layers/ground.ts: the moss-and-soil strip
+//! along the curve, the soil horizons below, their bend baked once per ground), post finishing it onto the output.
 //! The light, the air and the wind are the climate's (climate.rs), stepped by whoever runs the frames.
 use std::collections::HashMap;
 use std::path::Path;
@@ -117,18 +118,83 @@ fn premultiply(mut img: image::RgbaImage) -> image::RgbaImage {
     img
 }
 
-/// a program ready to draw: its pipeline, uniforms and textures
+/// the scene's targets: RGBA8, as gl.ts's target(); WebGL's numbers as they are, no sRGB
+const SCENE: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+/// the sky is worked out at 1 / SKY_DOWN of the output across and down (layers/sky.ts)
+const SKY_DOWN: u32 = 6;
+
+/// a program ready to draw: its pipeline, uniforms and textures (None until the targets it reads exist)
 struct Draw {
     program: Program,
     pipe: wgpu::RenderPipeline,
     bind: Bindings,
-    group: wgpu::BindGroup,
+    group: Option<wgpu::BindGroup>,
+}
+
+impl Draw {
+    /// `onto`: the output's format, for the draw onto it (post); None for one into the frame's targets
+    fn new(
+        device: &wgpu::Device,
+        shaders: &Path,
+        name: &str,
+        onto: Option<wgpu::TextureFormat>,
+        buffers: &[Option<wgpu::VertexBufferLayout>],
+        blend: Option<wgpu::BlendState>,
+    ) -> Result<Draw, String> {
+        let program = Program::load(device, shaders, name, &[])?;
+        let pipe = program.pipeline(device, onto.unwrap_or(SCENE), buffers, blend, onto.is_none());
+        let bind = program.bindings(device);
+        Ok(Draw { program, pipe, bind, group: None })
+    }
+
+    /// its uniforms: the shared values, then its own; uploaded
+    fn set(&mut self, queue: &wgpu::Queue, shared: &[(&str, Vec<f64>)], own: &[(&str, &[f64])]) {
+        for (k, v) in shared {
+            self.program.set(&mut self.bind, k, v);
+        }
+        for (k, v) in own {
+            self.program.set(&mut self.bind, k, v);
+        }
+        self.bind.upload(queue);
+    }
+
+    fn draw(&self, pass: &mut wgpu::RenderPass, vertices: u32) {
+        pass.set_pipeline(&self.pipe);
+        pass.set_bind_group(0, self.group.as_ref().expect("a draw without its textures"), &[]);
+        pass.draw(0..vertices, 0..1);
+    }
+}
+
+/// what the frame draws into, made again when the output changes size
+struct Targets {
+    size: [u32; 2],
+    sky: wgpu::TextureView,
+    scene: wgpu::TextureView,
+}
+
+/// a render pass into `view`, cleared first (a tiled GPU would load the last frame's otherwise)
+fn pass<'a>(enc: &'a mut wgpu::CommandEncoder, view: &wgpu::TextureView, label: &str, clear: wgpu::Color) -> wgpu::RenderPass<'a> {
+    enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some(label),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations { load: wgpu::LoadOp::Clear(clear), store: wgpu::StoreOp::Store },
+        })],
+        ..Default::default()
+    })
 }
 
 pub struct Renderer {
     /// the floor plain, and its WEATHER twin (shaders/index.ts): a frame draws with the twin while the climate brings
     /// any weather to the surfaces (night, wet, snow), as slice.ts does
     ground: [Draw; 2],
+    sky: Draw,
+    sky_show: Draw,
+    post: Draw,
+    targets: Option<Targets>,
+    linear: wgpu::Sampler,
     vbo: wgpu::Buffer,
     ibo: wgpu::Buffer,
     count: u32,
@@ -217,7 +283,7 @@ impl Renderer {
 
         // the soil's bend, baked once per ground: a texel a hex vertex (soilbend.frag)
         let bake = Program::load(device, shaders, "soilBend", &[])?;
-        let bake_pipe = bake.pipeline(device, wgpu::TextureFormat::Rgba8Unorm, &[], None);
+        let bake_pipe = bake.pipeline(device, SCENE, &[], None, true);
         let mut bake_bind = bake.bindings(device);
         for (k, v) in &common {
             bake.set(&mut bake_bind, k, v);
@@ -250,14 +316,17 @@ impl Renderer {
         let attrs = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32, 3 => Float32];
         let layout = wgpu::VertexBufferLayout { array_stride: (STRIDE * 4) as u64, step_mode: wgpu::VertexStepMode::Vertex, attributes: &attrs };
         let draw = |name: &str| -> Result<Draw, String> {
-            let program = Program::load(device, shaders, name, &[])?;
             // premultiplied, as render.ts blends every layer: ONE, ONE_MINUS_SRC_ALPHA
-            let pipe = program.pipeline(device, format, &[Some(layout.clone())], Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING));
-            let bind = program.bindings(device);
-            let group = program.bind_group(device, &bind, &textures);
-            Ok(Draw { program, pipe, bind, group })
+            let mut d = Draw::new(device, shaders, name, None, &[Some(layout.clone())], Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING))?;
+            d.group = Some(d.program.bind_group(device, &d.bind, &textures));
+            Ok(d)
         };
         let ground = [draw("ground")?, draw("groundWeather")?];
+        let mut sky = Draw::new(device, shaders, "sky", None, &[], None)?;
+        sky.group = Some(sky.program.bind_group(device, &sky.bind, &HashMap::new()));
+        let sky_show = Draw::new(device, shaders, "skyShow", None, &[], None)?;
+        let post = Draw::new(device, shaders, "post", Some(format), &[], None)?;
+        let linear = gpu::sampler(device, "clamp", "clamp");
         let vbo = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("floor"),
             size: (COLS * 3 * STRIDE * 4) as u64,
@@ -279,62 +348,80 @@ impl Renderer {
 
         let cam = [0.0, terrain.height_at(0.0) - 40.0, 320.0, 180.0];
         let flecks = world.flecks;
-        Ok(Renderer { ground, vbo, ibo, count: idx.len() as u32, bend_at, terrain, flecks, common, cam })
+        Ok(Renderer { ground, sky, sky_show, post, targets: None, linear, vbo, ibo, count: idx.len() as u32, bend_at, terrain, flecks, common, cam })
     }
 
     /// uniforms no one has set: printed once, so a missing shared value doesn't pass as black
     pub fn report_unset(&self) {
-        for (d, name) in self.ground.iter().zip(["ground", "groundWeather"]) {
+        for d in self.ground.iter().chain([&self.sky, &self.sky_show, &self.post]) {
             let unset: Vec<_> = d.program.unset(&d.bind).collect();
             if !unset.is_empty() {
-                eprintln!("{name}: unset uniforms {unset:?}");
+                eprintln!("{}: unset uniforms {unset:?}", d.program.name);
             }
         }
     }
 
-    /// one frame into `target`, in the climate `now`
-    pub fn frame(&mut self, queue: &wgpu::Queue, device: &wgpu::Device, target: &wgpu::TextureView, now: &ClimateNow) {
-        let shared = climate::uniforms(now);
-        let flecks = [self.flecks[0], fleck_share(&self.flecks, now.c.season), fleck_light(now.c.rain)];
+    /// the targets for an output of `size`, and the draws that read them bound to them
+    fn targets(&mut self, device: &wgpu::Device, size: [u32; 2]) {
+        if self.targets.as_ref().is_some_and(|t| t.size == size) {
+            return;
+        }
+        let make = |label: &str, w: u32, h: u32| {
+            device
+                .create_texture(&wgpu::TextureDescriptor {
+                    label: Some(label),
+                    size: wgpu::Extent3d { width: w.max(1), height: h.max(1), depth_or_array_layers: 1 },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: SCENE,
+                    usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT,
+                    view_formats: &[],
+                    texture_binding_view_dimension: None,
+                })
+                .create_view(&Default::default())
+        };
+        let sky = make("sky", size[0].div_ceil(SKY_DOWN), size[1].div_ceil(SKY_DOWN));
+        let scene = make("scene", size[0], size[1]);
+        let (show, post) = (&mut self.sky_show, &mut self.post);
+        show.group = Some(show.program.bind_group(device, &show.bind, &HashMap::from([("uSky", (&sky, &self.linear))])));
+        post.group = Some(post.program.bind_group(device, &post.bind, &HashMap::from([("uScene", (&scene, &self.linear))])));
+        self.targets = Some(Targets { size, sky, scene });
+    }
+
+    /// one frame into `out` (`size` pixels), in the climate `now`, `time` seconds into the run (the grain's pattern)
+    pub fn frame(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, out: &wgpu::TextureView, size: [u32; 2], now: &ClimateNow, time: f64) {
+        self.targets(device, size);
+        let aspect = [size[0] as f64 / size[1].max(1) as f64, 1.0];
+        let mut shared: Vec<(&str, Vec<f64>)> = self.common.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
+        shared.extend(climate::uniforms(now));
+        shared.push(("uFlecks", vec![self.flecks[0], fleck_share(&self.flecks, now.c.season), fleck_light(now.c.rain)]));
+        shared.push(("uCam", self.cam.to_vec()));
+        shared.push(("uForward", vec![0.0]));
+        shared.push(("uReach", vec![0.0]));
         let bend_at = [self.bend_at[0] as f64, self.bend_at[1] as f64];
-        // both kept up to date, so the frame the weather comes or goes draws with everything set
+        // both grounds kept up to date, so the frame the weather comes or goes draws with everything set
         for d in &mut self.ground {
-            let (g, b) = (&d.program, &mut d.bind);
-            for (k, v) in self.common.iter().map(|(k, v)| (k.as_str(), v)).chain(shared.iter().map(|(k, v)| (*k, v))) {
-                g.set(b, k, v);
-            }
-            g.set(b, "uFlecks", &flecks);
-            g.set(b, "uCam", &self.cam);
-            g.set(b, "uForward", &[0.0]);
-            g.set(b, "uReach", &[0.0]);
-            g.set(b, "uFade", &FADE);
-            g.set(b, "uMoss", &[STRIP_MOSS]);
-            g.set(b, "uSoilBendAt", &bend_at);
-            b.upload(queue);
+            d.set(queue, &shared, &[("uFade", &FADE), ("uMoss", &[STRIP_MOSS]), ("uSoilBendAt", &bend_at)]);
         }
-        let d = &self.ground[climate::weathered(now) as usize];
-        let sky = climate::air_of(now).sky_low;
+        self.sky.set(queue, &shared, &[("uAspect", &aspect)]);
+        self.sky_show.set(queue, &shared, &[]);
+        self.post.set(queue, &shared, &[("uAspect", &aspect), ("uSeed", &[(time * 97.13) % 1000.0])]);
+
+        let t = self.targets.as_ref().unwrap();
+        let ground = &self.ground[climate::weathered(now) as usize];
         let mut enc = device.create_command_encoder(&Default::default());
+        self.sky.draw(&mut pass(&mut enc, &t.sky, "sky", wgpu::Color::BLACK), 3);
         {
-            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("forest"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: target,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color { r: sky[0], g: sky[1], b: sky[2], a: 1.0 }),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                ..Default::default()
-            });
-            pass.set_pipeline(&d.pipe);
-            pass.set_bind_group(0, &d.group, &[]);
-            pass.set_vertex_buffer(0, self.vbo.slice(..));
-            pass.set_index_buffer(self.ibo.slice(..), wgpu::IndexFormat::Uint16);
-            pass.draw_indexed(0..self.count, 0, 0..1);
+            let mut p = pass(&mut enc, &t.scene, "scene", wgpu::Color::TRANSPARENT);
+            self.sky_show.draw(&mut p, 3);
+            p.set_pipeline(&ground.pipe);
+            p.set_bind_group(0, ground.group.as_ref().unwrap(), &[]);
+            p.set_vertex_buffer(0, self.vbo.slice(..));
+            p.set_index_buffer(self.ibo.slice(..), wgpu::IndexFormat::Uint16);
+            p.draw_indexed(0..self.count, 0, 0..1);
         }
+        self.post.draw(&mut pass(&mut enc, out, "post", wgpu::Color::BLACK), 3);
         queue.submit([enc.finish()]);
     }
 }

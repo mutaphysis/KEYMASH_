@@ -27,6 +27,7 @@ struct Gpu {
     world: World,
     now: ClimateNow,
     last: Instant,
+    start: Instant,
 }
 
 struct App {
@@ -67,7 +68,7 @@ impl App {
         let pictures = Pictures::load(&self.root.join("../src/modes/mycelium/assets"))?;
         let mut renderer = Renderer::new(&device, &queue, config.format, &self.root.join("target/shaders"), &pictures, &world)?;
         renderer.cam[2] = renderer.cam[3] * size.width as f64 / size.height.max(1) as f64;
-        renderer.frame(&queue, &device, &device.create_texture(&wgpu::TextureDescriptor {
+        renderer.frame(&device, &queue, &device.create_texture(&wgpu::TextureDescriptor {
             label: None,
             size: wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
             mip_level_count: 1,
@@ -77,9 +78,9 @@ impl App {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             view_formats: &[],
             texture_binding_view_dimension: None,
-        }).create_view(&Default::default()), &now);
+        }).create_view(&Default::default()), [1, 1], &now, 0.0);
         renderer.report_unset();
-        Ok(Gpu { window, surface, device, queue, config, renderer, now, last: Instant::now(), world })
+        Ok(Gpu { window, surface, device, queue, config, renderer, now, last: Instant::now(), start: Instant::now(), world })
     }
 }
 
@@ -144,7 +145,8 @@ impl ApplicationHandler for App {
                 let dt = g.last.elapsed().as_secs_f64().min(0.25);
                 g.last = Instant::now();
                 step_climate(&mut g.now, &g.world.climate, dt, false, &CLIMATE_RATES, None);
-                g.renderer.frame(&g.queue, &g.device, &view, &g.now);
+                let size = [g.config.width, g.config.height];
+                g.renderer.frame(&g.device, &g.queue, &view, size, &g.now, g.start.elapsed().as_secs_f64());
                 g.queue.present(frame);
                 g.window.request_redraw();
             }
@@ -186,7 +188,7 @@ fn shot(root: &std::path::Path, text: &str, out: &str, cam: Option<[f64; 4]>, at
         texture_binding_view_dimension: None,
     });
     let t0 = std::time::Instant::now();
-    r.frame(&queue, &device, &target.create_view(&Default::default()), &now);
+    r.frame(&device, &queue, &target.create_view(&Default::default()), [w, h], &now, at);
     r.report_unset();
     let buf = device.create_buffer(&wgpu::BufferDescriptor {
         label: None,

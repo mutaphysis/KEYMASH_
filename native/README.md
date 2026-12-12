@@ -1,8 +1,8 @@
 # MYCELIUM_ in Rust
 
 The forest moving from TypeScript + WebGL2 to Rust + wgpu: one codebase for the desktop (quick runs), the Apple TV
-(Metal) and later the web again (wasm + WebGPU). So far: the forest floor (terrain, the moss-and-soil strip, the soil
-horizons), drawn by the web's own `ground` shader, in the text's climate (season, time of day, weather), which runs on
+(Metal) and later the web again (wasm + WebGPU). So far: the sky, the forest floor (terrain, the moss-and-soil strip,
+the soil horizons) and post, drawn by the web's own shaders, in the text's climate (season, time of day, weather), which runs on
 as on the web.
 
 ```sh
@@ -20,7 +20,9 @@ Needs Rust (rustup), and for the shaders bun, glslang and spirv-opt (`brew insta
 - `shaders` — the GLSL in `src/modes/mycelium/shaders/` stays the one source. `dump.ts` writes every program's stages as
   WebGL compiles them (`#include`s, `#define`s); glslang makes SPIR-V (`-R`: a stage's loose uniforms into one block);
   spirv-opt splits each `sampler2D` into a texture and a sampler; naga writes WGSL, its bindings numbered by name so both
-  stages agree, and `<program>.json` with each uniform's offset. All 50 programs go through.
+  stages agree, and `<program>.json` with each uniform's offset. All 50 programs go through. WebGL keeps a target's
+  rows bottom-up, wgpu top-down: every vertex stage's position is multiplied by an override `FLIP_Y`, −1 in a pass
+  into a target (so it is stored, and its `gl_FragCoord` read, as in WebGL), 1 in post's onto the screen.
 - `forest` — the readers, ported line by line so the same text gives the same forest (`rng`, `world` streams,
   `ground`, the floor's mesh in `floor`, `lexicon`'s words, `trees`, `crown` and its flecks, `climate` with its
   simulation and air, `wind`); `gpu` (a program's uniforms set by name, as `src/engine/gl.ts` does; pictures
