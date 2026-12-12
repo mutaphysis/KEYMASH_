@@ -28,10 +28,20 @@ pub struct Frame {
     pub s: f64,
 }
 
+/// a texture of its own (a strip, a fill): its size, view units per texel where they matter
+#[derive(serde::Deserialize, Clone, Debug)]
+pub struct Texture {
+    pub file: String,
+    pub w: f64,
+    pub h: f64,
+    pub s: Option<f64>,
+}
+
 #[derive(serde::Deserialize, Clone, Debug)]
 pub struct Manifest {
     pub atlases: HashMap<String, Page>,
     pub frames: HashMap<String, Frame>,
+    pub textures: HashMap<String, Texture>,
 }
 
 impl Manifest {
@@ -41,6 +51,10 @@ impl Manifest {
 
     pub fn frame(&self, name: &str) -> &Frame {
         self.frames.get(name).unwrap_or_else(|| panic!("manifest: no frame {name}"))
+    }
+
+    pub fn texture(&self, key: &str) -> &Texture {
+        self.textures.get(key).unwrap_or_else(|| panic!("manifest: no texture {key}"))
     }
 
     /// the page a frame is on

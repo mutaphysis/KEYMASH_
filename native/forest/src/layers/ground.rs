@@ -6,7 +6,7 @@ use crate::gpu::{Bindings, Program};
 use crate::ground::{Terrain, SOIL_TILE, STRIP_H, STRIP_LIFT, STRIP_MOSS, STRIP_TILE, WORLD};
 use crate::render::Common;
 
-use super::{buffer, Draw, Frame, Kit, Layer, Lit, SCENE};
+use super::{buffer, Anchor, Depth, Draw, Frame, Kit, Layer, Lit, SCENE};
 pub use super::SOILS;
 
 /// the soil horizons' hex grid (space.ts HORIZON)
@@ -83,7 +83,7 @@ impl Ground {
         // the soil's bend, baked once per ground: a texel a hex vertex (soilbend.frag). soil.glsl declares the bend
         // it reads, so the bake declares it too, while drawing into it: WebGL lets that pass while nothing reads it,
         // wgpu doesn't. The shade texel stands in
-        let mut bake = Draw::new(device, kit.shaders, "soilBend", None, &[], None)?;
+        let mut bake = Draw::new(device, kit.shaders, "soilBend", None, &[], None, Depth::None)?;
         textures.insert("uSoilBend", (&s.shade, &s.nearest));
         bake.bind_textures(device, &textures);
         let shared: Vec<(&str, Vec<f64>)> = common.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
@@ -108,7 +108,11 @@ impl Layer for Ground {
         self.draw.set(queue, &f.shared, &[("uFade", &FADE), ("uMoss", &[STRIP_MOSS]), ("uSoilBendAt", &self.bend_at)]);
     }
 
-    fn draw(&self, pass: &mut wgpu::RenderPass, f: &Frame) {
+    fn anchors(&self) -> &'static [Anchor] {
+        &[Anchor::Ground]
+    }
+
+    fn draw(&self, pass: &mut wgpu::RenderPass, _at: Anchor, _tree: usize, f: &Frame) {
         self.draw.pick(f).bind(pass);
         pass.set_vertex_buffer(0, self.vbo.slice(..));
         pass.set_index_buffer(self.ibo.slice(..), wgpu::IndexFormat::Uint16);

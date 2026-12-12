@@ -5,7 +5,7 @@ use crate::floor::{inward, row_triangles, COL, COLS, MARGIN};
 use crate::ground::{Terrain, STRIP_LIFT, STRIP_TILE, WORLD};
 use crate::gpu::{Bindings, Program};
 
-use super::{buffer, Frame, Kit, Layer, Lit, MOSSES};
+use super::{buffer, Anchor, Frame, Kit, Layer, Lit, MOSSES};
 
 /// where the moss ends in the hill's strip picture (tex-ground-c.webp: green down to about here, then stones)
 const RIDGE_MOSS: f64 = 0.38;
@@ -84,7 +84,11 @@ impl Layer for Ridge {
         self.draw.set(queue, &f.shared, &own);
     }
 
-    fn draw(&self, pass: &mut wgpu::RenderPass, f: &Frame) {
+    fn anchors(&self) -> &'static [Anchor] {
+        &[Anchor::Ridge]
+    }
+
+    fn draw(&self, pass: &mut wgpu::RenderPass, _at: Anchor, _tree: usize, f: &Frame) {
         self.draw.pick(f).bind(pass);
         pass.set_vertex_buffer(0, self.vbo.slice(..));
         pass.set_index_buffer(self.ibo.slice(..), wgpu::IndexFormat::Uint16);

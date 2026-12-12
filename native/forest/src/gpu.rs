@@ -114,6 +114,7 @@ impl Program {
         buffers: &[Option<wgpu::VertexBufferLayout>],
         blend: Option<wgpu::BlendState>,
         target: bool,
+        depth_stencil: Option<wgpu::DepthStencilState>,
     ) -> wgpu::RenderPipeline {
         let flip: &[(&str, f64)] = if target { &[("FLIP_Y", -1.0)] } else { &[] };
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -132,7 +133,7 @@ impl Program {
                 targets: &[Some(wgpu::ColorTargetState { format, blend, write_mask: wgpu::ColorWrites::ALL })],
             }),
             primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
+            depth_stencil,
             multisample: Default::default(),
             multiview_mask: None,
             cache: None,

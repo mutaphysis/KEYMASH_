@@ -4,13 +4,12 @@
 use std::collections::HashMap;
 
 use crate::assets::{gain, mean_color, Assets};
-use crate::crown::Piece;
 use crate::ground::{Terrain, TREE_SINK};
 use crate::gpu::{Bindings, Program};
 use crate::manifest::{Frame as Picture, Manifest};
 use crate::trees::{Tree, TREE_SCALE, TRUNK_FRAMES};
 
-use super::{buffer, Draw, Frame, Kit, Layer, Use, MOSSES};
+use super::{buffer, Anchor, Depth, Draw, Frame, Kit, Layer, Use, MOSSES};
 
 /// a tree's mesh: this many columns; the rows below KNEE (a share of the picture from the top) bend with the floor
 const TREE_COLS: usize = 16;
@@ -79,19 +78,6 @@ pub fn tree_indices(trees: usize) -> Vec<u16> {
     tris
 }
 
-/// the trees in painter's order, from the back (slice.ts forestOrder): crown.ts sorts the pieces tree by tree, those
-/// behind a trunk first; the trunk comes where the first piece in front of it does
-pub fn trunk_order(pieces: &[Piece]) -> Vec<usize> {
-    let mut order = Vec::new();
-    for (p, piece) in pieces.iter().enumerate() {
-        let first = p == 0 || pieces[p - 1].tree != piece.tree;
-        if !piece.behind && (first || pieces[p - 1].behind) {
-            order.push(piece.tree);
-        }
-    }
-    order
-}
-
 /// the trees' meshes one after the other: each its picture at its size, mirrored or not, its foot standing in the
 /// floor (tree_at), bent with it (tree_grid); position, uv in its page
 pub fn meshes(m: &Manifest, terrain: &Terrain, trees: &[Tree]) -> Vec<f32> {
@@ -121,7 +107,6 @@ pub struct Trunks {
     /// per tree its uniforms and textures, for each
     uses: Vec<[Use; 2]>,
     trees: Vec<Tree>,
-    order: Vec<usize>,
     vbo: wgpu::Buffer,
     ibo: wgpu::Buffer,
     moss_gain: [f64; 3],
@@ -129,7 +114,7 @@ pub struct Trunks {
 
 impl Trunks {
     /// the assets hold every tree's pictures (`pictures`)
-    pub fn new(kit: &Kit, terrain: &Terrain, trees: &[Tree], pieces: &[Piece]) -> Result<Trunks, String> {
+    pub fn new(kit: &Kit, terrain: &Terrain, trees: &[Tree]) -> Result<Trunks, String> {
         let (device, queue, a) = (kit.device, kit.queue, kit.assets);
         let m = &a.manifest;
         // the moss climbing the foot matches the floor strip's moss (rows 15–50 %: under the tufts, above the soil)
@@ -139,8 +124,8 @@ impl Trunks {
         let layout = wgpu::VertexBufferLayout { array_stride: (TREE_STRIDE * 4) as u64, step_mode: wgpu::VertexStepMode::Vertex, attributes: &attrs };
         let blend = Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING);
         let draws = [
-            Draw::new(device, kit.shaders, "tree", None, &[Some(layout.clone())], blend)?,
-            Draw::new(device, kit.shaders, "treeWeather", None, &[Some(layout)], blend)?,
+            Draw::new(device, kit.shaders, "tree", None, &[Some(layout.clone())], blend, Depth::Test)?,
+            Draw::new(device, kit.shaders, "treeWeather", None, &[Some(layout)], blend, Depth::Test)?,
         ];
         // a trunk's picture and relief, once however many trees stand it (the relief is data: mipmapped like a
         // picture, the normals average out with distance)
@@ -166,7 +151,7 @@ impl Trunks {
         let v = meshes(m, terrain, trees);
         let vbo = buffer(device, queue, "trunks", wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&v));
         let ibo = buffer(device, queue, "trunks", wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&tree_indices(trees.len())));
-        Ok(Trunks { draws, uses, trees: trees.to_vec(), order: trunk_order(pieces), vbo, ibo, moss_gain })
+        Ok(Trunks { draws, uses, trees: trees.to_vec(), vbo, ibo, moss_gain })
     }
 }
 
@@ -199,15 +184,18 @@ impl Layer for Trunks {
         }
     }
 
-    fn draw(&self, pass: &mut wgpu::RenderPass, f: &Frame) {
+    fn anchors(&self) -> &'static [Anchor] {
+        &[Anchor::TreeTrunk]
+    }
+
+    /// tree n's trunk: its picture and grade, blended over what lies behind, hidden where leaves in front cover it
+    fn draw(&self, pass: &mut wgpu::RenderPass, _at: Anchor, n: usize, f: &Frame) {
         let w = f.weathered as usize;
         let per = (tree_indices(1).len()) as u32;
         pass.set_vertex_buffer(0, self.vbo.slice(..));
         pass.set_index_buffer(self.ibo.slice(..), wgpu::IndexFormat::Uint16);
-        for &n in &self.order {
-            self.draws[w].bind_use(pass, &self.uses[n][w]);
-            pass.draw_indexed(n as u32 * per..(n as u32 + 1) * per, 0, 0..1);
-        }
+        self.draws[w].bind_use(pass, &self.uses[n][w]);
+        pass.draw_indexed(n as u32 * per..(n as u32 + 1) * per, 0, 0..1);
     }
 
     fn bindings(&self) -> Vec<(&Program, &Bindings)> {

@@ -1,7 +1,7 @@
 //! The picture, as render.ts draws it: the frame's shared values (the climate's light, air and wind; what the layers
 //! measured), each layer's passes of its own (the sky worked out small), then the scene in a target of its own, the
-//! layers back to front at their anchors (layer.ts ANCHORS: sky, ridge, ground, the trunks so far), and post finishing it onto
-//! the output. The climate is stepped by whoever runs the frames.
+//! canopy first (opaque, front to back, writing depth), then the layers back to front at their anchors (layer.ts
+//! ANCHORS: sky, ridge, ground, the trunks so far), each at its depth slot, and post finishing it onto the output. The climate is stepped by whoever runs the frames.
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -10,7 +10,8 @@ use crate::climate::{self, ClimateNow};
 use crate::crown::{fleck_light, fleck_share, Flecks};
 use crate::floor;
 use crate::ground::{Terrain, WORLD};
-use crate::layers::{self, Draw, Frame, Kit, Layer, Stock, MOSSES, SCENE};
+use crate::layers::canopy::{forest_order, Canopy, Step};
+use crate::layers::{self, Anchor, Depth, Draw, Frame, Kit, Layer, Stock, ANCHORS, DEPTH, MOSSES, SCENE, TREE_ANCHORS};
 use crate::world::World;
 
 /// the shared uniforms by name (layer.ts Shared), as numbers
@@ -33,13 +34,51 @@ pub fn pass<'a>(enc: &'a mut wgpu::CommandEncoder, view: &wgpu::TextureView, lab
     })
 }
 
+/// the depth slots (slice.ts assignSlots), from the anchors in order: one per anchor a layer draws at, and in the
+/// forest one per step (each canopy piece, each trunk; a tree's three anchors share its trunk's). An anchor nobody
+/// draws at takes none, so adding anchors never moves a depth
+struct Slots {
+    anchors: HashMap<Anchor, usize>,
+    trunks: Vec<usize>,
+    count: usize,
+}
+
+fn assign_slots(order: &mut [Step], trees: usize, layers: &[Box<dyn Layer>]) -> Slots {
+    let mut s = Slots { anchors: HashMap::new(), trunks: vec![0; trees], count: 0 };
+    for a in ANCHORS {
+        if a == Anchor::TreeBehind {
+            for st in order.iter_mut() {
+                st.slot = s.count;
+                s.count += 1;
+                if st.piece.is_none() {
+                    s.trunks[st.tree] = st.slot;
+                }
+            }
+        } else if !TREE_ANCHORS.contains(&a) && layers.iter().any(|l| l.anchors().contains(&a)) {
+            s.anchors.insert(a, s.count);
+            s.count += 1;
+        }
+    }
+    s
+}
+
+/// draws from here on lie at this slot's depth (every vertex shader puts z at 0, so the range is the depth: WebGL's
+/// depthRange, wgpu's viewport depth)
+fn at_depth(pass: &mut wgpu::RenderPass, size: [u32; 2], slots: usize, slot: usize) {
+    let d = 1.0 - (slot + 1) as f32 / (slots + 1) as f32;
+    pass.set_viewport(0.0, 0.0, size[0] as f32, size[1] as f32, d, d);
+}
+
 pub struct Renderer {
     /// back to front
     layers: Vec<Box<dyn Layer>>,
+    canopy: Canopy,
+    order: Vec<Step>,
+    slots: Slots,
     post: Draw,
     stock: Stock,
-    /// the scene's target and the output size it is for
-    scene: Option<([u32; 2], wgpu::TextureView)>,
+    /// the scene's target, its depth, and the output size they are for
+    scene: Option<([u32; 2], wgpu::TextureView, wgpu::TextureView)>,
     pub terrain: Terrain,
     flecks: Flecks,
     /// the shared values that stay as they are: the ground's, the pictures', the shade map's
@@ -59,6 +98,9 @@ impl Renderer {
         world: &World,
     ) -> Result<Renderer, String> {
         layers::trunks::load(assets, &world.trees)?;
+        for k in layers::canopy::pictures() {
+            assets.add(&k)?;
+        }
         let assets = &*assets;
         let terrain = world.terrain.clone();
         let mut common = Common::new();
@@ -78,17 +120,20 @@ impl Renderer {
             Box::new(layers::sky::Sky::new(&kit)?),
             Box::new(layers::ridge::Ridge::new(&kit, &terrain)?),
             Box::new(layers::ground::Ground::new(&kit, &floor.verts, &common)?),
-            Box::new(layers::trunks::Trunks::new(&kit, &terrain, &world.trees, &world.crown.pieces)?),
+            Box::new(layers::trunks::Trunks::new(&kit, &terrain, &world.trees)?),
         ];
-        let post = Draw::new(device, shaders, "post", Some(format), &[], None)?;
+        let canopy = Canopy::new(&kit, &terrain, &world.trees, &world.crown.pieces)?;
+        let mut order = forest_order(&world.crown.pieces);
+        let slots = assign_slots(&mut order, world.trees.len(), &layers);
+        let post = Draw::new(device, shaders, "post", Some(format), &[], None, Depth::None)?;
         let cam = [0.0, terrain.height_at(0.0) - 40.0, 320.0, 180.0];
-        Ok(Renderer { layers, post, stock, scene: None, terrain, flecks: world.flecks, common, cam })
+        Ok(Renderer { layers, canopy, order, slots, post, stock, scene: None, terrain, flecks: world.flecks, common, cam })
     }
 
     /// uniforms no one has set: printed once, so a missing shared value doesn't pass as black
     pub fn report_unset(&self) {
         let mut seen = std::collections::BTreeSet::new();
-        for (p, b) in self.layers.iter().flat_map(|l| l.bindings()).chain([self.post.bindings()]) {
+        for (p, b) in self.layers.iter().flat_map(|l| l.bindings()).chain(self.canopy.bindings()).chain([self.post.bindings()]) {
             let unset: Vec<_> = p.unset(b).collect();
             if !unset.is_empty() && seen.insert(p.name.clone()) {
                 eprintln!("{}: unset uniforms {unset:?}", p.name);
@@ -98,27 +143,31 @@ impl Renderer {
 
     /// the scene's target for an output of `size`, and the layers' own
     fn resize(&mut self, device: &wgpu::Device, size: [u32; 2]) {
-        if self.scene.as_ref().is_some_and(|(s, _)| *s == size) {
+        if self.scene.as_ref().is_some_and(|(s, _, _)| *s == size) {
             return;
         }
-        let scene = device
-            .create_texture(&wgpu::TextureDescriptor {
-                label: Some("scene"),
-                size: wgpu::Extent3d { width: size[0].max(1), height: size[1].max(1), depth_or_array_layers: 1 },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: SCENE,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT,
-                view_formats: &[],
-                texture_binding_view_dimension: None,
-            })
-            .create_view(&Default::default());
+        let make = |label: &str, format: wgpu::TextureFormat, usage: wgpu::TextureUsages| {
+            device
+                .create_texture(&wgpu::TextureDescriptor {
+                    label: Some(label),
+                    size: wgpu::Extent3d { width: size[0].max(1), height: size[1].max(1), depth_or_array_layers: 1 },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format,
+                    usage: usage | wgpu::TextureUsages::RENDER_ATTACHMENT,
+                    view_formats: &[],
+                    texture_binding_view_dimension: None,
+                })
+                .create_view(&Default::default())
+        };
+        let scene = make("scene", SCENE, wgpu::TextureUsages::TEXTURE_BINDING);
+        let depth = make("scene depth", DEPTH, wgpu::TextureUsages::empty());
         self.post.bind_textures(device, &HashMap::from([("uScene", (&scene, &self.stock.clamp))]));
         for l in &mut self.layers {
             l.resize(device, size);
         }
-        self.scene = Some((size, scene));
+        self.scene = Some((size, scene, depth));
     }
 
     /// one frame into `out` (`size` pixels), in the climate `now`, `time` seconds into the run (the grain's pattern)
@@ -134,6 +183,9 @@ impl Renderer {
         for l in &mut self.layers {
             l.set(queue, &f);
         }
+        // until the shade map is ported: its bake's values, at rest
+        let shade: [(&str, &[f64]); 3] = [("uCrownShadow", &[0.6]), ("uShadeSlant", &[0.18]), ("uRaySlant", &[now.c.sun.slant])];
+        self.canopy.set(queue, &f, now.c.season, &shade);
         self.post.set(queue, &f.shared, &[("uAspect", &f.aspect()), ("uSeed", &[(time * 97.13) % 1000.0])]);
 
         let mut enc = device.create_command_encoder(&Default::default());
@@ -141,9 +193,42 @@ impl Renderer {
             l.prepare(&mut enc, &f);
         }
         {
-            let mut p = pass(&mut enc, &self.scene.as_ref().unwrap().1, "scene", wgpu::Color::TRANSPARENT);
-            for l in &self.layers {
-                l.draw(&mut p, &f);
+            let (_, scene, depth) = self.scene.as_ref().unwrap();
+            let mut p = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("scene"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: scene,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Store },
+                })],
+                // nothing needs the depth after the pass: not stored
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: depth,
+                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Discard }),
+                    stencil_ops: None,
+                }),
+                ..Default::default()
+            });
+            let n = self.slots.count;
+            self.canopy.draw(&mut p, &self.order, &f, |p, slot| at_depth(p, size, n, slot));
+            for a in ANCHORS {
+                if a == Anchor::TreeBehind {
+                    // the tree anchors, per tree in the forest's order, where its trunk stands among its crown's pieces
+                    for st in self.order.iter().filter(|s| s.piece.is_none()) {
+                        for ta in TREE_ANCHORS {
+                            for l in self.layers.iter().filter(|l| l.anchors().contains(&ta)) {
+                                at_depth(&mut p, size, n, self.slots.trunks[st.tree]);
+                                l.draw(&mut p, ta, st.tree, &f);
+                            }
+                        }
+                    }
+                } else if let Some(&slot) = self.slots.anchors.get(&a) {
+                    for l in self.layers.iter().filter(|l| l.anchors().contains(&a)) {
+                        at_depth(&mut p, size, n, slot);
+                        l.draw(&mut p, a, usize::MAX, &f);
+                    }
+                }
             }
         }
         self.post.screen(&mut pass(&mut enc, out, "post", wgpu::Color::BLACK));

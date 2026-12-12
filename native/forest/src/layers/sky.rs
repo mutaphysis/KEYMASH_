@@ -2,7 +2,7 @@
 //! pass, and shown full screen behind everything from there (skyshow.frag).
 use std::collections::HashMap;
 
-use super::{Draw, Frame, Kit, Layer, SCENE};
+use super::{Anchor, Depth, Draw, Frame, Kit, Layer, SCENE};
 
 /// the sky is worked out at 1 / SKY_DOWN of the output across and down
 const SKY_DOWN: u32 = 6;
@@ -16,9 +16,9 @@ pub struct Sky {
 
 impl Sky {
     pub fn new(kit: &Kit) -> Result<Sky, String> {
-        let mut sky = Draw::new(kit.device, kit.shaders, "sky", None, &[], None)?;
+        let mut sky = Draw::new(kit.device, kit.shaders, "sky", None, &[], None, Depth::None)?;
         sky.bind_textures(kit.device, &HashMap::new());
-        let show = Draw::new(kit.device, kit.shaders, "skyShow", None, &[], None)?;
+        let show = Draw::new(kit.device, kit.shaders, "skyShow", None, &[], None, Depth::Test)?;
         Ok(Sky { sky, show, target: None, linear: crate::gpu::sampler(kit.device, "clamp", "clamp") })
     }
 }
@@ -52,7 +52,11 @@ impl Layer for Sky {
         self.sky.screen(&mut crate::render::pass(enc, target, "sky", wgpu::Color::BLACK));
     }
 
-    fn draw(&self, pass: &mut wgpu::RenderPass, _f: &Frame) {
+    fn anchors(&self) -> &'static [Anchor] {
+        &[Anchor::Sky]
+    }
+
+    fn draw(&self, pass: &mut wgpu::RenderPass, _at: Anchor, _tree: usize, _f: &Frame) {
         self.show.screen(pass);
     }
 

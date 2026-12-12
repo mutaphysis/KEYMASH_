@@ -7,6 +7,7 @@ use std::path::Path;
 use crate::assets::Assets;
 use crate::gpu::{self, Bindings, Program};
 
+pub mod canopy;
 pub mod ground;
 pub mod ridge;
 pub mod sky;
@@ -14,6 +15,68 @@ pub mod trunks;
 
 /// the scene's targets: RGBA8, as gl.ts's target(); WebGL's numbers as they are, no sRGB
 pub const SCENE: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+/// the scene's depth: a slot per draw (slice.ts assignSlots), the canopy writing its pieces'
+pub const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+
+/// where a layer draws, back to front (layer.ts ANCHORS); the tree anchors once per tree, in the forest's order
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Anchor {
+    Sky,
+    Far,
+    Ridge,
+    FloorBack,
+    Ground,
+    SoilVoids,
+    SoilRoots,
+    SoilFungi,
+    AirBack,
+    TreeBehind,
+    TreeTrunk,
+    TreeFront,
+    FloorFront,
+    SoilFront,
+    AirFront,
+}
+
+pub const ANCHORS: [Anchor; 15] = [
+    Anchor::Sky,
+    Anchor::Far,
+    Anchor::Ridge,
+    Anchor::FloorBack,
+    Anchor::Ground,
+    Anchor::SoilVoids,
+    Anchor::SoilRoots,
+    Anchor::SoilFungi,
+    Anchor::AirBack,
+    Anchor::TreeBehind,
+    Anchor::TreeTrunk,
+    Anchor::TreeFront,
+    Anchor::FloorFront,
+    Anchor::SoilFront,
+    Anchor::AirFront,
+];
+pub const TREE_ANCHORS: [Anchor; 3] = [Anchor::TreeBehind, Anchor::TreeTrunk, Anchor::TreeFront];
+
+/// how a draw meets the scene's depth: not at all (a pass without depth), tested against what lies nearer (every
+/// layer: WebGL's LESS, not writing it), or tested and written (the canopy, opaque)
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Depth {
+    None,
+    Test,
+    Write,
+}
+
+impl Depth {
+    fn state(self) -> Option<wgpu::DepthStencilState> {
+        (self != Depth::None).then(|| wgpu::DepthStencilState {
+            format: DEPTH,
+            depth_write_enabled: Some(self == Depth::Write),
+            depth_compare: Some(wgpu::CompareFunction::Less),
+            stencil: Default::default(),
+            bias: Default::default(),
+        })
+    }
+}
 
 /// what a layer needs to make its draws
 pub struct Kit<'a> {
@@ -133,8 +196,10 @@ pub trait Layer {
     fn set(&mut self, queue: &wgpu::Queue, f: &Frame);
     /// what it draws ahead of the scene's pass, in passes of its own (the sky)
     fn prepare(&self, _enc: &mut wgpu::CommandEncoder, _f: &Frame) {}
-    /// its draws in the scene's pass
-    fn draw(&self, pass: &mut wgpu::RenderPass, f: &Frame);
+    /// the anchors it draws at
+    fn anchors(&self) -> &'static [Anchor];
+    /// its draws at anchor `at` in the scene's pass (at a tree anchor, tree `tree`'s), its depth already set
+    fn draw(&self, pass: &mut wgpu::RenderPass, at: Anchor, tree: usize, f: &Frame);
     /// a new output size
     fn resize(&mut self, _device: &wgpu::Device, _size: [u32; 2]) {}
     /// its programs and their uniforms, for reporting what nothing set
@@ -165,9 +230,10 @@ impl Draw {
         onto: Option<wgpu::TextureFormat>,
         buffers: &[Option<wgpu::VertexBufferLayout>],
         blend: Option<wgpu::BlendState>,
+        depth: Depth,
     ) -> Result<Draw, String> {
         let program = Program::load(device, shaders, name, &UNFILTERABLE)?;
-        let pipe = program.pipeline(device, onto.unwrap_or(SCENE), buffers, blend, onto.is_none());
+        let pipe = program.pipeline(device, onto.unwrap_or(SCENE), buffers, blend, onto.is_none(), depth.state());
         let bind = program.bindings(device);
         Ok(Draw { program, pipe, bind, group: None })
     }
@@ -175,7 +241,7 @@ impl Draw {
     /// a layer's draw into the scene, premultiplied as render.ts blends every layer (ONE, ONE_MINUS_SRC_ALPHA), its
     /// textures bound
     pub fn layer(kit: &Kit, name: &str, buffers: &[Option<wgpu::VertexBufferLayout>], textures: &Textures) -> Result<Draw, String> {
-        let mut d = Draw::new(kit.device, kit.shaders, name, None, buffers, Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING))?;
+        let mut d = Draw::new(kit.device, kit.shaders, name, None, buffers, Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING), Depth::Test)?;
         d.bind_textures(kit.device, textures);
         Ok(d)
     }
