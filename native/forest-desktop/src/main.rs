@@ -1,5 +1,5 @@
 //! The forest in a desktop window, for quick runs: `cargo run -p forest-desktop -- [text]` (from native/, after
-//! `cargo run -p shaders`). Arrow keys pan, + and - zoom; . and , move the day an hour, y the year a season; the
+//! `cargo run -p shaders`). Drag with the mouse or the arrow keys to pan, the wheel (about the cursor) or + and - to zoom; . and , move the day an hour, y the year a season; the
 //! climate runs on as on the web (a day in five minutes, spells of weather). `--shot out.png [text]` draws one frame
 //! headless (1280 × 720) into a PNG and exits: for checking a change without a window; `--cam x,y,halfW,halfH` sets its
 //! camera (the web's uCam, to compare with a frame of the web), `--at seconds` steps the climate that long first.
@@ -13,7 +13,7 @@ use forest::assets::Assets;
 use forest::render::{Renderer, PICTURES};
 use forest::world::{read_world, World};
 use winit::application::ApplicationHandler;
-use winit::event::{ElementState, KeyEvent, WindowEvent};
+use winit::event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::keyboard::{Key, NamedKey};
 use winit::window::{Window, WindowId};
@@ -29,6 +29,9 @@ struct Gpu {
     now: ClimateNow,
     last: Instant,
     start: Instant,
+    /// where the cursor is, in physical pixels; whether a drag pans
+    cursor: (f64, f64),
+    dragging: bool,
 }
 
 struct App {
@@ -81,7 +84,7 @@ impl App {
             texture_binding_view_dimension: None,
         }).create_view(&Default::default()), [1, 1], &now, 0.0);
         renderer.report_unset();
-        Ok(Gpu { window, surface, device, queue, config, renderer, now, last: Instant::now(), start: Instant::now(), world })
+        Ok(Gpu { window, surface, device, queue, config, renderer, now, last: Instant::now(), start: Instant::now(), world, cursor: (0.0, 0.0), dragging: false })
     }
 }
 
@@ -113,6 +116,36 @@ impl ApplicationHandler for App {
                 g.renderer.cam[2] = g.renderer.cam[3] * g.config.width as f64 / g.config.height as f64;
                 g.window.request_redraw();
             }
+            WindowEvent::Occluded(false) => g.window.request_redraw(),
+            WindowEvent::MouseInput { state, button: MouseButton::Left, .. } => g.dragging = state == ElementState::Pressed,
+            WindowEvent::CursorMoved { position, .. } => {
+                let (dx, dy) = (position.x - g.cursor.0, position.y - g.cursor.1);
+                g.cursor = (position.x, position.y);
+                if g.dragging {
+                    // the world under the cursor stays under it: view units per pixel
+                    let cam = &mut g.renderer.cam;
+                    let k = 2.0 * cam[3] / g.config.height as f64;
+                    cam[0] -= dx * k;
+                    cam[1] += dy * k;
+                    g.window.request_redraw();
+                }
+            }
+            WindowEvent::MouseWheel { delta, .. } => {
+                let steps = match delta {
+                    MouseScrollDelta::LineDelta(_, y) => y as f64,
+                    MouseScrollDelta::PixelDelta(p) => p.y / 50.0,
+                };
+                // about the cursor: the world point under it stays there
+                let f = 1.15f64.powf(-steps);
+                let cam = &mut g.renderer.cam;
+                let k = 2.0 * cam[3] / g.config.height as f64;
+                let (ox, oy) = (g.cursor.0 - g.config.width as f64 / 2.0, g.config.height as f64 / 2.0 - g.cursor.1);
+                cam[0] += ox * k * (1.0 - f);
+                cam[1] += oy * k * (1.0 - f);
+                cam[2] *= f;
+                cam[3] *= f;
+                g.window.request_redraw();
+            }
             WindowEvent::KeyboardInput { event: KeyEvent { logical_key, state: ElementState::Pressed, .. }, .. } => {
                 let day = g.now.c.day;
                 let cam = &mut g.renderer.cam;
@@ -135,6 +168,8 @@ impl ApplicationHandler for App {
             WindowEvent::RedrawRequested => {
                 let frame = match g.surface.get_current_texture() {
                     wgpu::CurrentSurfaceTexture::Success(f) | wgpu::CurrentSurfaceTexture::Suboptimal(f) => f,
+                    // hidden: nothing to draw until it shows again (Occluded(false) asks for a frame)
+                    wgpu::CurrentSurfaceTexture::Occluded => return,
                     other => {
                         eprintln!("forest: no frame: {other:?}");
                         g.surface.configure(&g.device, &g.config);
