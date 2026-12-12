@@ -21,7 +21,8 @@ Needs Rust (rustup), and for the shaders bun, glslang and spirv-opt (`brew insta
   spirv-opt splits each `sampler2D` into a texture and a sampler; naga writes WGSL, its bindings numbered by name so both
   stages agree, and `<program>.json` with each uniform's offset. All 50 programs go through.
 - `forest` — the readers, ported line by line so the same text gives the same forest (`rng`, `world` streams,
-  `ground`, the floor's mesh in `floor`); `gpu` (a program's uniforms set by name, as `src/engine/gl.ts` does; pictures
+  `ground`, the floor's mesh in `floor`, `lexicon`'s words, `trees`, `crown` and its flecks, `climate` with its
+  simulation and air, `wind`); `gpu` (a program's uniforms set by name, as `src/engine/gl.ts` does; pictures
   premultiplied and mipmapped as the web uploads them); `render`.
 - `forest-desktop` — winit + wgpu on Metal.
 
@@ -29,5 +30,7 @@ Needs Rust (rustup), and for the shaders bun, glslang and spirv-opt (`brew insta
 
 - `forest/fixtures/terrain.ts` writes what the TS readers read for a few texts (one with a lone surrogate and a NUL);
   `tests/terrain.rs` compares. Run it again when a reader changes.
+- `forest/fixtures/world.ts` does the same for the words, trees, crown, flecks and climate of ten texts, and five
+  minutes of the climate stepping (spells of weather, an edit halfway) with the air and light it gives; `tests/world.rs`.
 - Until the climate is ported, the light, sky and wind are a web frame's shared uniforms:
   `bun native/forest/fixtures/common.ts summer` with the dev server running.

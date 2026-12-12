@@ -1,0 +1,138 @@
+//! The port reads the world up to its climate as the TS does, and its climate moves as the TS one does:
+//! fixtures/world.json (`bun native/forest/fixtures/world.ts`).
+use forest::climate::{air_of, settled, step_climate, sun_dir, ClimateNow, CLIMATE_RATES};
+use forest::crown::Crown;
+use forest::lexicon::{read_words_units, Effect};
+use forest::trees::Tree;
+use forest::world::read_world_units;
+use serde_json::Value;
+
+fn cases() -> Vec<Value> {
+    serde_json::from_str(include_str!("../fixtures/world.json")).unwrap()
+}
+
+fn units(c: &Value) -> Vec<u16> {
+    c["units"].as_array().unwrap().iter().map(|u| u.as_u64().unwrap() as u16).collect()
+}
+
+/// equal, or a few ulps apart (Math.sin, exp and log may round the last bit unlike the platform's libm)
+fn close(a: f64, b: &Value, what: &str) {
+    let b = b.as_f64().unwrap_or_else(|| panic!("{what}: {b} is no number"));
+    let tol = 1e-9 * a.abs().max(b.abs()).max(1.0);
+    assert!((a - b).abs() <= tol, "{what}: {a} vs {b}");
+}
+
+fn close_all(a: &[f64], b: &Value, what: &str) {
+    let b = b.as_array().unwrap();
+    assert_eq!(a.len(), b.len(), "{what}: length");
+    for (i, (x, y)) in a.iter().zip(b).enumerate() {
+        close(*x, y, &format!("{what}[{i}]"));
+    }
+}
+
+#[test]
+fn words_match_ts() {
+    for c in cases() {
+        let w = read_words_units(&units(&c));
+        let mine: std::collections::BTreeMap<String, u64> = w.named.iter().map(|(e, n)| (e.name().to_string(), *n as u64)).collect();
+        let theirs: std::collections::BTreeMap<String, u64> =
+            c["words"].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_u64().unwrap())).collect();
+        assert_eq!(mine, theirs, "{:?}", units(&c));
+    }
+    // every effect has a name the fixture can use
+    assert_eq!(Effect::ALL.len(), 17);
+}
+
+#[test]
+fn world_matches_ts() {
+    for c in cases() {
+        let u = units(&c);
+        let w = read_world_units(&u);
+        let trees: Vec<Tree> = serde_json::from_value(c["trees"].clone()).unwrap();
+        assert_eq!(w.trees.len(), trees.len(), "{u:?} trees");
+        for (i, (a, b)) in w.trees.iter().zip(&trees).enumerate() {
+            let flat = |t: &Tree| {
+                let mut v = vec![t.x, t.trunk as f64, t.flip as u8 as f64, t.tilt, t.scale, t.stretch, t.saturation, t.climb, t.leaves as f64, t.pace, t.depth];
+                v.extend(t.tint);
+                v.extend(t.seed);
+                v.extend(t.foliage);
+                v
+            };
+            let theirs: Vec<Value> = flat(b).into_iter().map(Value::from).collect();
+            close_all(&flat(a), &Value::from(theirs), &format!("{u:?} tree {i}"));
+        }
+        let crown: Crown = serde_json::from_value(c["crown"].clone()).unwrap();
+        assert_eq!(w.crown.pieces.len(), crown.pieces.len(), "{u:?} pieces");
+        for (i, (a, b)) in w.crown.pieces.iter().zip(&crown.pieces).enumerate() {
+            assert_eq!((a.tree, a.layer, a.behind), (b.tree, b.layer, b.behind), "{u:?} piece {i}");
+            let v = |p: &forest::crown::Piece| vec![p.dx, p.bottom, p.left, p.right, p.ry, p.round, p.wobble];
+            close_all(&v(a), &Value::from(v(b)), &format!("{u:?} piece {i}"));
+        }
+        close(w.crown.season, &Value::from(crown.season), &format!("{u:?} season"));
+        close_all(&w.crown.seasons, &Value::from(crown.seasons.clone()), &format!("{u:?} seasons"));
+        close_all(&w.flecks, &c["flecks"], &format!("{u:?} flecks"));
+        let k = &c["climate"];
+        assert_eq!(w.climate.seed as u64, k["seed"].as_u64().unwrap(), "{u:?} seed");
+        for (name, v) in [("year", w.climate.year), ("day", w.climate.day), ("cold", w.climate.cold), ("season", w.climate.season), ("night", w.climate.night)] {
+            close(v, &k[name], &format!("{u:?} climate.{name}"));
+        }
+        assert_eq!(w.climate.weather.snows, k["weather"]["snows"].as_bool().unwrap(), "{u:?} snows");
+    }
+}
+
+fn check(now: &ClimateNow, s: &Value, what: &str) {
+    let c = &now.c;
+    for (name, v) in [
+        ("year", c.year),
+        ("day", c.day),
+        ("season", c.season),
+        ("night", c.night),
+        ("rain", c.rain),
+        ("snow", c.snow),
+        ("fog", c.fog),
+        ("cloud", c.cloud),
+        ("wet", now.wet),
+        ("soak", now.soak),
+        ("pack", now.pack),
+    ] {
+        close(v, &s[name], &format!("{what} {name}"));
+    }
+    assert_eq!(now.easing, s["easing"].as_bool().unwrap(), "{what} easing");
+    // the same 32 bits: JS holds the seed unsigned until its first `| 0`, signed after
+    assert_eq!(now.rng as i64, s["rng"].as_i64().unwrap().rem_euclid(1 << 32), "{what} rng");
+    let w = &c.weather;
+    for (name, v) in [("cloud", w.cloud), ("fall", w.fall), ("storm", w.storm), ("fog", w.fog), ("mist", w.mist), ("dir", w.dir)] {
+        close(v, &s["weather"][name], &format!("{what} weather.{name}"));
+    }
+    assert_eq!(w.snows, s["weather"]["snows"].as_bool().unwrap(), "{what} snows");
+    let air = air_of(now);
+    for (name, v) in [("skyHigh", air.sky_high), ("skyLow", air.sky_low), ("light", air.light), ("tint", air.tint), ("deep", air.deep)] {
+        close_all(&v, &s["air"][name], &format!("{what} air.{name}"));
+    }
+    close(c.sun.strength, &s["lit"]["uSunStrength"], &format!("{what} uSunStrength"));
+    close(c.sun.warmth, &s["lit"]["uSunWarmth"], &format!("{what} uSunWarmth"));
+    close_all(&sun_dir(c.sun.slant), &s["lit"]["uSunDir"], &format!("{what} uSunDir"));
+    for (name, v) in [("uWindTime", now.wind_time), ("uWindDrift", now.wind_drift), ("uWindBreeze", c.wind.breeze), ("uWindGust", c.wind.gust), ("uWindDir", c.wind.dir)] {
+        close(v, &s["wind"][name], &format!("{what} {name}"));
+    }
+}
+
+#[test]
+fn climate_moves_as_ts() {
+    let cases = cases();
+    let worlds: Vec<_> = cases.iter().map(|c| read_world_units(&units(c))).collect();
+    for (k, c) in cases.iter().enumerate() {
+        let dt = c["dt"].as_f64().unwrap();
+        let every = c["every"].as_u64().unwrap() as usize;
+        let steps = c["steps"].as_array().unwrap();
+        let total = (steps.len() - 1) * every;
+        let mut now = settled(&worlds[k].climate);
+        for i in 0..=total {
+            if i % every == 0 {
+                check(&now, &steps[i / every], &format!("{:?} step {i}", units(c)));
+            }
+            let goal = if i < total / 2 { &worlds[k].climate } else { &worlds[(k + 1) % worlds.len()].climate };
+            step_climate(&mut now, goal, dt, false, &CLIMATE_RATES, None);
+        }
+    }
+}
