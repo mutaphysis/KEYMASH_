@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <title>MYCELIUM_ — TV</title>
+    <!-- Dark from the first paint, before any script or stylesheet. -->
+    <style>
+      html {
+        background: #000;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Only the stage: a mode's player on the whole screen, playing by itself (src/tv.ts). The ids are the
+         ones a player looks up (#stageWrap, #stage, #hud, #log, #boot). -->
+    <div id="stageWrap">
+      <canvas id="stage"></canvas>
+      <div id="hud"></div>
+      <div id="log"></div>
+      <div id="boot"></div>
+    </div>
+    <script type="module" src="/src/tv.ts"></script>
+  </body>
+</html>
