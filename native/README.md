@@ -2,7 +2,7 @@
 
 The forest moving from TypeScript + WebGL2 to Rust + wgpu: one codebase for the desktop (quick runs), the Apple TV
 (Metal) and later the web again (wasm + WebGPU). So far: the sky, the mossy hill, the forest floor (terrain, the
-moss-and-soil strip, the soil horizons) and post, drawn by the web's own shaders, in the text's climate (season, time of day, weather), which runs on
+moss-and-soil strip, the soil horizons), the trunks and post, drawn by the web's own shaders, in the text's climate (season, time of day, weather), which runs on
 as on the web.
 
 ```sh
@@ -33,7 +33,7 @@ Needs Rust (rustup), and for the shaders bun, glslang and spirv-opt (`brew insta
 ## Holding it to the web
 
 - `forest/fixtures/terrain.ts` writes what the TS readers read for a few texts (one with a lone surrogate and a NUL);
-  `tests/terrain.rs` compares; the hill's mesh too. Run it again when a reader changes.
+  `tests/terrain.rs` compares; the hill's mesh too. `world.ts` also writes the trunks' meshes. Run it again when a reader changes.
 - `forest/fixtures/world.ts` does the same for the words, trees, crown, flecks and climate of ten texts, and five
   minutes of the climate stepping (spells of weather, an edit halfway) with the air and light it gives; `tests/world.rs`.
 - `forest/fixtures/common.ts` dumps a web frame's shared uniforms (`bun native/forest/fixtures/common.ts summer`, the

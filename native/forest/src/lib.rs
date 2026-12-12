@@ -8,6 +8,7 @@ pub mod floor;
 pub mod gpu;
 pub mod layers;
 pub mod lexicon;
+pub mod manifest;
 pub mod render;
 pub mod ground;
 pub mod rng;

@@ -122,6 +122,8 @@ pub const MOSS_RANGE: [f64; 2] = [0.6, 1.45];
 
 /// the strip's scale (ground.ts): one strip width covers STRIP_TILE view units of the curve
 pub const STRIP_TILE: f64 = 335.0;
+/// how far a tree's foot stands in the floor: about 7 cm into the dense moss
+pub const TREE_SINK: f64 = 45.0;
 pub const STRIP_LIFT: f64 = 0.1;
 pub const STRIP_MOSS: f64 = 0.57;
 /// the pictures' sizes (assets/manifest.json: tex-ground 1376 × 589, tex-soil-0 479 wide); tests/terrain.rs checks

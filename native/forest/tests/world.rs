@@ -61,6 +61,14 @@ fn world_matches_ts() {
             let theirs: Vec<Value> = flat(b).into_iter().map(Value::from).collect();
             close_all(&flat(a), &Value::from(theirs), &format!("{u:?} tree {i}"));
         }
+        let m = forest::manifest::Manifest::parse(include_str!("../../../src/modes/mycelium/assets/manifest.json")).unwrap();
+        let mine = forest::layers::trunks::meshes(&m, &w.terrain, &w.trees);
+        let theirs = c["trunkVerts"].as_array().unwrap();
+        assert_eq!(mine.len(), theirs.len(), "{u:?} trunk verts");
+        for (i, (a, b)) in mine.iter().zip(theirs).enumerate() {
+            let b = b.as_f64().unwrap();
+            assert!((*a as f64 - b).abs() <= 1e-4 * b.abs().max(1.0), "{u:?} trunk float {i}: {a} vs {b}");
+        }
         let crown: Crown = serde_json::from_value(c["crown"].clone()).unwrap();
         assert_eq!(w.crown.pieces.len(), crown.pieces.len(), "{u:?} pieces");
         for (i, (a, b)) in w.crown.pieces.iter().zip(&crown.pieces).enumerate() {

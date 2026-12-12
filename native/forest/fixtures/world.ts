@@ -1,7 +1,8 @@
 // What the TS world reads up to its climate, and how the climate then moves, for a few texts: the Rust port must give
 // the same (forest/tests/world.rs). Each text: its words, trees, crown, flecks and climate; then its climate settled and
 // stepped five minutes at the forest's rates (spells of weather come and go), an edit to the next text's goal halfway,
-// a snapshot every STEPS_EVERY steps with the shared uniforms the climate fills.
+// a snapshot every STEPS_EVERY steps with the shared uniforms the climate fills. And the trunks' meshes
+// (layers/trunks.ts build).
 // `bun native/forest/fixtures/world.ts` → native/forest/fixtures/world.json
 import { writeFileSync } from 'node:fs';
 import { readGround } from '../../../src/modes/mycelium/ground';
@@ -61,7 +62,24 @@ const snapshot = (now: ClimateNow) => {
   });
 };
 
+// layers/trunks.ts reads its pages through assets.ts, whose import.meta.glob is Vite's: the URLs aren't needed here
+Bun.plugin({
+  name: 'no-glob',
+  setup(build) {
+    build.onLoad({ filter: /mycelium\/assets\.ts$/ }, async (args) => ({
+      contents: (await Bun.file(args.path).text()).replace(/import\.meta\.glob(<[^>]*>)?\(/g, '((..._: unknown[]) => ({}))('),
+      loader: 'ts',
+    }));
+  },
+});
+const { TrunkKind } = await import('../../../src/modes/mycelium/layers/trunks');
+
 const grounds = TEXTS.map((t) => readGround(t));
+function trunkVerts(g: ReturnType<typeof readGround>): number[] {
+  const layer = new TrunkKind().slice();
+  layer.build(g, null);
+  return Array.from(layer.verts.subarray(0, g.trees.length * 51 * 4));
+}
 const out = TEXTS.map((text, k) => {
   const g = grounds[k]!;
   const now = settled(g.climate);
@@ -77,6 +95,7 @@ const out = TEXTS.map((text, k) => {
     trees: g.trees,
     crown: g.crown,
     flecks: partOf(g, FLECKS),
+    trunkVerts: trunkVerts(g),
     climate: g.climate,
     dt: DT,
     every: STEPS_EVERY,

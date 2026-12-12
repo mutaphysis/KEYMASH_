@@ -4,16 +4,20 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use crate::gpu;
+use crate::manifest::Manifest;
 
 pub struct Assets {
     dir: PathBuf,
+    pub manifest: Manifest,
     pictures: HashMap<String, image::RgbaImage>,
 }
 
 impl Assets {
-    /// the pictures `keys` names from the assets folder; `tex-<key>.webp` unless the key names a file
+    /// the assets folder and its manifest, with the pictures `keys` names; `tex-<key>.webp` unless the key names a
+    /// file. More come as the layers ask (add)
     pub fn load(dir: &Path, keys: &[&str]) -> Result<Assets, String> {
-        let mut a = Assets { dir: dir.into(), pictures: HashMap::new() };
+        let manifest = Manifest::parse(&std::fs::read_to_string(dir.join("manifest.json")).map_err(|e| format!("manifest.json: {e}"))?)?;
+        let mut a = Assets { dir: dir.into(), manifest, pictures: HashMap::new() };
         for k in keys {
             a.add(k)?;
         }

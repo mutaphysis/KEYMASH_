@@ -10,6 +10,7 @@ use crate::gpu::{self, Bindings, Program};
 pub mod ground;
 pub mod ridge;
 pub mod sky;
+pub mod trunks;
 
 /// the scene's targets: RGBA8, as gl.ts's target(); WebGL's numbers as they are, no sRGB
 pub const SCENE: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -23,11 +24,18 @@ pub struct Kit<'a> {
     pub stock: &'a Stock,
 }
 
-/// textures and samplers several layers read: the shade map (a single texel until the canopy is ported: it shades
-/// nothing), the moss carpets
+/// textures 32-bit float (read with texelFetch), which most GPUs can't filter
+const UNFILTERABLE: [&str; 1] = ["uGroundAt"];
+
+/// textures and samplers several layers read (layer.ts Shared): the shade map (a single texel until the canopy is
+/// ported: it shades nothing), the floor's strip, soils and moss carpets (layers/ground.ts), the floor's lookup
 pub struct Stock {
     pub shade: wgpu::TextureView,
     pub moss: wgpu::TextureView,
+    pub strip: wgpu::TextureView,
+    pub soil: wgpu::TextureView,
+    /// the floor's lookup per mesh column (floor.rs `at`): RGBA32F, a texel each
+    pub ground_at: wgpu::TextureView,
     /// gl.ts's wraps, trilinear
     pub clamp: wgpu::Sampler,
     pub repeat: wgpu::Sampler,
@@ -38,7 +46,8 @@ pub struct Stock {
 pub type Textures<'a> = HashMap<&'a str, (&'a wgpu::TextureView, &'a wgpu::Sampler)>;
 
 impl Stock {
-    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, assets: &Assets) -> Stock {
+    /// `at`: the floor's lookup (floor.rs build)
+    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, assets: &Assets, at: &[f32]) -> Stock {
         let shade = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("shade"),
             size: wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
@@ -57,11 +66,31 @@ impl Stock {
             wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(4), rows_per_image: None },
             wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
         );
-        let moss = assets.texture(device, queue, &MOSSES);
+        let cols = (at.len() / crate::floor::AT_STRIDE) as u32;
+        let ground_at = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("ground at"),
+            size: wgpu::Extent3d { width: cols, height: 1, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba32Float,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        queue.write_texture(
+            ground_at.as_image_copy(),
+            bytemuck::cast_slice(at),
+            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(16 * cols), rows_per_image: None },
+            wgpu::Extent3d { width: cols, height: 1, depth_or_array_layers: 1 },
+        );
         let view = |t: &wgpu::Texture| t.create_view(&Default::default());
         Stock {
             shade: view(&shade),
-            moss: view(&moss),
+            moss: view(&assets.texture(device, queue, &MOSSES)),
+            strip: view(&assets.texture(device, queue, &["ground"])),
+            soil: view(&assets.texture(device, queue, &SOILS)),
+            ground_at: view(&ground_at),
             clamp: gpu::sampler(device, "clamp", "clamp"),
             repeat: gpu::sampler(device, "repeat", "repeat"),
             nearest: gpu::nearest(device),
@@ -70,12 +99,20 @@ impl Stock {
 
     /// the shared textures by their GLSL names; a layer adds its own
     pub fn textures(&self) -> Textures<'_> {
-        HashMap::from([("uShadeMap", (&self.shade, &self.clamp)), ("uMossFill", (&self.moss, &self.repeat))])
+        HashMap::from([
+            ("uShadeMap", (&self.shade, &self.clamp)),
+            ("uMossFill", (&self.moss, &self.repeat)),
+            ("uStrip", (&self.strip, &self.clamp)),
+            ("uSoil", (&self.soil, &self.repeat)),
+            ("uGroundAt", (&self.ground_at, &self.nearest)),
+        ])
     }
 }
 
 /// the moss carpets (layers/ground.ts): one array, repeating
 pub const MOSSES: [&str; 4] = ["moss-0", "moss-1", "moss-2", "moss-3"];
+/// the soil horizons in layer order (leafy humus is 3, stony 1)
+pub const SOILS: [&str; 4] = ["soil-0", "soil-1", "soil-2", "soil-3"];
 
 /// this frame's values every layer may take: the shared uniforms by name, the output's size, whether the climate
 /// brings weather (the lit programs' twins draw then)
@@ -100,8 +137,15 @@ pub trait Layer {
     fn draw(&self, pass: &mut wgpu::RenderPass, f: &Frame);
     /// a new output size
     fn resize(&mut self, _device: &wgpu::Device, _size: [u32; 2]) {}
-    /// its draws, for reporting uniforms nothing set
-    fn draws(&self) -> Vec<&Draw>;
+    /// its programs and their uniforms, for reporting what nothing set
+    fn bindings(&self) -> Vec<(&Program, &Bindings)>;
+}
+
+/// another set of a program's uniforms and textures: for a layer drawing it several times in one pass with different
+/// ones (a trunk each), since every draw recorded in a pass reads its buffer as it is when the pass runs
+pub struct Use {
+    pub bind: Bindings,
+    pub group: wgpu::BindGroup,
 }
 
 /// a program ready to draw: its pipeline, uniforms and textures (None until the textures it reads exist)
@@ -122,7 +166,7 @@ impl Draw {
         buffers: &[Option<wgpu::VertexBufferLayout>],
         blend: Option<wgpu::BlendState>,
     ) -> Result<Draw, String> {
-        let program = Program::load(device, shaders, name, &[])?;
+        let program = Program::load(device, shaders, name, &UNFILTERABLE)?;
         let pipe = program.pipeline(device, onto.unwrap_or(SCENE), buffers, blend, onto.is_none());
         let bind = program.bindings(device);
         Ok(Draw { program, pipe, bind, group: None })
@@ -157,6 +201,30 @@ impl Draw {
         pass.set_bind_group(0, self.group.as_ref().expect("a draw without its textures"), &[]);
     }
 
+    /// another set of its uniforms and textures
+    pub fn fork(&self, device: &wgpu::Device, textures: &Textures) -> Use {
+        let bind = self.program.bindings(device);
+        let group = self.program.bind_group(device, &bind, textures);
+        Use { bind, group }
+    }
+
+    pub fn set_use(&self, u: &mut Use, queue: &wgpu::Queue, shared: &[(&str, Vec<f64>)], own: &[(&str, &[f64])]) {
+        for (k, v) in shared.iter().map(|(k, v)| (*k, v.as_slice())).chain(own.iter().copied()) {
+            self.program.set(&mut u.bind, k, v);
+        }
+        u.bind.upload(queue);
+    }
+
+    /// its pipeline and a use's uniforms and textures on `pass`
+    pub fn bind_use<'p>(&self, pass: &mut wgpu::RenderPass<'p>, u: &Use) {
+        pass.set_pipeline(&self.pipe);
+        pass.set_bind_group(0, &u.group, &[]);
+    }
+
+    pub fn bindings(&self) -> (&Program, &Bindings) {
+        (&self.program, &self.bind)
+    }
+
     /// a full-screen triangle (screen.vert: no buffers)
     pub fn screen(&self, pass: &mut wgpu::RenderPass) {
         self.bind(pass);
@@ -182,6 +250,10 @@ impl Lit {
 
     pub fn pick(&self, f: &Frame) -> &Draw {
         &self.0[f.weathered as usize]
+    }
+
+    pub fn bindings(&self) -> Vec<(&Program, &Bindings)> {
+        self.0.iter().map(Draw::bindings).collect()
     }
 }
 

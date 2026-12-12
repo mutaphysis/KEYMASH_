@@ -1,18 +1,19 @@
 //! layers/ground.ts: the forest floor, the moss-and-soil strip along the curve and the soil horizons below it, their
 //! bend baked once per ground (soilbend.frag), a texel per hex vertex.
 use crate::assets::{gain, mean_color, Assets};
-use crate::floor::{self, Floor, COL, MARGIN, STRIDE};
+use crate::floor::{self, COL, MARGIN, STRIDE};
+use crate::gpu::{Bindings, Program};
 use crate::ground::{Terrain, SOIL_TILE, STRIP_H, STRIP_LIFT, STRIP_MOSS, STRIP_TILE, WORLD};
 use crate::render::Common;
 
 use super::{buffer, Draw, Frame, Kit, Layer, Lit, SCENE};
+pub use super::SOILS;
 
 /// the soil horizons' hex grid (space.ts HORIZON)
 const HEX_K: f64 = 3.4641016;
 const HEX_PATCH: f64 = 1.0;
 /// the strip gives way to the soil from v FADE[0] to FADE[1], the line rising and dipping by up to FADE[2] / 2
 pub const FADE: [f64; 3] = [0.6, 0.98, 0.5];
-pub const SOILS: [&str; 4] = ["soil-0", "soil-1", "soil-2", "soil-3"];
 
 /// the hex vertices the floor's mesh can reach (layers/ground.ts BEND): the first, and how many either way
 fn bend_grid() -> ([i32; 2], u32, u32) {
@@ -58,11 +59,9 @@ pub struct Ground {
 }
 
 impl Ground {
-    /// `common`: the shared values so far, which the bake reads too
-    pub fn new(kit: &Kit, terrain: &Terrain, common: &Common) -> Result<Ground, String> {
+    /// `verts`: the floor's mesh (floor.rs build); `common`: the shared values so far, which the bake reads too
+    pub fn new(kit: &Kit, verts: &[f32], common: &Common) -> Result<Ground, String> {
         let (device, queue) = (kit.device, kit.queue);
-        let strip = kit.assets.texture(device, queue, &["ground"]).create_view(&Default::default());
-        let soil = kit.assets.texture(device, queue, &SOILS).create_view(&Default::default());
         let (at, bw, bh) = bend_grid();
         let bend_at = [at[0] as f64, at[1] as f64];
         let bend = device
@@ -80,8 +79,6 @@ impl Ground {
             .create_view(&Default::default());
         let s = kit.stock;
         let mut textures = s.textures();
-        textures.insert("uStrip", (&strip, &s.clamp));
-        textures.insert("uSoil", (&soil, &s.repeat));
 
         // the soil's bend, baked once per ground: a texel a hex vertex (soilbend.frag). soil.glsl declares the bend
         // it reads, so the bake declares it too, while drawing into it: WebGL lets that pass while nothing reads it,
@@ -101,8 +98,7 @@ impl Ground {
         let draw = Lit::new(kit, "ground", &[Some(layout)], &textures)?;
         let idx = floor::row_triangles();
         let ibo = buffer(device, queue, "floor", wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&idx));
-        let Floor { verts, .. } = floor::build(terrain);
-        let vbo = buffer(device, queue, "floor", wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&verts));
+        let vbo = buffer(device, queue, "floor", wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(verts));
         Ok(Ground { draw, vbo, ibo, count: idx.len() as u32, bend_at })
     }
 }
@@ -119,7 +115,7 @@ impl Layer for Ground {
         pass.draw_indexed(0..self.count, 0, 0..1);
     }
 
-    fn draws(&self) -> Vec<&Draw> {
-        self.draw.0.iter().collect()
+    fn bindings(&self) -> Vec<(&Program, &Bindings)> {
+        self.draw.bindings()
     }
 }

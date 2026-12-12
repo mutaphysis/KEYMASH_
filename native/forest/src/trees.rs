@@ -1,8 +1,25 @@
 //! trees.ts: a row of trunks across the world, each its own picture, lean, size, bark and leaves.
 use crate::rng::Mulberry32;
 
+/// the trunks a forest is made of: tree frames of the library, each on a page of its own with its relief
+pub const TRUNK_FRAMES: [&str; 14] = [
+    "trees-a/03",
+    "trunk-beech/00",
+    "trunk-hornbeam/00",
+    "trunk-oak/00",
+    "trunk-forked/00",
+    "trunks-row-a/00",
+    "trunks-row-a/01",
+    "trunks-row-a/02",
+    "trunks-row-a/03",
+    "trunks-row-a/04",
+    "trunks-row-b/01",
+    "trunks-row-b/02",
+    "trunks-row-b/03",
+    "trunks-row-b/04",
+];
 /// how many pictures the library has (trees.ts TRUNKS)
-pub const TRUNKS: usize = 14;
+pub const TRUNKS: usize = TRUNK_FRAMES.len();
 pub const TREE_SCALE: f64 = 1.2;
 pub const TREES_MIN: usize = 5;
 pub const TREES_MAX: usize = 8;

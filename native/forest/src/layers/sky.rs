@@ -56,7 +56,7 @@ impl Layer for Sky {
         self.show.screen(pass);
     }
 
-    fn draws(&self) -> Vec<&Draw> {
-        vec![&self.sky, &self.show]
+    fn bindings(&self) -> Vec<(&crate::gpu::Program, &crate::gpu::Bindings)> {
+        vec![self.sky.bindings(), self.show.bindings()]
     }
 }

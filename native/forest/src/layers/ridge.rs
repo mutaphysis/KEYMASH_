@@ -3,8 +3,9 @@
 use crate::assets::{gain, mean_color};
 use crate::floor::{inward, row_triangles, COL, COLS, MARGIN};
 use crate::ground::{Terrain, STRIP_LIFT, STRIP_TILE, WORLD};
+use crate::gpu::{Bindings, Program};
 
-use super::{buffer, Draw, Frame, Kit, Layer, Lit, MOSSES};
+use super::{buffer, Frame, Kit, Layer, Lit, MOSSES};
 
 /// where the moss ends in the hill's strip picture (tex-ground-c.webp: green down to about here, then stones)
 const RIDGE_MOSS: f64 = 0.38;
@@ -90,7 +91,7 @@ impl Layer for Ridge {
         pass.draw_indexed(0..self.count, 0, 0..1);
     }
 
-    fn draws(&self) -> Vec<&Draw> {
-        self.draw.0.iter().collect()
+    fn bindings(&self) -> Vec<(&Program, &Bindings)> {
+        self.draw.bindings()
     }
 }

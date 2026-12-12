@@ -1,6 +1,6 @@
 //! The picture, as render.ts draws it: the frame's shared values (the climate's light, air and wind; what the layers
 //! measured), each layer's passes of its own (the sky worked out small), then the scene in a target of its own, the
-//! layers back to front at their anchors (layer.ts ANCHORS: sky, ridge, ground so far), and post finishing it onto
+//! layers back to front at their anchors (layer.ts ANCHORS: sky, ridge, ground, the trunks so far), and post finishing it onto
 //! the output. The climate is stepped by whoever runs the frames.
 use std::collections::HashMap;
 use std::path::Path;
@@ -8,6 +8,7 @@ use std::path::Path;
 use crate::assets::Assets;
 use crate::climate::{self, ClimateNow};
 use crate::crown::{fleck_light, fleck_share, Flecks};
+use crate::floor;
 use crate::ground::{Terrain, WORLD};
 use crate::layers::{self, Draw, Frame, Kit, Layer, Stock, MOSSES, SCENE};
 use crate::world::World;
@@ -48,15 +49,17 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    /// `assets`: PICTURES loaded; `format`: the output's
+    /// `assets`: PICTURES loaded (what else the world stands is added); `format`: the output's
     pub fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
         shaders: &Path,
-        assets: &Assets,
+        assets: &mut Assets,
         world: &World,
     ) -> Result<Renderer, String> {
+        layers::trunks::load(assets, &world.trees)?;
+        let assets = &*assets;
         let terrain = world.terrain.clone();
         let mut common = Common::new();
         layers::ground::common(assets, &terrain, &mut common);
@@ -68,12 +71,14 @@ impl Renderer {
         for (k, v) in climate::uniforms(&climate::settled(&world.climate)) {
             common.entry(k.into()).or_insert(v);
         }
-        let stock = Stock::new(device, queue, assets);
+        let floor = floor::build(&terrain);
+        let stock = Stock::new(device, queue, assets, &floor.at);
         let kit = Kit { device, queue, shaders, assets, stock: &stock };
         let layers: Vec<Box<dyn Layer>> = vec![
             Box::new(layers::sky::Sky::new(&kit)?),
             Box::new(layers::ridge::Ridge::new(&kit, &terrain)?),
-            Box::new(layers::ground::Ground::new(&kit, &terrain, &common)?),
+            Box::new(layers::ground::Ground::new(&kit, &floor.verts, &common)?),
+            Box::new(layers::trunks::Trunks::new(&kit, &terrain, &world.trees, &world.crown.pieces)?),
         ];
         let post = Draw::new(device, shaders, "post", Some(format), &[], None)?;
         let cam = [0.0, terrain.height_at(0.0) - 40.0, 320.0, 180.0];
@@ -82,10 +87,11 @@ impl Renderer {
 
     /// uniforms no one has set: printed once, so a missing shared value doesn't pass as black
     pub fn report_unset(&self) {
-        for d in self.layers.iter().flat_map(|l| l.draws()).chain([&self.post]) {
-            let unset: Vec<_> = d.program.unset(&d.bind).collect();
-            if !unset.is_empty() {
-                eprintln!("{}: unset uniforms {unset:?}", d.program.name);
+        let mut seen = std::collections::BTreeSet::new();
+        for (p, b) in self.layers.iter().flat_map(|l| l.bindings()).chain([self.post.bindings()]) {
+            let unset: Vec<_> = p.unset(b).collect();
+            if !unset.is_empty() && seen.insert(p.name.clone()) {
+                eprintln!("{}: unset uniforms {unset:?}", p.name);
             }
         }
     }
