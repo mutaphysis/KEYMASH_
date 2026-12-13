@@ -21,6 +21,9 @@ cargo run -p forest-desktop -- --shot out.png summer   # one frame headless into
                                                        # --age s: the slice's clock; --hide a,b / --only a,b: layers by the web's ids;
                                                        # --play s: the director runs that long first, --move-on: on at once;
                                                        # it waits for its threads, so a run's frames are the same every time)
+cargo run -r -p forest-desktop -- --perf home,soil summer  # scripts/perf.ts's views measured the same way, to compare
+                                                       # with the web: the frame, what each layer saves left out
+                                                       # (--rounds n, --frames n, --out dir: each view's picture)
 cargo test -p forest                                   # the port reads what the TS readers read
 bun compare.ts summer                                  # the web's frame beside the port's (dev server running)
 ```

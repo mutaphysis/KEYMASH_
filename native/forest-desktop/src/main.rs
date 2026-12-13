@@ -11,6 +11,10 @@
 //! camera (the web's uCam, to compare with a frame of the web), `--at seconds` steps the climate that long first, `--age seconds` how long the slice has grown (the net); `--hide a,b` leaves layers out by
 //! their web ids, `--only a,b` draws only those (the canopy always draws); `--play seconds` lets the director run that
 //! long first, at 60 frames a second (journeys included), `--move-on` asking it to move on at once.
+//! `--perf home,wide,… [text]` measures as scripts/perf.ts does on the web, to compare the two: each view from the
+//! text's forest anew, grown 30 s, its climate standing; a 1280×720 stage at 2 device pixels (the scene a pixel per
+//! CSS pixel); frames sent back to back and waited for; each layer left out in turn between measurements of the whole
+//! (`--rounds n`, `--frames n` as perf.ts's; `--out dir` writes each view's picture there).
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -367,6 +371,123 @@ fn shot(root: &std::path::Path, text: &str, out: &str, o: &Shot) -> Result<(), S
     Ok(())
 }
 
+/// where scripts/perf.ts looks (bench.ts VIEWS): zoom, and the world's top or bottom edge if not the floor
+fn perf_view(name: &str) -> Option<(f64, Option<f64>)> {
+    Some(match name {
+        "home" => (1.0, None),
+        "wide" => (0.5, None),
+        "close" => (2.5, None),
+        "canopy" => (1.0, Some(f64::INFINITY)),
+        "crowns" => (0.5, Some(f64::INFINITY)),
+        "soil" => (1.0, Some(f64::NEG_INFINITY)),
+        _ => return None,
+    })
+}
+
+/// bench.ts's numbers for each view: the frame (median ms), and what leaving out each layer saves (median of rounds,
+/// against the whole measured around it)
+fn perf(root: &std::path::Path, text: &str, views: &[String], rounds: usize, frames: usize, out_dir: Option<&str>) -> Result<(), String> {
+    const DT: f64 = 1.0 / 60.0;
+    let (w, h) = (2560u32, 1440u32);
+    let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
+    desc.backends = wgpu::Backends::METAL;
+    let instance = wgpu::Instance::new(desc);
+    let adapter = pollster::block_on(instance.request_adapter(&Default::default())).map_err(|e| e.to_string())?;
+    let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor { required_limits: adapter.limits(), ..Default::default() }))
+        .map_err(|e| e.to_string())?;
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let target = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("perf"),
+        size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    let out = target.create_view(&Default::default());
+    let median = |v: &mut Vec<f64>| {
+        v.sort_by(f64::total_cmp);
+        let m = v.len() / 2;
+        if v.len() % 2 == 1 { v[m] } else { (v[m - 1] + v[m]) / 2.0 }
+    };
+    for view in views {
+        let Some((zoom, y)) = perf_view(view) else { return Err(format!("no view {view}")) };
+        let mut r = begin(&device, &queue, format, root, text, [w, h])?;
+        r.dpr = 2.0;
+        r.budget = forest::budget::PixelBudget::new(vec![f64::INFINITY], 0);
+        r.rates = RATES;
+        r.zoom = zoom;
+        r.home(0.0);
+        if let Some(y) = y {
+            r.cam[1] = y;
+        }
+        let mut time = 0.0;
+        let mut step = |r: &mut Renderer, dt: f64| {
+            time += dt;
+            r.frame(&device, &queue, &out, [w, h], time);
+        };
+        step(&mut r, 0.0);
+        step(&mut r, 30.0);
+        for _ in 0..5 {
+            step(&mut r, DT);
+        }
+        let wait = || device.poll(wgpu::PollType::wait_indefinitely()).map(|_| ()).map_err(|e| e.to_string());
+        wait()?;
+        // the picture measured, beside the web's (its out folder's <n>-<view>-scene.jpg)
+        if let Some(dir) = out_dir {
+            let px = read_back(&device, &queue, &target, 4)?;
+            let img = image::RgbaImage::from_raw(w, h, px).ok_or("readback size")?;
+            image::DynamicImage::ImageRgba8(img).to_rgb8().save(format!("{dir}/{view}.png")).map_err(|e| e.to_string())?;
+        }
+        let ids: Vec<String> = r.layer_ids().into_iter().map(String::from).chain(["canopy".to_string()]).collect();
+        let mut measure = |r: &mut Renderer, skip: Option<&str>| -> Result<f64, String> {
+            r.hidden = match skip {
+                Some("*") => ids.iter().cloned().collect(),
+                s => s.into_iter().map(String::from).collect(),
+            };
+            for _ in 0..2 {
+                step(r, DT);
+            }
+            wait()?;
+            let t = Instant::now();
+            for _ in 0..frames {
+                step(r, DT);
+            }
+            wait()?;
+            r.hidden.clear();
+            Ok(t.elapsed().as_secs_f64() * 1000.0 / frames as f64)
+        };
+        let mut bases = vec![];
+        let mut saved: Vec<Vec<f64>> = vec![vec![]; ids.len()];
+        let mut floor = vec![];
+        for _ in 0..rounds {
+            floor.push(measure(&mut r, Some("*"))?);
+            let mut before = measure(&mut r, None)?;
+            bases.push(before);
+            for (c, chunk) in ids.chunks(3).enumerate() {
+                let ms: Vec<f64> = chunk.iter().map(|id| measure(&mut r, Some(id))).collect::<Result<_, _>>()?;
+                let after = measure(&mut r, None)?;
+                bases.push(after);
+                for (k, m) in ms.iter().enumerate() {
+                    saved[c * 3 + k].push(before + (after - before) * (k + 1) as f64 / (chunk.len() + 1) as f64 - m);
+                }
+                before = after;
+            }
+        }
+        let scene = r.scene_size([w, h]);
+        println!("{text} · {view}: {:.2} ms a frame (scene {}×{}); every layer left out {:.2} (post, clears)", median(&mut bases), scene[0], scene[1], median(&mut floor));
+        let mut rows: Vec<(String, f64)> = ids.iter().cloned().zip(saved.iter_mut().map(median)).collect();
+        rows.sort_by(|a, b| b.1.total_cmp(&a.1));
+        for (id, ms) in rows {
+            println!("  {id:<10} {ms:6.2}");
+        }
+    }
+    Ok(())
+}
+
 /// the value after flag `name`, taken out of `args`
 fn flag(args: &mut Vec<String>, name: &str) -> Option<String> {
     let i = args.iter().position(|a| a == name)?;
@@ -390,6 +511,17 @@ fn main() {
         play: flag(&mut args, "--play").and_then(|s| s.parse().ok()).unwrap_or(0.0),
         move_on: args.iter().position(|a| a == "--move-on").map(|i| args.remove(i)).is_some(),
     };
+    if let Some(views) = list(flag(&mut args, "--perf")) {
+        let rounds = flag(&mut args, "--rounds").and_then(|s| s.parse().ok()).unwrap_or(5);
+        let frames = flag(&mut args, "--frames").and_then(|s| s.parse().ok()).unwrap_or(20);
+        let out = flag(&mut args, "--out");
+        let text = if args.is_empty() { "summer".to_string() } else { args.join(" ") };
+        if let Err(e) = perf(&root, &text, &views, rounds, frames, out.as_deref()) {
+            eprintln!("forest: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
     if let Some(out) = flag(&mut args, "--shot") {
         let text = if args.is_empty() { "summer".to_string() } else { args.join(" ") };
         if let Err(e) = shot(&root, &text, &out, &opts) {
