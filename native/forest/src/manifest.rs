@@ -41,6 +41,9 @@ pub struct Texture {
 pub struct Manifest {
     pub atlases: HashMap<String, Page>,
     pub frames: HashMap<String, Frame>,
+    /// the frames of a life, in order (a mushroom's grow and decay)
+    #[serde(default)]
+    pub sequences: HashMap<String, Vec<String>>,
     pub textures: HashMap<String, Texture>,
 }
 

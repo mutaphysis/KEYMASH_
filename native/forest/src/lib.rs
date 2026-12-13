@@ -18,5 +18,6 @@ pub mod rng;
 pub mod roots;
 pub mod space;
 pub mod trees;
+pub mod undergrowth;
 pub mod wind;
 pub mod world;

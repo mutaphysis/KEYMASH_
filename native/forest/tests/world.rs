@@ -128,6 +128,22 @@ fn world_matches_ts() {
         for (i, (a, b)) in w.hyphae.rises.iter().zip(rises).enumerate() {
             close_all(&[a.x, a.birth], &Value::from(vec![b["x"].clone(), b["birth"].clone()]), &format!("{u:?} rise {i}"));
         }
+        // what grows out of the moss, and how the story ends
+        let plants: Vec<forest::undergrowth::Plant> = serde_json::from_value(c["plants"].clone()).unwrap();
+        assert_eq!(w.plants.len(), plants.len(), "{u:?} plants");
+        for (i, (a, b)) in w.plants.iter().zip(&plants).enumerate() {
+            assert_eq!((&a.frame, a.hill, a.flip, a.summer), (&b.frame, b.hill, b.flip, b.summer), "{u:?} plant {i}");
+            let v = |p: &forest::undergrowth::Plant| vec![p.x, p.scale, p.tilt, p.sway, p.phase, p.turns];
+            close_all(&v(a), &Value::from(v(b)), &format!("{u:?} plant {i}"));
+        }
+        let shrooms: Vec<forest::undergrowth::Shroom> = serde_json::from_value(c["shrooms"].clone()).unwrap();
+        assert_eq!(w.shrooms.len(), shrooms.len(), "{u:?} shrooms");
+        for (i, (a, b)) in w.shrooms.iter().zip(&shrooms).enumerate() {
+            assert_eq!((a.kind, a.rise, a.flip), (b.kind, b.rise, b.flip), "{u:?} shroom {i}");
+            let v = |m: &forest::undergrowth::Shroom| vec![m.x, m.scale, m.deep, m.delay, m.hold, m.seed];
+            close_all(&v(a), &Value::from(v(b)), &format!("{u:?} shroom {i}"));
+        }
+        close(w.finale, &c["finale"], &format!("{u:?} finale"));
         let crown: Crown = serde_json::from_value(c["crown"].clone()).unwrap();
         assert_eq!(w.crown.pieces.len(), crown.pieces.len(), "{u:?} pieces");
         for (i, (a, b)) in w.crown.pieces.iter().zip(&crown.pieces).enumerate() {

@@ -28,6 +28,7 @@ use crate::ground::TREE_SINK;
 use crate::manifest::Manifest;
 use crate::hyphae::{read_hyphae, Hyphae};
 use crate::roots::{read_roots, Root};
+use crate::undergrowth::{read_plants, read_shrooms, Plant, Shroom};
 use crate::space::{Soil, Surface, SurfaceKind};
 use crate::trees::{TREE_SCALE, TRUNK_FRAMES};
 use crate::ground::{read_terrain, Terrain, WORLD};
@@ -48,6 +49,10 @@ pub struct World {
     pub buried: Vec<Buried>,
     pub roots: Vec<Root>,
     pub hyphae: Hyphae,
+    pub plants: Vec<Plant>,
+    pub shrooms: Vec<Shroom>,
+    /// how the camera's story ends this forest (story.ts FINALES), 0 … 1
+    pub finale: f64,
     /// the readers' claims (world.ts keeps them in its World, the ground doesn't carry them)
     pub soil: Soil,
     pub surface: Surface,
@@ -129,6 +134,7 @@ pub fn read_world_units(units: &[u16]) -> World {
     // the back row's fresh trunks from a stream of their own, so the rows in front read as they did without them
     let fresh = fresh_trunks(&mut stream(seed, "far.fresh", 0), &trees);
     let far = read_far(&mut stream(seed, "far", 0), &trees, WORLD.x0, WORLD.x1, |k| read_terrain(&mut stream(seed, "terrain", k)), &fresh);
+    let plants = read_plants(&mut stream(seed, "plants", 0), &trees, &terrain, &mut surface, WORLD.x0, WORLD.x1);
     let climate = read_climate(&words, stream(seed, "climate", 0).next(), crown.season);
     // the one place weather and words may move the season the crown drew: the crown turns to it
     if climate.season != crown.season {
@@ -139,5 +145,7 @@ pub fn read_world_units(units: &[u16]) -> World {
     let buried = read_buried(m, &mut stream(seed, "buried", 0), terrain.bands, WORLD.x0, WORLD.x1, &mut soil);
     let roots = read_roots(&mut stream(seed, "roots", 0), &trees, &mut soil);
     let hyphae = read_hyphae(&mut stream(seed, "hyphae", 0), &trees, &roots, &mut soil, WORLD.x0, WORLD.x1);
-    World { words, terrain, trees, crown, flecks, far, climate, buried, roots, hyphae, soil, surface }
+    let shrooms = read_shrooms(m, &mut stream(seed, "mushrooms", 0), &hyphae.rises, climate.season, &mut surface, WORLD.x0, WORLD.x1);
+    let finale = stream(seed, "finale", 0).next();
+    World { words, terrain, trees, crown, flecks, far, climate, buried, roots, hyphae, plants, shrooms, finale, soil, surface }
 }
