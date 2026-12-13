@@ -1,0 +1,11 @@
+[package]
+name = "forest-sound"
+version = "0.1.0"
+edition = "2021"
+
+# MYCELIUM_'s sound (src/modes/mycelium/sound/) on web-audio-api-rs: the piano playing the composer, the wind, the
+# rain, the crickets, eased once a frame toward what the forest is (forest::mood).
+[dependencies]
+forest = { path = "../forest" }
+web-audio-api = "1.8"
+serde_json = { workspace = true }

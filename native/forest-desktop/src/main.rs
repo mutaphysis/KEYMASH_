@@ -3,7 +3,9 @@
 //! climate runs on as on the web (a day in five minutes, spells of weather). `--shade map.png` beside `--shot` writes
 //! the canopy's shade map too; `--bench n` draws n frames at 1920×1080 first and says how long each took (red: sky light left, green: what shows; its rows bottom-up, as WebGL's).
 //! The director moves the camera along the slice's story and on to the next slice; a drag or the wheel takes the camera
-//! (the hand's until the next slice), Space moves on at once.
+//! (the hand's until the next slice), Space moves on at once. The forest's sound plays (m mutes it): the piano (the
+//! Salamander Grand Piano, CC-BY 3.0, src/modes/mycelium/sound/piano/CREDITS.md), the wind, the rain, the crickets;
+//! `--mute` starts it muted.
 //! `--shot out.png [text]` draws one frame
 //! headless (1280 × 720) into a PNG and exits: for checking a change without a window; `--cam x,y,halfW,halfH` sets its
 //! camera (the web's uCam, to compare with a frame of the web), `--at seconds` steps the climate that long first, `--age seconds` how long the slice has grown (the net); `--hide a,b` leaves layers out by
@@ -19,6 +21,7 @@ use forest::climate::{pass_year, set_clock, step_climate, CLIMATE_RATES, RATES};
 use forest::director::{Director, Stage};
 use forest::render::{Renderer, PICTURES, VIEW_H};
 use forest::world::read_world;
+use forest_sound::{Engine, ForestSound};
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
@@ -33,6 +36,9 @@ struct Gpu {
     config: wgpu::SurfaceConfiguration,
     renderer: Renderer,
     director: Director,
+    /// the sound: its engine (the output) and the forest's voices
+    engine: Engine,
+    sound: ForestSound,
     last: Instant,
     /// the run's clock: seconds, a long stall counted short
     clock: f64,
@@ -46,6 +52,8 @@ struct Gpu {
 
 struct App {
     text: String,
+    /// start with the sound muted (m turns it on)
+    mute: bool,
     root: PathBuf,
     gpu: Option<Gpu>,
 }
@@ -92,7 +100,13 @@ impl App {
         renderer.report_unset();
         renderer.dpr = window.scale_factor();
         let director = Director::new(&self.text, false);
-        Ok(Gpu { window, surface, device, queue, config, renderer, director, last: Instant::now(), clock: 0.0, cursor: (0.0, 0.0), dragging: false, frames: 0, pace: Instant::now() })
+        let mut engine = Engine::new(None);
+        if self.mute {
+            engine.set_muted(true);
+        }
+        let mut sound = ForestSound::new(&engine, self.root.join("../src/modes/mycelium/sound/piano"));
+        sound.start(false);
+        Ok(Gpu { window, surface, device, queue, config, renderer, director, engine, sound, last: Instant::now(), clock: 0.0, cursor: (0.0, 0.0), dragging: false, frames: 0, pace: Instant::now() })
     }
 }
 
@@ -169,6 +183,10 @@ impl ApplicationHandler for App {
                             Key::Character(",") => set_clock(&mut r.now, Some(day - 1.0 / 24.0), None),
                             Key::Character("y") => pass_year(&mut r.now, 1.0),
                             Key::Named(NamedKey::Space) => g.director.move_on(),
+                            Key::Character("m") => {
+                                let m = !g.engine.muted();
+                                g.engine.set_muted(m);
+                            }
                             Key::Named(NamedKey::Escape) => event_loop.exit(),
                             _ => {}
                         }
@@ -196,6 +214,7 @@ impl ApplicationHandler for App {
                 g.clock += dt;
                 let size = [g.config.width, g.config.height];
                 g.director.frame(&mut Stage { r: &mut g.renderer, device: &g.device, queue: &g.queue }, dt);
+                g.sound.listen(&mut g.renderer, &g.director, dt, g.engine.muted());
                 g.renderer.frame(&g.device, &g.queue, &view, size, g.clock);
                 g.queue.present(frame);
                 g.frames += 1;
@@ -378,9 +397,10 @@ fn main() {
         }
         return;
     }
+    let mute = args.iter().position(|a| a == "--mute").map(|i| args.remove(i)).is_some();
     let text = args.join(" ");
     let text = if text.is_empty() { "summer".to_string() } else { text };
     let event_loop = EventLoop::new().expect("event loop");
-    let mut app = App { text, root, gpu: None };
+    let mut app = App { text, mute, root, gpu: None };
     event_loop.run_app(&mut app).expect("run");
 }

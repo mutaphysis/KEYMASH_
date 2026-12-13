@@ -5,6 +5,7 @@ edition = "2021"
 
 [dependencies]
 forest = { path = "../forest" }
+forest-sound = { path = "../forest-sound" }
 wgpu = { workspace = true }
 serde_json = { workspace = true }
 winit = "0.30"

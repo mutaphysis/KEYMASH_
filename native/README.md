@@ -6,7 +6,9 @@ floor, the far woods, the trunks and canopy, the plants and mushrooms, the roots
 sun shafts, rain, snow (falling and lying), fireflies, falling leaves and post, drawn by the web's own shaders, in the
 text's climate (season, time of day, weather), which runs on as on the web; the camera following each slice's story,
 and the journeys on to the next slice or an edited text's forest (director.ts); the scene sized by the pixel budget
-(a pixel per point at most, fewer as frames come slowly). Not yet: the sound.
+(a pixel per point at most, fewer as frames come slowly). And its sound (`forest-sound`, web-audio-api-rs): the composer's piano on the Salamander's samples (CC-BY 3.0,
+src/modes/mycelium/sound/piano/CREDITS.md), the wind, the rain, the crickets; `cargo run -r -p forest-sound --example
+levels -- 10 summer` measures what comes out, with no speakers.
 
 ```sh
 cd native
