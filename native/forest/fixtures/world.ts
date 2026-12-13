@@ -13,6 +13,9 @@ import type { WindUniforms } from '../../../src/modes/mycelium/wind';
 import { readWords } from '../../../src/modes/mycelium/lexicon';
 import { BURIED, FAR, FINALE, FLECKS, HYPHAE, MUSHROOMS, PLANTS, ROOTS, partOf } from '../../../src/modes/mycelium/world';
 import { heightAt } from '../../../src/modes/mycelium/ground';
+import { Ribbons } from '../../../src/modes/mycelium/ribbon';
+import { HYPHA_STRIDE, HYPHAE_POINTS, HYPHAE_STRANDS } from '../../../src/modes/mycelium/hyphae';
+import { ROOT_LINES, ROOT_POINTS, ROOT_STRIDE } from '../../../src/modes/mycelium/roots';
 
 const TEXTS = [
   '',
@@ -77,6 +80,22 @@ const { TrunkKind } = await import('../../../src/modes/mycelium/layers/trunks');
 const { FarLayer } = await import('../../../src/modes/mycelium/layers/far');
 
 const grounds = TEXTS.map((t) => readGround(t));
+/** the roots' and the net's ribbons as layers/roots.ts and layers/hyphae.ts build them: every SAMPLE-th float and index */
+function ribbons(g: ReturnType<typeof readGround>) {
+  const roots = new Ribbons(ROOT_POINTS, ROOT_LINES, { extra: ROOT_STRIDE - 3, caps: true });
+  for (const root of partOf(g, ROOTS))
+    if (roots.add(g, root.pts, 0, root.pts.length / ROOT_STRIDE, { widen: 3, pad: 4 }, undefined, root.along0) < 0) break;
+  const net = partOf(g, HYPHAE);
+  const hyphae = new Ribbons(HYPHAE_POINTS, HYPHAE_STRANDS, { extra: HYPHA_STRIDE - 3, caps: true });
+  for (const [first, count] of net.strands) if (hyphae.add(g, net.pts, first, count, { widen: 1, pad: 7 }) < 0) break;
+  const of = (r: Ribbons) => ({
+    verts: r.vertexCount,
+    tris: r.triCount,
+    v: Array.from(r.verts.subarray(0, r.vertexCount * r.stride).filter((_, i) => i % SAMPLE === 0)),
+    t: Array.from(r.tris.subarray(0, r.triCount).filter((_, i) => i % 7 === 0)),
+  });
+  return { roots: of(roots), hyphae: of(hyphae) };
+}
 function trunkVerts(g: ReturnType<typeof readGround>): number[] {
   const layer = new TrunkKind().slice();
   layer.build(g, null);
@@ -116,6 +135,7 @@ const out = TEXTS.map((text, k) => {
     trunkVerts: trunkVerts(g),
     far: far(g),
     buried: partOf(g, BURIED),
+    ribbons: ribbons(g),
     plants: partOf(g, PLANTS),
     shrooms: partOf(g, MUSHROOMS),
     finale: partOf(g, FINALE),

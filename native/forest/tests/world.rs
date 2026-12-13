@@ -128,6 +128,30 @@ fn world_matches_ts() {
         for (i, (a, b)) in w.hyphae.rises.iter().zip(rises).enumerate() {
             close_all(&[a.x, a.birth], &Value::from(vec![b["x"].clone(), b["birth"].clone()]), &format!("{u:?} rise {i}"));
         }
+        // the roots' and the net's ribbons, as their layers build them
+        let mut roots = forest::ribbon::Ribbons::new(forest::roots::ROOT_POINTS, forest::roots::ROOT_LINES, forest::roots::ROOT_STRIDE - 3, true);
+        for root in &w.roots {
+            let n = root.pts.len() / forest::roots::ROOT_STRIDE;
+            if roots.add(&w.terrain, &root.pts, 0, n, forest::ribbon::Reach { widen: 3.0, pad: 4.0 }, root.along0).is_none() {
+                break;
+            }
+        }
+        let mut net = forest::ribbon::Ribbons::new(forest::hyphae::HYPHAE_POINTS, forest::hyphae::HYPHAE_STRANDS, forest::hyphae::HYPHA_STRIDE - 3, true);
+        for &(first, count) in &w.hyphae.strands {
+            if net.add(&w.terrain, &w.hyphae.pts, first, count, forest::ribbon::Reach { widen: 1.0, pad: 7.0 }, 0.0).is_none() {
+                break;
+            }
+        }
+        for (name, r) in [("roots", &roots), ("hyphae", &net)] {
+            let want = &c["ribbons"][name];
+            assert_eq!(r.vertex_count as u64, want["verts"].as_u64().unwrap(), "{u:?} {name} ribbon vertices");
+            assert_eq!(r.tri_count as u64, want["tris"].as_u64().unwrap(), "{u:?} {name} ribbon indices");
+            let v: Vec<f64> = r.verts[..r.vertex_count * r.stride].iter().step_by(k).map(|&v| v as f64).collect();
+            close_all(&v, &want["v"], &format!("{u:?} {name} ribbon verts"));
+            let t: Vec<u64> = r.tris[..r.tri_count].iter().step_by(7).map(|&i| i as u64).collect();
+            let wt: Vec<u64> = serde_json::from_value(want["t"].clone()).unwrap();
+            assert_eq!(t, wt, "{u:?} {name} ribbon tris");
+        }
         // what grows out of the moss, and how the story ends
         let plants: Vec<forest::undergrowth::Plant> = serde_json::from_value(c["plants"].clone()).unwrap();
         assert_eq!(w.plants.len(), plants.len(), "{u:?} plants");

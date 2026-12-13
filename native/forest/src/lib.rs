@@ -14,6 +14,7 @@ pub mod lexicon;
 pub mod manifest;
 pub mod render;
 pub mod ground;
+pub mod ribbon;
 pub mod rng;
 pub mod roots;
 pub mod space;
