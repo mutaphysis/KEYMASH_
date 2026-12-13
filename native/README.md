@@ -1,9 +1,11 @@
 # MYCELIUM_ in Rust
 
 The forest moving from TypeScript + WebGL2 to Rust + wgpu: one codebase for the desktop (quick runs), the Apple TV
-(Metal) and later the web again (wasm + WebGPU). So far: the sky, the mossy hill, the forest floor (terrain, the
-moss-and-soil strip, the soil horizons), the far woods, the trunks, the canopy and post, drawn by the web's own shaders, in the text's climate (season, time of day, weather), which runs on
-as on the web.
+(Metal) and later the web again (wasm + WebGPU). So far the whole forest of one slice: the sky, the mossy hill, the
+floor, the far woods, the trunks and canopy, the plants and mushrooms, the roots, the mycelium, the buried things, fog,
+sun shafts, rain, snow (falling and lying), fireflies, falling leaves and post, drawn by the web's own shaders, in the
+text's climate (season, time of day, weather), which runs on as on the web. Not yet: journeys between forests
+(story.ts, director.ts), the pixel budget, the sound.
 
 ```sh
 cd native
@@ -11,7 +13,8 @@ cargo run -p shaders                                   # the web's GLSL → WGSL
 cargo run -p forest-desktop -- night winter            # a window; drag or arrows pan, wheel or + - zoom, . , an hour, y a season;
                                                        # its ms a frame every 2 s
 cargo run -r -p forest-desktop -- --bench 60 --cam 0,1300,1400,790 --shot f.png  # GPU time a frame at 1920×1080
-cargo run -p forest-desktop -- --shot out.png summer   # one frame headless into a PNG (--cam x,y,halfW,halfH, --at s)
+cargo run -p forest-desktop -- --shot out.png summer   # one frame headless into a PNG (--cam x,y,halfW,halfH, --at s,
+                                                       # --age s: the slice's clock; --hide a,b / --only a,b: layers by the web's ids)
 cargo test -p forest                                   # the port reads what the TS readers read
 bun compare.ts summer                                  # the web's frame beside the port's (dev server running)
 ```
@@ -32,7 +35,8 @@ Needs Rust (rustup), and for the shaders bun, glslang and spirv-opt (`brew insta
   and validated, its block's offsets held to the reflection's.
 - `forest` — the readers, ported line by line so the same text gives the same forest (`rng`, `world` streams,
   `ground`, the floor's mesh in `floor`, `lexicon`'s words, `trees`, `crown` and its flecks, `climate` with its
-  simulation and air, `wind`); `assets` (pictures by the web's keys, measured as picture.ts does); `layers`, one module
+  simulation and air, `wind`, `roots`, `hyphae`, `buried`, `undergrowth`'s plants and mushrooms, `ribbon`'s meshes; and
+  what runs on: `glints`, `fall`'s leaves); `assets` (pictures by the web's keys, measured as picture.ts does); `layers`, one module
   per layers/*.ts (`Lit`: a lit program and its WEATHER twin; `canopy`: slice.ts's crowns, painter's order and depth
   slots, a slot's depth set as the viewport's, WebGL's depthRange); `gpu` (a program's uniforms set by name, as `src/engine/gl.ts` does; pictures
   premultiplied and mipmapped as the web uploads them); `render`.
@@ -42,10 +46,13 @@ Needs Rust (rustup), and for the shaders bun, glslang and spirv-opt (`brew insta
 
 - `forest/fixtures/terrain.ts` writes what the TS readers read for a few texts (one with a lone surrogate and a NUL);
   `tests/terrain.rs` compares; the hill's mesh too. `world.ts` also writes the trunks' meshes. Run it again when a reader changes.
-- `forest/fixtures/world.ts` does the same for the words, trees, crown, flecks and climate of ten texts, and five
+- `forest/fixtures/world.ts` does the same for the words, trees, crown, flecks, climate, roots, the net, plants,
+  mushrooms and the ribbons' meshes of ten texts, and five
   minutes of the climate stepping (spells of weather, an edit halfway) with the air and light it gives; `tests/world.rs`.
 - `compare.ts` draws a web frame at a camera, the player frozen, the layers the port lacks hidden, and the port's
-  beside it (`target/compare/compare.png`).
+  beside it (`target/compare/compare.png`); `--cam`, `--age` and `--only` reach both sides. The web's climate is held
+  from before its start (its rates zeroed), so its sun and weather are the port's. What moves on the slice's clock
+  (rain, flakes, fireflies, leaves) stands where each side's clock left it.
 - `forest/fixtures/common.ts` dumps a web frame's shared uniforms (`bun native/forest/fixtures/common.ts summer`, the
   dev server running), to compare with. What the ground measures in its pictures (`meanColor`) differs by browser, by
   up to a fifth: the port follows headless Chromium's.
