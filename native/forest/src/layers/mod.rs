@@ -2,10 +2,9 @@
 //! the web's own programs. What they share: `Draw` (a program ready to draw), `Lit` (a lit program and its WEATHER
 //! twin), `Stock` (the textures every layer may read), and the frame's values (`Frame`).
 use std::collections::HashMap;
-use std::path::Path;
 
 use crate::assets::Assets;
-use crate::gpu::{self, Bindings, Program};
+use crate::gpu::{self, Bindings, Program, Shaders};
 
 pub mod buried;
 pub mod canopy;
@@ -94,7 +93,7 @@ impl Depth {
 pub struct Kit<'a> {
     pub device: &'a wgpu::Device,
     pub queue: &'a wgpu::Queue,
-    pub shaders: &'a Path,
+    pub shaders: &'a Shaders,
     pub assets: &'a Assets,
     pub stock: &'a Stock,
 }
@@ -316,7 +315,7 @@ impl Draw {
     /// `onto`: the output's format, for the draw onto it (post); None for one into the frame's targets
     pub fn new(
         device: &wgpu::Device,
-        shaders: &Path,
+        shaders: &Shaders,
         name: &str,
         onto: Option<wgpu::TextureFormat>,
         buffers: &[Option<wgpu::VertexBufferLayout>],
@@ -330,7 +329,7 @@ impl Draw {
     #[allow(clippy::too_many_arguments)]
     pub fn with_format(
         device: &wgpu::Device,
-        shaders: &Path,
+        shaders: &Shaders,
         name: &str,
         format: wgpu::TextureFormat,
         target: bool,
@@ -338,8 +337,8 @@ impl Draw {
         blend: Option<wgpu::BlendState>,
         depth: Depth,
     ) -> Result<Draw, String> {
-        let program = Program::load(device, shaders, name, &UNFILTERABLE)?;
-        let pipe = program.pipeline(device, format, buffers, blend, target, depth.state());
+        let program = shaders.program(device, name, &UNFILTERABLE)?;
+        let pipe = shaders.pipeline(device, &program, format, buffers, blend, target, depth.state());
         let bind = program.bindings(device);
         Ok(Draw { program, pipe, bind, group: None })
     }

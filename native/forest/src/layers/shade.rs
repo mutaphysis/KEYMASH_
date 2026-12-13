@@ -125,7 +125,7 @@ pub struct Shade {
 
 impl Shade {
     /// `target`: the map (Stock::shade); the trunks' meshes, the canopy and the forest's order give the tiles
-    pub fn new(device: &wgpu::Device, shaders: &std::path::Path, target: wgpu::TextureView, canopy: &Canopy, trunks: &[f32], order: &[Step]) -> Result<Shade, String> {
+    pub fn new(device: &wgpu::Device, shaders: &crate::gpu::Shaders, target: wgpu::TextureView, canopy: &Canopy, trunks: &[f32], order: &[Step]) -> Result<Shade, String> {
         let draw = Draw::with_format(device, shaders, "shade", FORMAT, true, &[], None, Depth::None)?;
         let uses = (0..TILES).map(|_| draw.fork(device, &Default::default())).collect();
         let n = canopy.count as f64;

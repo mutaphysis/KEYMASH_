@@ -8,7 +8,6 @@
 //! compare depths, the one drawn later lies over the one before. While a journey splits it, its background (the sky
 //! and the far woods, through the camera as it is) and its forest (the rest, through its view) are drawn apart.
 use std::collections::HashMap;
-use std::path::Path;
 use std::sync::Arc;
 
 use crate::assets::Assets;
@@ -16,6 +15,7 @@ use crate::climate::{self, ClimateNow};
 use crate::crown::{fleck_light, fleck_share, Flecks};
 use crate::far::FarRow;
 use crate::floor;
+use crate::gpu::Shaders;
 use crate::hyphae::coverage;
 use crate::layers::canopy::{forest_order, Canopy, Step};
 use crate::layers::shade::Shade;
@@ -130,7 +130,7 @@ pub struct Slice {
 impl Slice {
     /// slice `world` standing its far woods `rows` (its own, or those it takes over on a journey); every picture it
     /// stands loaded (pictures)
-    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, shaders: &Path, assets: &Assets, base: &Stock, world: Arc<World>, rows: Vec<FarRow>) -> Result<Slice, String> {
+    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, shaders: &Shaders, assets: &Assets, base: &Stock, world: Arc<World>, rows: Vec<FarRow>) -> Result<Slice, String> {
         let w = &*world;
         let terrain = &w.terrain;
         let mut common = Common::new();

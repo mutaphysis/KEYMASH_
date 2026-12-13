@@ -121,10 +121,10 @@ impl Leaves {
             let (sk, fk) = (format!("canopy-{k}"), format!("leaf-{i}"));
             l.strip.push(a.texture(device, queue, &[&sk]).create_view(&Default::default()));
             l.fill.push(a.texture(device, queue, &[&fk]).create_view(&Default::default()));
-            let solid = solid_rows(a.get(&sk));
-            let top = mean_color(a.get(&sk), 0.0, 0.8 * solid);
+            let solid = solid_rows(&a.get(&sk));
+            let top = mean_color(&a.get(&sk), 0.0, 0.8 * solid);
             l.solid[i] = solid;
-            l.gain[i] = gain(top, &[mean_color(a.get(&fk), 0.0, 1.0)], 0.6, 1.6);
+            l.gain[i] = gain(top, &[mean_color(&a.get(&fk), 0.0, 1.0)], 0.6, 1.6);
             l.luma[i] = 0.299 * top[0] + 0.587 * top[1] + 0.114 * top[2];
             let (s, f) = (a.manifest.texture(&sk), a.manifest.texture(&fk));
             l.size[i] = [s.w * s.s.unwrap_or(1.0) * LEAF_SCALE, s.h * s.s.unwrap_or(1.0) * LEAF_SCALE];

@@ -34,11 +34,11 @@ fn bend_grid() -> ([i32; 2], u32, u32) {
 /// where it meets the soil, the soil's gain to match it, the moss carpets' tile; and the floor's own values
 pub fn common(assets: &Assets, terrain: &Terrain, c: &mut Common) {
     let ground = assets.get("ground");
-    let earth = mean_color(ground, FADE[0], 1.0);
+    let earth = mean_color(&ground, FADE[0], 1.0);
     let mut put = |k: &'static str, v: Vec<f64>| {
         c.insert(k, v);
     };
-    put("uSoilGain", gain(earth, &[mean_color(assets.get("soil-3"), 0.0, 1.0)], 0.6, 1.6).to_vec());
+    put("uSoilGain", gain(earth, &[mean_color(&assets.get("soil-3"), 0.0, 1.0)], 0.6, 1.6).to_vec());
     put("uEarth", earth.to_vec());
     put("uMossTile", vec![assets.get("moss-0").width() as f64 * STRIP_TILE / ground.width() as f64]);
     put("uCellSeed", vec![0.0]);

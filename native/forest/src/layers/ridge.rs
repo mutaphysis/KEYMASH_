@@ -69,8 +69,8 @@ impl Ridge {
         let strip_h = strip_h(kit.assets);
         // the moss carpets' colour matched to the band's moss (rows 15–34 % of the picture: under the tufts, above
         // the stones)
-        let carpets: Vec<_> = MOSSES.iter().map(|m| mean_color(kit.assets.get(m), 0.0, 1.0)).collect();
-        let moss_gain = gain(mean_color(pic, 0.15, 0.34), &carpets, 0.5, 1.5);
+        let carpets: Vec<_> = MOSSES.iter().map(|m| mean_color(&kit.assets.get(m), 0.0, 1.0)).collect();
+        let moss_gain = gain(mean_color(&pic, 0.15, 0.34), &carpets, 0.5, 1.5);
         let strip = kit.assets.texture(device, queue, &["ground-c"]).create_view(&Default::default());
         let mut textures = kit.stock.textures();
         textures.insert("uStrip", (&strip, &kit.stock.clamp));

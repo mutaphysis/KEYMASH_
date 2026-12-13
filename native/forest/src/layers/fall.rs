@@ -70,7 +70,7 @@ impl FallLayer {
         let page = &m.atlases[ATLAS];
         let img = a.get(&page.file);
         let names: Vec<[&str; 2]> = FALL_FRAMES.iter().map(|k| [k[0], k[k.len() - 1]]).chain([[SEED_FRAME, SEED_FRAME]]).collect();
-        let sprites: Vec<[(Sprite, f64); 2]> = names.iter().map(|n| n.map(|id| (m.frame(id).clone(), sprite_luma(img, m.frame(id))))).collect();
+        let sprites: Vec<[(Sprite, f64); 2]> = names.iter().map(|n| n.map(|id| (m.frame(id).clone(), sprite_luma(&img, m.frame(id))))).collect();
         let places = place_pieces(m, terrain, trees, pieces);
         let spawns: Vec<Spawn> = pieces
             .iter()

@@ -5,13 +5,14 @@
 //! then every slice's forest, one with an opacity into a target of its own laid over the picture with it; and the
 //! weather the forests shown no longer carry over everything. What the director asks of the forest is here too.
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use crate::assets::Assets;
 use crate::budget::{PixelBudget, LADDER};
 use crate::climate::{self, Climate, ClimateNow, ClimateRates, CLIMATE_RATES};
 use crate::far::{ahead, front_of, onward, settled, FarRow, FAR_FRONT};
+use crate::gpu::Shaders;
 use crate::ground::WORLD;
 use crate::layers::{self, Depth, Draw, Stock, Use, DEPTH, MOSSES, SCENE};
 use crate::slice::{self, Part, Slice};
@@ -85,8 +86,10 @@ struct Coming {
 }
 
 pub struct Renderer {
-    shaders: PathBuf,
+    shaders: Arc<Shaders>,
     pub assets: Assets,
+    /// the pictures every slice stands (PICTURES and what the renderer loads with them): never pruned
+    fixed: HashSet<String>,
     /// the pictures every slice shares
     base: Stock,
     post: Draw,
@@ -125,18 +128,21 @@ pub struct Renderer {
 
 impl Renderer {
     /// `assets`: PICTURES loaded; `world`: the first slice, in its own climate settled; `size`: the output's
-    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, format: wgpu::TextureFormat, shaders: &Path, mut assets: Assets, world: Arc<World>, size: [u32; 2]) -> Result<Renderer, String> {
+    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, format: wgpu::TextureFormat, shaders: &Path, assets: Assets, world: Arc<World>, size: [u32; 2]) -> Result<Renderer, String> {
         for k in layers::buried::pictures(&assets.manifest).into_iter().chain(layers::growth::pictures(&assets.manifest)).chain(layers::canopy::pictures()) {
             assets.add(&k)?;
         }
+        let fixed = assets.keys();
         let base = Stock::new(device, queue, &assets);
-        let post = Draw::new(device, shaders, "post", Some(format), &[], None, Depth::None)?;
-        let fade = Draw::new(device, shaders, "fade", None, &[], Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING), Depth::None)?;
+        let shaders = Arc::new(Shaders::new(shaders));
+        let post = Draw::new(device, &shaders, "post", Some(format), &[], None, Depth::None)?;
+        let fade = Draw::new(device, &shaders, "fade", None, &[], Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING), Depth::None)?;
         let now = climate::settled(&world.climate);
         let text = world.climate;
         let mut r = Renderer {
-            shaders: shaders.into(),
+            shaders,
             assets,
+            fixed,
             base,
             post,
             fade,
@@ -365,6 +371,20 @@ impl Renderer {
         if self.current == Some(id) {
             self.current = self.slices.last().map(|(i, _)| *i);
         }
+        self.prune();
+    }
+
+    /// the pictures no slice stands any more go (a slice goes, or its far woods lose a row)
+    fn prune(&mut self) {
+        let mut keep = self.fixed.clone();
+        let mut stood = |world: &World, rows: &[FarRow]| keep.extend(slice::pictures(&self.assets, world, rows));
+        for (_, s) in &mut self.slices {
+            stood(&s.world.clone(), &s.far_rows());
+        }
+        if let Some(c) = &mut self.coming {
+            stood(&c.world.clone(), &c.slice.far_rows());
+        }
+        self.assets.prune(&keep);
     }
 
     /// what the next slice stands on: the forest in slice `id`'s front far row
@@ -397,6 +417,7 @@ impl Renderer {
         let Some(s) = self.slices.iter_mut().find(|(i, _)| *i == id).map(|(_, s)| s) else { return };
         let rows = settled(&s.far_rows());
         s.set_far(device, queue, &self.assets, rows);
+        self.prune();
     }
 
     // the frame

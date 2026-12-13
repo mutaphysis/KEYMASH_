@@ -41,9 +41,9 @@ Needs Rust (rustup), and for the shaders bun, glslang and spirv-opt (`brew insta
 - `forest` — the readers, ported line by line so the same text gives the same forest (`rng`, `world` streams,
   `ground`, the floor's mesh in `floor`, `lexicon`'s words, `trees`, `crown` and its flecks, `climate` with its
   simulation and air, `wind`, `roots`, `hyphae`, `buried`, `undergrowth`'s plants and mushrooms, `ribbon`'s meshes; and
-  what runs on: `glints`, `fall`'s leaves); `assets` (pictures by the web's keys, measured as picture.ts does); `layers`, one module
+  what runs on: `glints`, `fall`'s leaves); `assets` (pictures by the web's keys, measured as picture.ts does, each uploaded once and shared by the slices, gone once none stands it); `layers`, one module
   per layers/*.ts (`Lit`: a lit program and its WEATHER twin; `canopy`: slice.ts's crowns, painter's order and depth
-  slots, a slot's depth set as the viewport's, WebGL's depthRange); `gpu` (a program's uniforms set by name, as `src/engine/gl.ts` does; pictures
+  slots, a slot's depth set as the viewport's, WebGL's depthRange); `gpu` (a program's uniforms set by name, as `src/engine/gl.ts` does; programs and pipelines made once, in `Shaders`; pictures
   premultiplied and mipmapped as the web uploads them); `slice` (a forest's layers, canopy, shade map, clock, story and
   view: its background and its forest drawn apart while a journey moves it); `render` (the climate, the camera, the
   slices back to front, one fading drawn aside and laid over, the weather the shown forests no longer carry, post;

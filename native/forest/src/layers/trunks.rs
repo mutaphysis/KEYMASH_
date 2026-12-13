@@ -118,8 +118,8 @@ impl Trunks {
         let (device, queue, a) = (kit.device, kit.queue, kit.assets);
         let m = &a.manifest;
         // the moss climbing the foot matches the floor strip's moss (rows 15–50 %: under the tufts, above the soil)
-        let carpets: Vec<_> = MOSSES.iter().map(|k| mean_color(a.get(k), 0.0, 1.0)).collect();
-        let moss_gain = gain(mean_color(a.get("ground"), 0.15, 0.5), &carpets, 0.5, 1.5);
+        let carpets: Vec<_> = MOSSES.iter().map(|k| mean_color(&a.get(k), 0.0, 1.0)).collect();
+        let moss_gain = gain(mean_color(&a.get("ground"), 0.15, 0.5), &carpets, 0.5, 1.5);
         let attrs = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2];
         let layout = wgpu::VertexBufferLayout { array_stride: (TREE_STRIDE * 4) as u64, step_mode: wgpu::VertexStepMode::Vertex, attributes: &attrs };
         let blend = Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING);
@@ -156,7 +156,7 @@ impl Trunks {
 }
 
 /// the pictures every tree of `trees` needs, added to `assets`
-pub fn load(assets: &mut Assets, trees: &[Tree]) -> Result<(), String> {
+pub fn load(assets: &Assets, trees: &[Tree]) -> Result<(), String> {
     for t in trees {
         for k in pictures(&assets.manifest, t) {
             assets.add(&k)?;

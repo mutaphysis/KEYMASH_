@@ -2,7 +2,8 @@
 //! `shaders` tool (`<name>.vert.wgsl`, `.frag.wgsl`, `<name>.json`); uniforms are set by name, whichever stage's block
 //! holds them; a texture is bound by its GLSL name with the sampler beside it.
 use std::collections::{BTreeMap, HashMap};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use serde::Deserialize;
 
@@ -35,20 +36,64 @@ struct TextureRef {
     kind: String,
 }
 
+/// a program: its stages, what it reads and how; a clone is the same program (every slice draws with the one)
+#[derive(Clone)]
 pub struct Program {
     pub name: String,
     vs: wgpu::ShaderModule,
     fs: wgpu::ShaderModule,
     layout: wgpu::BindGroupLayout,
     pipeline_layout: wgpu::PipelineLayout,
-    refl: Reflection,
+    refl: Arc<Reflection>,
+}
+
+/// the shaders tool's folder, and the programs and pipelines made from it, each made once: every slice draws with
+/// the same ones, and making them anew (the WGSL parsed and checked, Metal compiling each pipeline) cost a new slice
+/// some 80 ms on an M-series Mac, more on an Apple TV
+pub struct Shaders {
+    pub dir: PathBuf,
+    programs: Mutex<HashMap<String, Program>>,
+    pipelines: Mutex<HashMap<String, wgpu::RenderPipeline>>,
+}
+
+impl Shaders {
+    pub fn new(dir: &Path) -> Shaders {
+        Shaders { dir: dir.into(), programs: Default::default(), pipelines: Default::default() }
+    }
+
+    /// program `name` (Program::load), made the first time it is asked for
+    pub fn program(&self, device: &wgpu::Device, name: &str, unfilterable: &[&str]) -> Result<Program, String> {
+        let mut programs = self.programs.lock().unwrap();
+        if let Some(p) = programs.get(name) {
+            return Ok(p.clone());
+        }
+        let p = Program::load(device, &self.dir, name, unfilterable)?;
+        programs.insert(name.into(), p.clone());
+        Ok(p)
+    }
+
+    /// `p`'s pipeline as Program::pipeline makes it, made the first time one so is asked for
+    pub fn pipeline(
+        &self,
+        device: &wgpu::Device,
+        p: &Program,
+        format: wgpu::TextureFormat,
+        buffers: &[Option<wgpu::VertexBufferLayout>],
+        blend: Option<wgpu::BlendState>,
+        target: bool,
+        depth_stencil: Option<wgpu::DepthStencilState>,
+    ) -> wgpu::RenderPipeline {
+        let key = format!("{} {format:?} {target} {blend:?} {depth_stencil:?} {buffers:?}", p.name);
+        let mut pipelines = self.pipelines.lock().unwrap();
+        pipelines.entry(key).or_insert_with(|| p.pipeline(device, format, buffers, blend, target, depth_stencil)).clone()
+    }
 }
 
 impl Program {
     /// `unfilterable`: textures of 32-bit floats (read with texelFetch), which most GPUs can't filter
     pub fn load(device: &wgpu::Device, dir: &Path, name: &str, unfilterable: &[&str]) -> Result<Program, String> {
         let read = |f: String| std::fs::read_to_string(dir.join(&f)).map_err(|e| format!("{f}: {e} (cargo run -p shaders)"));
-        let refl: Reflection = serde_json::from_str(&read(format!("{name}.json"))?).map_err(|e| e.to_string())?;
+        let refl: Arc<Reflection> = Arc::new(serde_json::from_str(&read(format!("{name}.json"))?).map_err(|e| e.to_string())?);
         let module = |stage: &str| -> Result<wgpu::ShaderModule, String> {
             let src = read(format!("{name}.{stage}.wgsl"))?;
             Ok(device.create_shader_module(wgpu::ShaderModuleDescriptor {
