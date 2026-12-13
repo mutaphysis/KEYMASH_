@@ -1,20 +1,22 @@
 # MYCELIUM_ in Rust
 
 The forest moving from TypeScript + WebGL2 to Rust + wgpu: one codebase for the desktop (quick runs), the Apple TV
-(Metal) and later the web again (wasm + WebGPU). So far the whole forest of one slice: the sky, the mossy hill, the
+(Metal) and later the web again (wasm + WebGPU). So far the whole forest: the sky, the mossy hill, the
 floor, the far woods, the trunks and canopy, the plants and mushrooms, the roots, the mycelium, the buried things, fog,
 sun shafts, rain, snow (falling and lying), fireflies, falling leaves and post, drawn by the web's own shaders, in the
-text's climate (season, time of day, weather), which runs on as on the web. Not yet: journeys between forests
-(story.ts, director.ts), the pixel budget, the sound.
+text's climate (season, time of day, weather), which runs on as on the web; the camera following each slice's story,
+and the journeys on to the next slice or an edited text's forest (director.ts). Not yet: the pixel budget, the sound.
 
 ```sh
 cd native
 cargo run -p shaders                                   # the web's GLSL → WGSL in target/shaders (run after a shader changes)
-cargo run -p forest-desktop -- night winter            # a window; drag or arrows pan, wheel or + - zoom, . , an hour, y a season;
-                                                       # its ms a frame every 2 s
+cargo run -p forest-desktop -- night winter            # a window; the director moves the camera and on; drag or arrows pan, wheel
+                                                       # or + - zoom (the hand's until the next slice), Space moves on, . , an hour,
+                                                       # y a season; its ms a frame, the shot and the slice every 2 s
 cargo run -r -p forest-desktop -- --bench 60 --cam 0,1300,1400,790 --shot f.png  # GPU time a frame at 1920×1080
 cargo run -p forest-desktop -- --shot out.png summer   # one frame headless into a PNG (--cam x,y,halfW,halfH, --at s,
-                                                       # --age s: the slice's clock; --hide a,b / --only a,b: layers by the web's ids)
+                                                       # --age s: the slice's clock; --hide a,b / --only a,b: layers by the web's ids;
+                                                       # --play s: the director runs that long first, --move-on: on at once)
 cargo test -p forest                                   # the port reads what the TS readers read
 bun compare.ts summer                                  # the web's frame beside the port's (dev server running)
 ```
@@ -39,7 +41,11 @@ Needs Rust (rustup), and for the shaders bun, glslang and spirv-opt (`brew insta
   what runs on: `glints`, `fall`'s leaves); `assets` (pictures by the web's keys, measured as picture.ts does); `layers`, one module
   per layers/*.ts (`Lit`: a lit program and its WEATHER twin; `canopy`: slice.ts's crowns, painter's order and depth
   slots, a slot's depth set as the viewport's, WebGL's depthRange); `gpu` (a program's uniforms set by name, as `src/engine/gl.ts` does; pictures
-  premultiplied and mipmapped as the web uploads them); `render`.
+  premultiplied and mipmapped as the web uploads them); `slice` (a forest's layers, canopy, shade map, clock, story and
+  view: its background and its forest drawn apart while a journey moves it); `render` (the climate, the camera, the
+  slices back to front, one fading drawn aside and laid over, the weather the shown forests no longer carry, post;
+  what the director asks of the forest); `story` (story.ts's shots); `director` (director.ts: growing, rising, flying,
+  landing; the next slice read on a thread while the net fills).
 - `forest-desktop` — winit + wgpu on Metal.
 
 ## Holding it to the web
@@ -48,7 +54,8 @@ Needs Rust (rustup), and for the shaders bun, glslang and spirv-opt (`brew insta
   `tests/terrain.rs` compares; the hill's mesh too. `world.ts` also writes the trunks' meshes. Run it again when a reader changes.
 - `forest/fixtures/world.ts` does the same for the words, trees, crown, flecks, climate, roots, the net, plants,
   mushrooms and the ribbons' meshes of ten texts, and five
-  minutes of the climate stepping (spells of weather, an edit halfway) with the air and light it gives; `tests/world.rs`.
+  minutes of the climate stepping (spells of weather, an edit halfway) with the air and light it gives, the story's
+  shots over 160 s, and slice 1 standing on slice 0's front far row; `tests/world.rs`.
 - `compare.ts` draws a web frame at a camera, the player frozen, the layers the port lacks hidden, and the port's
   beside it (`target/compare/compare.png`); `--cam`, `--age` and `--only` reach both sides. The web's climate is held
   from before its start (its rates zeroed), so its sun and weather are the port's. What moves on the slice's clock

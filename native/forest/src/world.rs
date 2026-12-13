@@ -38,7 +38,7 @@ use crate::trees::{all_trunks, read_trees, Tree};
 
 /// what a slice stands on when the forest flies on to it: the far woods' front row, its trees on its terrain. The
 /// text gives the rest
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Stand {
     pub trees: Vec<Tree>,
     pub terrain: Terrain,

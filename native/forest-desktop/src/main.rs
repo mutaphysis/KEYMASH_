@@ -2,19 +2,23 @@
 //! `cargo run -p shaders`). Drag with the mouse or the arrow keys to pan, the wheel (about the cursor) or + and - to zoom; . and , move the day an hour, y the year a season; the
 //! climate runs on as on the web (a day in five minutes, spells of weather). `--shade map.png` beside `--shot` writes
 //! the canopy's shade map too; `--bench n` draws n frames at 1920×1080 first and says how long each took (red: sky light left, green: what shows; its rows bottom-up, as WebGL's).
+//! The director moves the camera along the slice's story and on to the next slice; a drag or the wheel takes the camera
+//! (the hand's until the next slice), Space moves on at once.
 //! `--shot out.png [text]` draws one frame
 //! headless (1280 × 720) into a PNG and exits: for checking a change without a window; `--cam x,y,halfW,halfH` sets its
 //! camera (the web's uCam, to compare with a frame of the web), `--at seconds` steps the climate that long first, `--age seconds` how long the slice has grown (the net); `--hide a,b` leaves layers out by
-//! their web ids, `--only a,b` draws only those (the canopy always draws).
+//! their web ids, `--only a,b` draws only those (the canopy always draws); `--play seconds` lets the director run that
+//! long first, at 60 frames a second (journeys included), `--move-on` asking it to move on at once.
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use std::time::Instant;
 
-use forest::climate::{pass_year, set_clock, settled, step_climate, ClimateNow, CLIMATE_RATES};
 use forest::assets::Assets;
-use forest::render::{Renderer, PICTURES};
-use forest::world::{read_world, World};
+use forest::climate::{pass_year, set_clock, step_climate, CLIMATE_RATES, RATES};
+use forest::director::{Director, Stage};
+use forest::render::{Renderer, PICTURES, VIEW_H};
+use forest::world::read_world;
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
@@ -28,10 +32,10 @@ struct Gpu {
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
     renderer: Renderer,
-    world: World,
-    now: ClimateNow,
+    director: Director,
     last: Instant,
-    start: Instant,
+    /// the run's clock: seconds, a long stall counted short
+    clock: f64,
     /// where the cursor is, in physical pixels; whether a drag pans
     cursor: (f64, f64),
     dragging: bool,
@@ -46,11 +50,10 @@ struct App {
     gpu: Option<Gpu>,
 }
 
-/// the text's first slice of forest, its climate settled
-fn begin(text: &str) -> (World, ClimateNow) {
-    let world = read_world(text);
-    let now = settled(&world.climate);
-    (world, now)
+/// a renderer for `text`'s first slice of forest, its climate settled, drawing at `size`
+fn begin(device: &wgpu::Device, queue: &wgpu::Queue, format: wgpu::TextureFormat, root: &std::path::Path, text: &str, size: [u32; 2]) -> Result<Renderer, String> {
+    let assets = Assets::load(&root.join("../src/modes/mycelium/assets"), &PICTURES)?;
+    Renderer::new(device, queue, format, &root.join("target/shaders"), assets, Arc::new(read_world(text)), size)
 }
 
 impl App {
@@ -74,10 +77,7 @@ impl App {
         config.format = config.format.remove_srgb_suffix();
         surface.configure(&device, &config);
 
-        let (world, now) = begin(&self.text);
-        let mut pictures = Assets::load(&self.root.join("../src/modes/mycelium/assets"), &PICTURES)?;
-        let mut renderer = Renderer::new(&device, &queue, config.format, &self.root.join("target/shaders"), &mut pictures, &world)?;
-        renderer.cam[2] = renderer.cam[3] * size.width as f64 / size.height.max(1) as f64;
+        let mut renderer = begin(&device, &queue, config.format, &self.root, &self.text, [size.width.max(1), size.height.max(1)])?;
         renderer.frame(&device, &queue, &device.create_texture(&wgpu::TextureDescriptor {
             label: None,
             size: wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
@@ -88,9 +88,10 @@ impl App {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             view_formats: &[],
             texture_binding_view_dimension: None,
-        }).create_view(&Default::default()), [1, 1], &now, 0.0);
+        }).create_view(&Default::default()), [1, 1], 0.0);
         renderer.report_unset();
-        Ok(Gpu { window, surface, device, queue, config, renderer, now, last: Instant::now(), start: Instant::now(), world, cursor: (0.0, 0.0), dragging: false, frames: 0, pace: Instant::now() })
+        let director = Director::new(&self.text, false);
+        Ok(Gpu { window, surface, device, queue, config, renderer, director, last: Instant::now(), clock: 0.0, cursor: (0.0, 0.0), dragging: false, frames: 0, pace: Instant::now() })
     }
 }
 
@@ -119,7 +120,6 @@ impl ApplicationHandler for App {
                 g.config.width = size.width.max(1);
                 g.config.height = size.height.max(1);
                 g.surface.configure(&g.device, &g.config);
-                g.renderer.cam[2] = g.renderer.cam[3] * g.config.width as f64 / g.config.height as f64;
                 g.window.request_redraw();
             }
             WindowEvent::Occluded(false) => g.window.request_redraw(),
@@ -127,13 +127,10 @@ impl ApplicationHandler for App {
             WindowEvent::CursorMoved { position, .. } => {
                 let (dx, dy) = (position.x - g.cursor.0, position.y - g.cursor.1);
                 g.cursor = (position.x, position.y);
-                if g.dragging {
-                    // the world under the cursor stays under it: view units per pixel
-                    let cam = &mut g.renderer.cam;
-                    let k = 2.0 * cam[3] / g.config.height as f64;
-                    cam[0] -= dx * k;
-                    cam[1] += dy * k;
-                    g.window.request_redraw();
+                if g.dragging && !g.director.travelling() {
+                    // the world under the cursor stays under it
+                    g.renderer.pan(dx, dy);
+                    g.director.hand(&g.renderer);
                 }
             }
             WindowEvent::MouseWheel { delta, .. } => {
@@ -142,34 +139,40 @@ impl ApplicationHandler for App {
                     MouseScrollDelta::PixelDelta(p) => p.y / 50.0,
                 };
                 // about the cursor: the world point under it stays there
-                let f = 1.15f64.powf(-steps);
-                let cam = &mut g.renderer.cam;
-                let k = 2.0 * cam[3] / g.config.height as f64;
-                let (ox, oy) = (g.cursor.0 - g.config.width as f64 / 2.0, g.config.height as f64 / 2.0 - g.cursor.1);
-                cam[0] += ox * k * (1.0 - f);
-                cam[1] += oy * k * (1.0 - f);
-                cam[2] *= f;
-                cam[3] *= f;
-                g.window.request_redraw();
+                if !g.director.travelling() {
+                    g.renderer.zoom_at(1.15f64.powf(steps), g.cursor.0, g.cursor.1);
+                    g.director.hand(&g.renderer);
+                }
             }
             WindowEvent::KeyboardInput { event: KeyEvent { logical_key, state: ElementState::Pressed, .. }, .. } => {
-                let day = g.now.c.day;
-                let cam = &mut g.renderer.cam;
-                let step = cam[3] * 0.2;
+                let r = &mut g.renderer;
+                let day = r.now.c.day;
+                // a tenth of the view's height a press
+                let step = g.config.height as f64 * 0.1;
+                let (w, h) = (g.config.width as f64 / 2.0, g.config.height as f64 / 2.0);
+                let mut hand = true;
                 match logical_key.as_ref() {
-                    Key::Named(NamedKey::ArrowLeft) => cam[0] -= step,
-                    Key::Named(NamedKey::ArrowRight) => cam[0] += step,
-                    Key::Named(NamedKey::ArrowUp) => cam[1] += step,
-                    Key::Named(NamedKey::ArrowDown) => cam[1] -= step,
-                    Key::Character("+") | Key::Character("=") => (cam[2], cam[3]) = (cam[2] / 1.25, cam[3] / 1.25),
-                    Key::Character("-") => (cam[2], cam[3]) = (cam[2] * 1.25, cam[3] * 1.25),
-                    Key::Character(".") => set_clock(&mut g.now, Some(day + 1.0 / 24.0), None),
-                    Key::Character(",") => set_clock(&mut g.now, Some(day - 1.0 / 24.0), None),
-                    Key::Character("y") => pass_year(&mut g.now, 1.0),
-                    Key::Named(NamedKey::Escape) => event_loop.exit(),
-                    _ => {}
+                    Key::Named(NamedKey::ArrowLeft) => r.pan(step, 0.0),
+                    Key::Named(NamedKey::ArrowRight) => r.pan(-step, 0.0),
+                    Key::Named(NamedKey::ArrowUp) => r.pan(0.0, step),
+                    Key::Named(NamedKey::ArrowDown) => r.pan(0.0, -step),
+                    Key::Character("+") | Key::Character("=") => r.zoom_at(1.25, w, h),
+                    Key::Character("-") => r.zoom_at(0.8, w, h),
+                    other => {
+                        hand = false;
+                        match other {
+                            Key::Character(".") => set_clock(&mut r.now, Some(day + 1.0 / 24.0), None),
+                            Key::Character(",") => set_clock(&mut r.now, Some(day - 1.0 / 24.0), None),
+                            Key::Character("y") => pass_year(&mut r.now, 1.0),
+                            Key::Named(NamedKey::Space) => g.director.move_on(),
+                            Key::Named(NamedKey::Escape) => event_loop.exit(),
+                            _ => {}
+                        }
+                    }
                 }
-                g.window.request_redraw();
+                if hand && !g.director.travelling() {
+                    g.director.hand(&g.renderer);
+                }
             }
             WindowEvent::RedrawRequested => {
                 let frame = match g.surface.get_current_texture() {
@@ -186,14 +189,15 @@ impl ApplicationHandler for App {
                 // a long stall (the window dragged, the machine asleep) is not five minutes of weather at once
                 let dt = g.last.elapsed().as_secs_f64().min(0.25);
                 g.last = Instant::now();
-                step_climate(&mut g.now, &g.world.climate, dt, false, &CLIMATE_RATES, None);
+                g.clock += dt;
                 let size = [g.config.width, g.config.height];
-                g.renderer.frame(&g.device, &g.queue, &view, size, &g.now, g.start.elapsed().as_secs_f64());
+                g.director.frame(&mut Stage { r: &mut g.renderer, device: &g.device, queue: &g.queue }, dt);
+                g.renderer.frame(&g.device, &g.queue, &view, size, g.clock);
                 g.queue.present(frame);
                 g.frames += 1;
                 let span = g.pace.elapsed().as_secs_f64();
                 if span >= 2.0 {
-                    eprintln!("{}×{}: {:.1} ms a frame", size[0], size[1], span * 1000.0 / g.frames as f64);
+                    eprintln!("{}×{}: {:.1} ms a frame · {} · slice {}", size[0], size[1], span * 1000.0 / g.frames as f64, g.director.shot(&g.renderer), g.director.slice);
                     (g.frames, g.pace) = (0, Instant::now());
                 }
                 g.window.request_redraw();
@@ -237,6 +241,9 @@ struct Shot {
     /// layers left out by id, or only these drawn
     hide: Vec<String>,
     only: Option<Vec<String>>,
+    /// seconds the director runs first, and whether it moves on at once
+    play: f64,
+    move_on: bool,
 }
 
 fn shot(root: &std::path::Path, text: &str, out: &str, o: &Shot) -> Result<(), String> {
@@ -250,18 +257,17 @@ fn shot(root: &std::path::Path, text: &str, out: &str, o: &Shot) -> Result<(), S
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor { required_limits: adapter.limits(), ..Default::default() }))
         .map_err(|e| e.to_string())?;
     let format = wgpu::TextureFormat::Rgba8Unorm;
-    let (world, mut now) = begin(text);
+    let mut r = begin(&device, &queue, format, root, text, [w, h])?;
     // the web's frames are 1/60 s apart: stepping by them keeps the spells of weather where the web's fall
+    let goal = r.current_slice().unwrap().world.climate;
     for _ in 0..(at * 60.0).round() as u64 {
-        step_climate(&mut now, &world.climate, 1.0 / 60.0, false, &CLIMATE_RATES, None);
+        step_climate(&mut r.now, &goal, 1.0 / 60.0, false, &CLIMATE_RATES, None);
     }
-    let mut pictures = Assets::load(&root.join("../src/modes/mycelium/assets"), &PICTURES)?;
-    let mut r = Renderer::new(&device, &queue, format, &root.join("target/shaders"), &mut pictures, &world)?;
-    r.age = age - at;
+    r.current_mut().unwrap().age = age;
     r.hidden = r.layer_ids().into_iter().filter(|id| o.hide.iter().any(|h| h == id) || o.only.as_ref().is_some_and(|k| !k.iter().any(|h| h == id))).map(String::from).collect();
-    r.cam[2] = r.cam[3] * w as f64 / h as f64;
     if let Some(c) = cam {
-        r.cam = c;
+        r.cam = [c[0], c[1]];
+        r.zoom = VIEW_H / (2.0 * c[3]);
     }
     let target = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("shot"),
@@ -275,19 +281,37 @@ fn shot(root: &std::path::Path, text: &str, out: &str, o: &Shot) -> Result<(), S
         texture_binding_view_dimension: None,
     });
     let view = target.create_view(&Default::default());
+    let mut time = at;
+    if o.play > 0.0 {
+        // the director's own run, frame by frame, the climate going on as on the web
+        let mut d = Director::new(text, false);
+        let t = std::time::Instant::now();
+        for _ in 0..(o.play * 60.0).round() as u64 {
+            if o.move_on && !d.travelling() && d.slice == 0 {
+                d.move_on();
+            }
+            d.frame(&mut Stage { r: &mut r, device: &device, queue: &queue }, 1.0 / 60.0);
+            r.frame(&device, &queue, &view, [w, h], time);
+            time += 1.0 / 60.0;
+        }
+        device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| e.to_string())?;
+        eprintln!("played {:.0} s in {:.1} s: {} · slice {}", o.play, t.elapsed().as_secs_f64(), d.shot(&r), d.slice);
+    }
+    // the shot itself in the climate as it stands
+    r.rates = RATES;
     if bench > 0 {
         // the frames one after another, each waited for: the GPU's time per frame, not how many fit in flight
-        r.frame(&device, &queue, &view, [w, h], &now, at);
+        r.frame(&device, &queue, &view, [w, h], time);
         device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| e.to_string())?;
         let t = std::time::Instant::now();
         for i in 0..bench {
-            r.frame(&device, &queue, &view, [w, h], &now, at + i as f64 / 60.0);
+            r.frame(&device, &queue, &view, [w, h], time + (i + 1) as f64 / 60.0);
             device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| e.to_string())?;
         }
         eprintln!("{bench} frames at {w}×{h}: {:.2} ms each", t.elapsed().as_secs_f64() * 1000.0 / bench as f64);
     }
     let t0 = std::time::Instant::now();
-    r.frame(&device, &queue, &view, [w, h], &now, at);
+    r.frame(&device, &queue, &view, [w, h], time + if bench > 0 { (bench + 1) as f64 / 60.0 } else { 0.0 });
     r.report_unset();
     let buf = device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
@@ -338,6 +362,8 @@ fn main() {
         shade: flag(&mut args, "--shade"),
         hide: list(flag(&mut args, "--hide")).unwrap_or_default(),
         only: list(flag(&mut args, "--only")),
+        play: flag(&mut args, "--play").and_then(|s| s.parse().ok()).unwrap_or(0.0),
+        move_on: args.iter().position(|a| a == "--move-on").map(|i| args.remove(i)).is_some(),
     };
     if let Some(out) = flag(&mut args, "--shot") {
         let text = if args.is_empty() { "summer".to_string() } else { args.join(" ") };

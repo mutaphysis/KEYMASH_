@@ -1,25 +1,32 @@
-//! The picture, as render.ts draws it: the frame's shared values (the climate's light, air and wind; what the layers
-//! measured), each layer's passes of its own (the sky worked out small), then the scene in a target of its own, the
-//! canopy first (opaque, front to back, writing depth), then the layers back to front at their anchors (layer.ts
-//! ANCHORS: sky, ridge, ground, the trunks so far), each at its depth slot, and post finishing it onto the output. The climate is stepped by whoever runs the frames.
-use std::collections::HashMap;
-use std::path::Path;
+//! The picture, as render.ts draws it: the climate stepped and its light, air and wind shared by every program; the
+//! camera (its zoom, kept inside the world); the slices, each through its view of the camera, back to front, a
+//! slice's sky worked out small ahead of the scene's passes; and post finishing it onto the output. While a journey
+//! moves a forest the current slice's background is drawn first (the far woods, which the next slice takes over),
+//! then every slice's forest, one with an opacity into a target of its own laid over the picture with it; and the
+//! weather the forests shown no longer carry over everything. What the director asks of the forest is here too.
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use crate::assets::Assets;
-use crate::climate::{self, ClimateNow};
-use crate::crown::{fleck_light, fleck_share, Flecks};
-use crate::floor;
-use crate::ground::Terrain;
-use crate::layers::canopy::{forest_order, Canopy, Step};
-use crate::layers::shade::Shade;
-use crate::layers::{self, Anchor, Depth, Draw, Frame, Kit, Layer, Stock, ANCHORS, DEPTH, MOSSES, SCENE, TREE_ANCHORS};
-use crate::world::World;
+use crate::climate::{self, Climate, ClimateNow, ClimateRates, CLIMATE_RATES};
+use crate::far::{ahead, front_of, onward, settled, FarRow, FAR_FRONT};
+use crate::ground::WORLD;
+use crate::layers::{self, Depth, Draw, Stock, Use, DEPTH, MOSSES, SCENE};
+use crate::slice::{self, Part, Slice};
+use crate::world::{Stand, World};
 
 /// the shared uniforms by name (layer.ts Shared), as numbers
-pub type Common = HashMap<String, Vec<f64>>;
+pub type Common = HashMap<&'static str, Vec<f64>>;
 
-/// every picture the layers so far read, by the web's keys
+/// every picture the renderer loads with itself, by the web's keys; a slice adds what it stands (slice::pictures)
 pub const PICTURES: [&str; 10] = ["ground", "ground-c", "soil-0", "soil-1", "soil-2", "soil-3", MOSSES[0], MOSSES[1], MOSSES[2], MOSSES[3]];
+
+/// view units from the top of the stage to the bottom at zoom 1; where the floor sits at rest, a share of the view
+/// from its bottom; how far out and in the camera zooms
+pub const VIEW_H: f64 = 720.0;
+pub const FLOOR_AT: f64 = 0.38;
+pub const ZOOM: [f64; 2] = [0.5, 4.0];
 
 /// a render pass into `view`, cleared first (a tiled GPU would load the last frame's otherwise)
 pub fn pass<'a>(enc: &'a mut wgpu::CommandEncoder, view: &wgpu::TextureView, label: &str, clear: wgpu::Color) -> wgpu::RenderPass<'a> {
@@ -35,147 +42,171 @@ pub fn pass<'a>(enc: &'a mut wgpu::CommandEncoder, view: &wgpu::TextureView, lab
     })
 }
 
-/// the depth slots (slice.ts assignSlots), from the anchors in order: one per anchor a layer draws at, and in the
-/// forest one per step (each canopy piece, each trunk; a tree's three anchors share its trunk's). An anchor nobody
-/// draws at takes none, so adding anchors never moves a depth
-struct Slots {
-    anchors: HashMap<Anchor, usize>,
-    trunks: Vec<usize>,
-    count: usize,
+/// a pass into the scene's colour (cleared, or what it holds kept) with its depth cleared: each slice, or part of
+/// one, is drawn over the whole depth range on its own
+fn scene_pass<'a>(enc: &'a mut wgpu::CommandEncoder, view: &wgpu::TextureView, depth: &wgpu::TextureView, clear: bool) -> wgpu::RenderPass<'a> {
+    enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("scene"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations { load: if clear { wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT) } else { wgpu::LoadOp::Load }, store: wgpu::StoreOp::Store },
+        })],
+        // nothing needs the depth after the pass: not stored
+        depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+            view: depth,
+            depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Discard }),
+            stencil_ops: None,
+        }),
+        ..Default::default()
+    })
 }
 
-fn assign_slots(order: &mut [Step], trees: usize, layers: &[Box<dyn Layer>]) -> Slots {
-    let mut s = Slots { anchors: HashMap::new(), trunks: vec![0; trees], count: 0 };
-    for a in ANCHORS {
-        if a == Anchor::TreeBehind {
-            for st in order.iter_mut() {
-                st.slot = s.count;
-                s.count += 1;
-                if st.piece.is_none() {
-                    s.trunks[st.tree] = st.slot;
-                }
-            }
-        } else if !TREE_ANCHORS.contains(&a) && layers.iter().any(|l| l.anchors().contains(&a)) {
-            s.anchors.insert(a, s.count);
-            s.count += 1;
-        }
-    }
-    s
+/// a slice, as the director names it
+pub type SliceId = u64;
+
+/// the targets for an output size: the scene, its depth, the one a fading forest is drawn into, the sky's
+struct Targets {
+    size: [u32; 2],
+    scene: wgpu::TextureView,
+    depth: wgpu::TextureView,
+    aside: wgpu::TextureView,
+    sky: wgpu::TextureView,
 }
 
-/// draws from here on lie at this slot's depth (every vertex shader puts z at 0, so the range is the depth: WebGL's
-/// depthRange, wgpu's viewport depth)
-fn at_depth(pass: &mut wgpu::RenderPass, size: [u32; 2], slots: usize, slot: usize) {
-    let d = 1.0 - (slot + 1) as f32 / (slots + 1) as f32;
-    pass.set_viewport(0.0, 0.0, size[0] as f32, size[1] as f32, d, d);
+/// the slice prepared for the next journey: the world it reads, the slice it follows and that one's woods then
+struct Coming {
+    world: Arc<World>,
+    from: SliceId,
+    woods: Vec<FarRow>,
+    slice: Slice,
 }
 
 pub struct Renderer {
-    /// back to front
-    layers: Vec<Box<dyn Layer>>,
-    canopy: Canopy,
-    shade: Shade,
-    order: Vec<Step>,
-    slots: Slots,
+    shaders: PathBuf,
+    pub assets: Assets,
+    /// the pictures every slice shares
+    base: Stock,
     post: Draw,
-    stock: Stock,
-    /// the scene's target, its depth, and the output size they are for
-    scene: Option<([u32; 2], wgpu::TextureView, wgpu::TextureView)>,
-    pub terrain: Terrain,
-    flecks: Flecks,
-    /// the shared values that stay as they are: the ground's, the pictures', the shade map's
-    pub common: Common,
-    /// the camera: centre x, y; half width, half height, in view units
-    pub cam: [f64; 4],
-    /// seconds the slice had lived when the run began (its clock: the net grows on it)
-    pub age: f64,
-    /// the clock at the frame before
+    /// a fading forest's target laid over the scene: a use per slice that may fade in one frame
+    fade: Draw,
+    fades: Vec<Use>,
+    targets: Option<Targets>,
+    slices: Vec<(SliceId, Slice)>,
+    ids: SliceId,
+    pub current: Option<SliceId>,
+    coming: Option<Coming>,
+    /// the climate going on, what the text asks of it, and an edit's journey under way (the text it goes to, the
+    /// climate as it set out, where the text starts)
+    pub now: ClimateNow,
+    text: Climate,
+    trip: Option<(Climate, ClimateNow, ClimateNow)>,
+    pub rates: ClimateRates,
+    pub gentle: bool,
+    /// the camera: where the view's middle stands, its zoom (1: VIEW_H tall); the output's size
+    pub cam: [f64; 2],
+    pub zoom: f64,
+    size: [u32; 2],
+    /// how far the camera has flown forward on a journey (depths: the forest stands at 1)
+    pub forward: f64,
     last: Option<f64>,
     /// the layers left out (by id), as the web's debug.hidden
-    pub hidden: std::collections::HashSet<String>,
+    pub hidden: HashSet<String>,
 }
 
 impl Renderer {
-    /// `assets`: PICTURES loaded (what else the world stands is added); `format`: the output's
-    pub fn new(
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        format: wgpu::TextureFormat,
-        shaders: &Path,
-        assets: &mut Assets,
-        world: &World,
-    ) -> Result<Renderer, String> {
-        layers::trunks::load(assets, &world.trees)?;
-        for k in layers::far::pictures(&assets.manifest, &world.far) {
+    /// `assets`: PICTURES loaded; `world`: the first slice, in its own climate settled; `size`: the output's
+    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, format: wgpu::TextureFormat, shaders: &Path, mut assets: Assets, world: Arc<World>, size: [u32; 2]) -> Result<Renderer, String> {
+        for k in layers::buried::pictures(&assets.manifest).into_iter().chain(layers::growth::pictures(&assets.manifest)).chain(layers::canopy::pictures()) {
             assets.add(&k)?;
         }
-        for k in layers::buried::pictures(&assets.manifest) {
-            assets.add(&k)?;
-        }
-        for k in layers::growth::pictures(&assets.manifest) {
-            assets.add(&k)?;
-        }
-        for k in layers::canopy::pictures() {
-            assets.add(&k)?;
-        }
-        let assets = &*assets;
-        let terrain = world.terrain.clone();
-        let mut common = Common::new();
-        layers::ground::common(assets, &terrain, &mut common);
-        for (k, v) in climate::uniforms(&climate::settled(&world.climate)) {
-            common.entry(k.into()).or_insert(v);
-        }
-        let floor = floor::build(&terrain);
-        let stock = Stock::new(device, queue, assets, &floor.at);
-        let kit = Kit { device, queue, shaders, assets, stock: &stock };
-        let buried = layers::buried::BuriedLayer::new(&kit, &terrain, &world.buried)?;
-        let ground_atlas = layers::buried::ATLASES.iter().position(|a| *a == "ground-0").expect("buried: the ground atlas");
-        let fall = layers::fall::FallLayer::new(&kit, &buried.views[ground_atlas], &terrain, &world.trees, &world.crown.pieces)?;
-        let buried = Box::new(buried);
-        // in the order the web's kinds draw at one anchor (render.ts kinds): the snow's pack before the fog's veils
-        // and the mushrooms standing in them
-        let layers: Vec<Box<dyn Layer>> = vec![
-            Box::new(layers::sky::Sky::new(&kit)?),
-            Box::new(layers::far::Far::new(&kit, &world.far)?),
-            Box::new(layers::ridge::Ridge::new(&kit, &terrain)?),
-            Box::new(layers::snow::Snow::new(&kit, &terrain, layers::ridge::strip_h(assets))?),
-            Box::new(layers::fog::Fog::new(&kit, &terrain, &world.trees)?),
-            Box::new(layers::growth::Growth::new(&kit, &terrain, &world.plants, &world.shrooms)?),
-            Box::new(layers::ground::Ground::new(&kit, &floor.verts, &common)?),
-            Box::new(layers::roots::Roots::new(&kit, &terrain, &world.trees, &world.roots)?),
-            Box::new(layers::hyphae::HyphaeLayer::new(&kit, &terrain, &world.hyphae, &world.shrooms)?),
-            Box::new(layers::trunks::Trunks::new(&kit, &terrain, &world.trees)?),
-            buried,
-            Box::new(fall),
-            Box::new(layers::rays::Rays::new(&kit)?),
-            Box::new(layers::rain::Rain::new(&kit)?),
-            Box::new(layers::fireflies::Fireflies::new(&kit, &terrain)?),
-        ];
-        let canopy = Canopy::new(&kit, &terrain, &world.trees, &world.crown.pieces)?;
-        let mut order = forest_order(&world.crown.pieces);
-        let slots = assign_slots(&mut order, world.trees.len(), &layers);
-        let trunks = layers::trunks::meshes(&assets.manifest, &terrain, &world.trees);
-        let mut shade = Shade::new(device, shaders, stock.shade.clone(), &canopy, &trunks, &order)?;
-        shade.bake_all(device, queue);
+        let base = Stock::new(device, queue, &assets);
         let post = Draw::new(device, shaders, "post", Some(format), &[], None, Depth::None)?;
-        let cam = [0.0, terrain.height_at(0.0) - 40.0, 320.0, 180.0];
-        Ok(Renderer { layers, canopy, shade, order, slots, post, stock, scene: None, terrain, flecks: world.flecks, common, cam, age: 0.0, last: None, hidden: Default::default() })
+        let fade = Draw::new(device, shaders, "fade", None, &[], Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING), Depth::None)?;
+        let now = climate::settled(&world.climate);
+        let text = world.climate;
+        let mut r = Renderer {
+            shaders: shaders.into(),
+            assets,
+            base,
+            post,
+            fade,
+            fades: vec![],
+            targets: None,
+            slices: vec![],
+            ids: 0,
+            current: None,
+            coming: None,
+            now,
+            text,
+            trip: None,
+            rates: CLIMATE_RATES,
+            gentle: false,
+            cam: [0.0, 0.0],
+            zoom: 1.0,
+            size,
+            forward: 0.0,
+            last: None,
+            hidden: Default::default(),
+        };
+        let rows = world.far.clone();
+        let s = r.build(device, queue, world, rows)?;
+        r.push(s);
+        r.home(0.0);
+        Ok(r)
     }
 
-    /// uniforms no one has set: printed once, so a missing shared value doesn't pass as black
-    /// the canopy's shade map, its tiles as layers/shade.rs lays them out
+    /// a slice for `world` standing far woods `rows`, the pictures it stands loaded first
+    fn build(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, world: Arc<World>, rows: Vec<FarRow>) -> Result<Slice, String> {
+        for k in slice::pictures(&self.assets, &world, &rows) {
+            self.assets.add(&k)?;
+        }
+        let mut s = Slice::new(device, queue, &self.shaders, &self.assets, &self.base, world, rows)?;
+        if let Some(t) = &self.targets {
+            s.resize(device, t.size, &t.sky);
+        }
+        Ok(s)
+    }
+
+    fn push(&mut self, s: Slice) -> SliceId {
+        self.ids += 1;
+        self.slices.push((self.ids, s));
+        self.current = Some(self.ids);
+        self.ids
+    }
+
+    pub fn slice(&self, id: SliceId) -> Option<&Slice> {
+        self.slices.iter().find(|(i, _)| *i == id).map(|(_, s)| s)
+    }
+
+    pub fn slice_mut(&mut self, id: SliceId) -> Option<&mut Slice> {
+        self.slices.iter_mut().find(|(i, _)| *i == id).map(|(_, s)| s)
+    }
+
+    pub fn current_slice(&self) -> Option<&Slice> {
+        self.current.and_then(|id| self.slice(id))
+    }
+
+    pub fn current_mut(&mut self) -> Option<&mut Slice> {
+        self.current.and_then(|id| self.slice_mut(id))
+    }
+
+    /// the current slice's shade map, its tiles as layers/shade.rs lays them out
     pub fn shade_map(&self) -> &wgpu::Texture {
-        &self.stock.shade_map
+        self.current_slice().expect("a slice").shade_map()
     }
 
     /// every layer's id, back to front
     pub fn layer_ids(&self) -> Vec<&'static str> {
-        self.layers.iter().map(|l| l.id()).collect()
+        self.current_slice().map_or(vec![], |s| s.layer_ids())
     }
 
+    /// uniforms no one has set: printed once, so a missing shared value doesn't pass as black
     pub fn report_unset(&self) {
         let mut seen = std::collections::BTreeSet::new();
-        for (p, b) in self.layers.iter().flat_map(|l| l.bindings()).chain(self.canopy.bindings()).chain(self.shade.bindings()).chain([self.post.bindings()]) {
+        let all = self.slices.iter().flat_map(|(_, s)| s.bindings()).chain([self.post.bindings()]);
+        for (p, b) in all {
             let unset: Vec<_> = p.unset(b).collect();
             if !unset.is_empty() && seen.insert(p.name.clone()) {
                 eprintln!("{}: unset uniforms {unset:?}", p.name);
@@ -183,9 +214,185 @@ impl Renderer {
         }
     }
 
-    /// the scene's target for an output of `size`, and the layers' own
+    // the camera
+
+    /// view units from the top of the output to the bottom at the zoom now
+    pub fn view_h(&self) -> f64 {
+        VIEW_H / self.zoom
+    }
+
+    /// the output's width over its height
+    pub fn aspect(&self) -> f64 {
+        self.size[0] as f64 / self.size[1].max(1) as f64
+    }
+
+    /// the camera as the layers read it: centre, half width, half height
+    pub fn view(&self) -> [f64; 4] {
+        let hh = self.view_h() / 2.0;
+        [self.cam[0], self.cam[1], hh * self.aspect(), hh]
+    }
+
+    /// where the camera rests over x: the floor under it at FLOOR_AT of the view
+    pub fn home_y(&self, x: f64) -> f64 {
+        self.current_slice().map_or(0.0, |s| s.world.terrain.height_at(x)) + self.view_h() * (FLOOR_AT - 0.5)
+    }
+
+    pub fn home(&mut self, x: f64) {
+        self.cam = [x, self.home_y(x)];
+        self.clamp();
+    }
+
+    /// moves the camera by a drag of dx, dy output pixels (the world follows the hand)
+    pub fn pan(&mut self, dx: f64, dy: f64) {
+        let k = self.view_h() / self.size[1].max(1) as f64;
+        self.cam[0] -= dx * k;
+        self.cam[1] += dy * k;
+        self.clamp();
+    }
+
+    /// zooms by `f` (> 1: closer) about the output point x, y (pixels): what is under it stays there
+    pub fn zoom_at(&mut self, f: f64, x: f64, y: f64) {
+        let [w, h] = [self.size[0] as f64, self.size[1].max(1) as f64];
+        let k = self.view_h() / h;
+        let (wx, wy) = (self.cam[0] + (x - w / 2.0) * k, self.cam[1] - (y - h / 2.0) * k);
+        self.zoom = (self.zoom * f).clamp(ZOOM[0], ZOOM[1]);
+        let k = self.view_h() / h;
+        self.cam = [wx - (x - w / 2.0) * k, wy + (y - h / 2.0) * k];
+        self.clamp();
+    }
+
+    /// the view kept inside the world (its middle, where the view is wider)
+    pub fn clamp(&mut self) {
+        let hh = self.view_h() / 2.0;
+        let hw = hh * self.aspect();
+        let c = &mut self.cam;
+        c[0] = if WORLD.x1 - WORLD.x0 <= 2.0 * hw { (WORLD.x0 + WORLD.x1) / 2.0 } else { c[0].clamp(WORLD.x0 + hw, WORLD.x1 - hw) };
+        c[1] = if WORLD.top - WORLD.bottom <= 2.0 * hh { (WORLD.top + WORLD.bottom) / 2.0 } else { c[1].clamp(WORLD.bottom + hh, WORLD.top - hh) };
+    }
+
+    /// the middle of the widest gap between two trunks of the slice shown near x (a gap further off counts less)
+    pub fn gap_near(&self, x: f64) -> f64 {
+        let mut xs: Vec<f64> = self.current_slice().map_or(vec![], |s| s.world.trees.iter().map(|t| t.x).collect());
+        xs.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let (mut best, mut score) = (x, f64::NEG_INFINITY);
+        for w in xs.windows(2) {
+            let mid = (w[0] + w[1]) / 2.0;
+            let s = w[1] - w[0] - 0.8 * (mid - x).abs();
+            if s > score {
+                (best, score) = (mid, s);
+            }
+        }
+        best
+    }
+
+    // the climate
+
+    /// an edit's journey: the climate `share` of the way to where `text` starts, from where it was as the journey
+    /// set out; at 1 it is there, and the text is what the climate follows
+    pub fn travel(&mut self, text: &Climate, share: f64) {
+        if self.trip.as_ref().is_none_or(|t| t.0 != *text) {
+            self.trip = Some((*text, self.now.clone(), climate::settled(text)));
+        }
+        self.text = *text;
+        let (_, from, to) = self.trip.clone().unwrap();
+        climate::travel_climate(&mut self.now, &from, &to, share);
+        if share >= 1.0 {
+            self.trip = None;
+        }
+    }
+
+    /// the climate going on, as the next slice reads it, `seasons` on
+    pub fn ongoing(&mut self, seasons: f64) -> Climate {
+        climate::enter_slice(&mut self.now);
+        climate::climate_of(&self.now, seasons)
+    }
+
+    /// on a journey: the year on by `seasons`
+    pub fn pass_year(&mut self, seasons: f64) {
+        climate::pass_year(&mut self.now, seasons);
+    }
+
+    // the slices, for the director
+
+    /// a new slice for `world`, over the others, the current one; it takes over `from`'s far woods onward (as they
+    /// will stand once the journey has flown a step), its own giving only their back row
+    pub fn add_slice(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, world: Arc<World>, from: SliceId) -> Option<SliceId> {
+        let woods = self.slice_mut(from)?.far_rows();
+        if let Some(c) = self.coming.take() {
+            if Arc::ptr_eq(&c.world, &world) && c.from == from && c.woods == woods {
+                return Some(self.push(c.slice));
+            }
+        }
+        let rows = onward(&woods, &world.far);
+        match self.build(device, queue, world, rows) {
+            Ok(s) => Some(self.push(s)),
+            Err(e) => {
+                eprintln!("forest: the next slice: {e}");
+                None
+            }
+        }
+    }
+
+    /// add_slice(world, from) is coming: built now, while the forest grows, so the journey doesn't wait for it
+    pub fn prepare(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, world: Arc<World>, from: SliceId) {
+        let Some(woods) = self.slice_mut(from).map(|s| s.far_rows()) else { return };
+        if self.coming.as_ref().is_some_and(|c| Arc::ptr_eq(&c.world, &world) && c.from == from && c.woods == woods) {
+            return;
+        }
+        let rows = onward(&woods, &world.far);
+        match self.build(device, queue, world.clone(), rows) {
+            Ok(slice) => self.coming = Some(Coming { world, from, woods, slice }),
+            Err(e) => eprintln!("forest: preparing the next slice: {e}"),
+        }
+    }
+
+    pub fn drop_slice(&mut self, id: SliceId) {
+        if self.coming.as_ref().is_some_and(|c| c.from == id) {
+            self.coming = None;
+        }
+        self.slices.retain(|(i, _)| *i != id);
+        if self.current == Some(id) {
+            self.current = self.slices.last().map(|(i, _)| *i);
+        }
+    }
+
+    /// what the next slice stands on: the forest in slice `id`'s front far row
+    pub fn stand(&mut self, id: SliceId) -> Option<Stand> {
+        front_of(&self.slice_mut(id)?.far_rows(), WORLD.x0, WORLD.x1)
+    }
+
+    /// `world`'s forest (an edit's) in slice `id`'s front far row from now on: what a journey flies to
+    pub fn preview(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, id: SliceId, world: &World) {
+        let row = FarRow { depth: FAR_FRONT, terrain: world.terrain.clone(), trees: world.trees.clone() };
+        let Some(rows) = self.slice_mut(id).map(|s| ahead(&s.far_rows(), &row)) else { return };
+        for k in layers::far::pictures(&self.assets.manifest, &rows) {
+            if let Err(e) = self.assets.add(&k) {
+                eprintln!("forest: {e}");
+            }
+        }
+        let Some(s) = self.slices.iter_mut().find(|(i, _)| *i == id).map(|(_, s)| s) else { return };
+        s.set_far(device, queue, &self.assets, rows);
+    }
+
+    /// how far slice `id`'s far row at `depth` has sunk into the mist
+    pub fn mist(&mut self, id: SliceId, depth: f64, m: f64) {
+        if let Some(s) = self.slice_mut(id) {
+            s.mist(depth, m);
+        }
+    }
+
+    /// slice `id`'s far woods without the row that came to stand where its forest stands: the journey is over
+    pub fn settle(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, id: SliceId) {
+        let Some(s) = self.slices.iter_mut().find(|(i, _)| *i == id).map(|(_, s)| s) else { return };
+        let rows = settled(&s.far_rows());
+        s.set_far(device, queue, &self.assets, rows);
+    }
+
+    // the frame
+
+    /// the targets for an output of `size`, and the slices' own
     fn resize(&mut self, device: &wgpu::Device, size: [u32; 2]) {
-        if self.scene.as_ref().is_some_and(|(s, _, _)| *s == size) {
+        if self.targets.as_ref().is_some_and(|t| t.size == size) {
             return;
         }
         let make = |label: &str, format: wgpu::TextureFormat, usage: wgpu::TextureUsages| {
@@ -204,78 +411,119 @@ impl Renderer {
                 .create_view(&Default::default())
         };
         let scene = make("scene", SCENE, wgpu::TextureUsages::TEXTURE_BINDING);
+        let aside = make("aside", SCENE, wgpu::TextureUsages::TEXTURE_BINDING);
         let depth = make("scene depth", DEPTH, wgpu::TextureUsages::empty());
-        self.post.bind_textures(device, &HashMap::from([("uScene", (&scene, &self.stock.clamp))]));
+        self.post.bind_textures(device, &HashMap::from([("uScene", (&scene, &self.base.clamp))]));
+        let tex = HashMap::from([("uScene", (&aside, &self.base.clamp))]);
+        self.fades = (0..2).map(|_| self.fade.fork(device, &tex)).collect();
         let sky = layers::sky::target(device, size);
-        for l in &mut self.layers {
-            l.resize(device, size, &sky);
+        for (_, s) in &mut self.slices {
+            s.resize(device, size, &sky);
         }
-        self.scene = Some((size, scene, depth));
+        if let Some(c) = &mut self.coming {
+            c.slice.resize(device, size, &sky);
+        }
+        self.targets = Some(Targets { size, scene, depth, aside, sky });
     }
 
-    /// one frame into `out` (`size` pixels), in the climate `now`, `time` seconds into the run (the grain's pattern)
-    pub fn frame(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, out: &wgpu::TextureView, size: [u32; 2], now: &ClimateNow, time: f64) {
-        self.resize(device, size);
-        self.shade.frame(device, queue, now.c.sun.slant);
-        let mut shared: Vec<(&str, Vec<f64>)> = self.common.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
-        shared.extend(climate::uniforms(now));
-        shared.push(("uFlecks", vec![self.flecks[0], fleck_share(&self.flecks, now.c.season), fleck_light(now.c.rain)]));
-        shared.extend(self.shade.shared());
-        shared.push(("uCam", self.cam.to_vec()));
-        shared.push(("uForward", vec![0.0]));
-        shared.push(("uReach", vec![0.0]));
-        let f = Frame { shared, size, weathered: climate::weathered(now), age: self.age + time, gentle: false, time, dt: self.last.map_or(0.0, |l| (time - l).max(0.0)), cam: self.cam, now };
+    /// one frame into `out` (`size` pixels), `time` seconds into the run: the climate and the slices' clocks on by
+    /// the time since the last frame
+    pub fn frame(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, out: &wgpu::TextureView, size: [u32; 2], time: f64) {
+        let dt = self.last.map_or(0.0, |l| (time - l).max(0.0));
         self.last = Some(time);
-        for l in &mut self.layers {
-            l.set(queue, &f);
+        self.size = size;
+        self.resize(device, size);
+        let Some(cur) = self.current else { return };
+        // the climate goes on toward what the text asks (an edit's journey keeps the text it goes to, the forest it
+        // leaves still shown)
+        let g = &self.slice(cur).unwrap().world;
+        if !g.carried && self.trip.as_ref().is_none_or(|t| t.0 == g.climate) {
+            self.text = g.climate;
         }
-        // the crown program declares the bake's values too (crown.glsl) without reading them: WebGL leaves them at 0
-        let shade: [(&str, &[f64]); 3] = [("uCrownShadow", &[0.0]), ("uShadeSlant", &[0.0]), ("uRaySlant", &[0.0])];
-        self.canopy.set(queue, &f, now.c.season, &shade);
-        self.post.set(queue, &f.shared, &[("uAspect", &f.aspect()), ("uSeed", &[(time * 97.13) % 1000.0])]);
+        climate::step_climate(&mut self.now, &self.text, dt, self.gentle, &self.rates, None);
+        self.clamp();
+        for (_, s) in &mut self.slices {
+            s.step(device, queue, dt, &self.now);
+        }
 
-        let mut enc = device.create_command_encoder(&Default::default());
-        for l in &self.layers {
-            l.prepare(&mut enc, &f);
+        // a slice drawn whole; while a journey moves a forest, the current slice's background first, then every
+        // slice's forest
+        let split = self.slices.len() > 1 || self.slices.iter().any(|(_, s)| s.split());
+        let shown = self.slices.iter().map(|(_, s)| s.view.opacity.min(1.0)).fold(0.0, f64::max);
+        let journey = if split && shown < 1.0 { 1.0 - shown } else { 0.0 };
+        let mut shared = climate::uniforms(&self.now);
+        shared.push(("uForward", vec![self.forward]));
+        shared.push(("uReach", vec![if split { 1.0 } else { 0.0 }]));
+        let cam = self.view();
+        let (now, gentle) = (&self.now, self.gentle);
+        let mut frames = vec![];
+        for (id, s) in &mut self.slices {
+            let f = s.frame(&shared, cam, size, now, time, dt, if *id == cur { journey } else { 0.0 }, gentle);
+            s.set(queue, &f);
+            frames.push(f);
         }
-        {
-            let (_, scene, depth) = self.scene.as_ref().unwrap();
+        let ci = self.slices.iter().position(|(i, _)| *i == cur).unwrap();
+        let draws: Vec<(usize, Part)> =
+            if split { std::iter::once((ci, Part::Back)).chain((0..self.slices.len()).map(|i| (i, Part::Fore))).collect() } else { (0..self.slices.len()).map(|i| (i, Part::All)).collect() };
+        // a forest with an opacity is drawn aside and laid over with it: its fade's uniforms
+        let mut fades = 0;
+        for (i, part) in &draws {
+            let opacity = if *part == Part::Back { 1.0 } else { self.slices[*i].1.view.opacity };
+            if opacity > 0.0 && opacity < 1.0 && fades < self.fades.len() {
+                self.fade.set_use(&mut self.fades[fades], queue, &[], &[("uOpacity", &[opacity])]);
+                fades += 1;
+            }
+        }
+        let seed = if self.gentle { 0.0 } else { (time * 97.13) % 1000.0 };
+        self.post.set(queue, &frames[ci].still, &[("uAspect", &[self.aspect(), 1.0]), ("uSeed", &[seed])]);
+
+        let t = self.targets.as_ref().unwrap();
+        let mut enc = device.create_command_encoder(&Default::default());
+        let mut fresh = true;
+        let mut fade = 0;
+        for (i, part) in draws {
+            let s = &self.slices[i].1;
+            let f = &frames[i];
+            let opacity = if part == Part::Back { 1.0 } else { s.view.opacity };
+            if opacity <= 0.0 {
+                continue;
+            }
+            s.prepare(&mut enc, f, part);
+            let aside = opacity < 1.0 && fade < fades;
+            {
+                let into = if aside { &t.aside } else { &t.scene };
+                let mut p = scene_pass(&mut enc, into, &t.depth, aside || fresh);
+                s.draw(&mut p, f, part, &self.hidden);
+            }
+            if !aside {
+                fresh = false;
+                continue;
+            }
+            // laid over the picture with its opacity
             let mut p = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("scene"),
+                label: Some("fade"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: scene,
+                    view: &t.scene,
                     depth_slice: None,
                     resolve_target: None,
-                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Store },
+                    ops: wgpu::Operations { load: if fresh { wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT) } else { wgpu::LoadOp::Load }, store: wgpu::StoreOp::Store },
                 })],
-                // nothing needs the depth after the pass: not stored
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: depth,
-                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Discard }),
-                    stencil_ops: None,
-                }),
                 ..Default::default()
             });
-            let n = self.slots.count;
-            self.canopy.draw(&mut p, &self.order, &f, |p, slot| at_depth(p, size, n, slot));
-            for a in ANCHORS {
-                if a == Anchor::TreeBehind {
-                    // the tree anchors, per tree in the forest's order, where its trunk stands among its crown's pieces
-                    for st in self.order.iter().filter(|s| s.piece.is_none()) {
-                        for ta in TREE_ANCHORS {
-                            for l in self.layers.iter().filter(|l| l.anchors().contains(&ta) && !self.hidden.contains(l.id())) {
-                                at_depth(&mut p, size, n, self.slots.trunks[st.tree]);
-                                l.draw(&mut p, ta, st.tree, &f);
-                            }
-                        }
-                    }
-                } else if let Some(&slot) = self.slots.anchors.get(&a) {
-                    for l in self.layers.iter().filter(|l| l.anchors().contains(&a) && !self.hidden.contains(l.id())) {
-                        at_depth(&mut p, size, n, slot);
-                        l.draw(&mut p, a, usize::MAX, &f);
-                    }
-                }
-            }
+            fresh = false;
+            self.fade.bind_use(&mut p, &self.fades[fade]);
+            p.draw(0..3, 0..1);
+            fade += 1;
+        }
+        // the weather the session keeps: what of it the forests shown no longer carry, over everything
+        if journey > 0.0 {
+            let mut p = scene_pass(&mut enc, &t.scene, &t.depth, fresh);
+            fresh = false;
+            self.slices[ci].1.draw_journey(&mut p, &frames[ci], &self.hidden);
+        }
+        if fresh {
+            // nothing drawn at all: cleared still
+            drop(pass(&mut enc, &t.scene, "scene", wgpu::Color::TRANSPARENT));
         }
         self.post.screen(&mut pass(&mut enc, out, "post", wgpu::Color::BLACK));
         queue.submit([enc.finish()]);

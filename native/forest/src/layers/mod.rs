@@ -123,8 +123,31 @@ pub struct Stock {
 pub type Textures<'a> = HashMap<&'a str, (&'a wgpu::TextureView, &'a wgpu::Sampler)>;
 
 impl Stock {
-    /// `at`: the floor's lookup (floor.rs build)
-    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, assets: &Assets, at: &[f32]) -> Stock {
+    /// the pictures every slice shares, and slice-less stand-ins for a ground's own (with_ground makes those)
+    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, assets: &Assets) -> Stock {
+        let (shade, shade_map, ground_at) = Self::own(device, queue, &[0.0; crate::floor::AT_STRIDE]);
+        let view = |t: &wgpu::Texture| t.create_view(&Default::default());
+        Stock {
+            shade,
+            shade_map,
+            moss: view(&assets.texture(device, queue, &MOSSES)),
+            strip: view(&assets.texture(device, queue, &["ground"])),
+            soil: view(&assets.texture(device, queue, &SOILS)),
+            ground_at,
+            clamp: gpu::sampler(device, "clamp", "clamp"),
+            repeat: gpu::sampler(device, "repeat", "repeat"),
+            nearest: gpu::nearest(device),
+        }
+    }
+
+    /// the same pictures with a ground's own: its shade map (empty, for shade.rs to bake) and the floor's lookup `at`
+    /// (floor.rs build)
+    pub fn with_ground(&self, device: &wgpu::Device, queue: &wgpu::Queue, at: &[f32]) -> Stock {
+        let (shade, shade_map, ground_at) = Self::own(device, queue, at);
+        Stock { shade, shade_map, ground_at, moss: self.moss.clone(), strip: self.strip.clone(), soil: self.soil.clone(), clamp: self.clamp.clone(), repeat: self.repeat.clone(), nearest: self.nearest.clone() }
+    }
+
+    fn own(device: &wgpu::Device, queue: &wgpu::Queue, at: &[f32]) -> (wgpu::TextureView, wgpu::Texture, wgpu::TextureView) {
         let shade = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("shade map"),
             size: wgpu::Extent3d { width: shade::SIZE[0], height: shade::SIZE[1], depth_or_array_layers: 1 },
@@ -154,18 +177,7 @@ impl Stock {
             wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(16 * cols), rows_per_image: None },
             wgpu::Extent3d { width: cols, height: 1, depth_or_array_layers: 1 },
         );
-        let view = |t: &wgpu::Texture| t.create_view(&Default::default());
-        Stock {
-            shade: view(&shade),
-            shade_map: shade,
-            moss: view(&assets.texture(device, queue, &MOSSES)),
-            strip: view(&assets.texture(device, queue, &["ground"])),
-            soil: view(&assets.texture(device, queue, &SOILS)),
-            ground_at: view(&ground_at),
-            clamp: gpu::sampler(device, "clamp", "clamp"),
-            repeat: gpu::sampler(device, "repeat", "repeat"),
-            nearest: gpu::nearest(device),
-        }
+        (shade.create_view(&Default::default()), shade, ground_at.create_view(&Default::default()))
     }
 
     /// the shared textures by their GLSL names; a layer adds its own
@@ -188,7 +200,10 @@ pub const SOILS: [&str; 4] = ["soil-0", "soil-1", "soil-2", "soil-3"];
 /// this frame's values every layer may take: the shared uniforms by name, the output's size, whether the climate
 /// brings weather (the lit programs' twins draw then)
 pub struct Frame<'a> {
+    /// the shared uniforms through the slice's view of the camera (its forest), and through the camera as it is (its
+    /// background at BACK, what a journey keeps falling): the same while no journey moves the forest
     pub shared: Vec<(&'a str, Vec<f64>)>,
+    pub still: Vec<(&'a str, Vec<f64>)>,
     pub size: [u32; 2],
     pub weathered: bool,
     /// seconds of the slice's life (its clock: the net grows on it), and reduced motion (all of it there at once)
@@ -197,8 +212,10 @@ pub struct Frame<'a> {
     /// the renderer's clock, seconds, and since the frame before
     pub time: f64,
     pub dt: f64,
-    /// the camera: centre x, y; half width, half height
+    /// the slice's view of the camera: centre x, y; half width, half height
     pub cam: [f64; 4],
+    /// how much of the weather a journey shows no forest carrying (slice.ts drawJourney): 0 none
+    pub journey: f64,
     /// the climate as it is now
     pub now: &'a crate::climate::ClimateNow,
 }
@@ -225,6 +242,12 @@ pub trait Layer {
     fn anchors(&self) -> &'static [Anchor];
     /// its draws at anchor `at` in the scene's pass (at a tree anchor, tree `tree`'s), its depth already set
     fn draw(&self, pass: &mut wgpu::RenderPass, at: Anchor, tree: usize, f: &Frame);
+    /// what it keeps falling while a journey shows no forest whole, `f.journey` of it, through the camera as it is
+    fn journey(&self, _pass: &mut wgpu::RenderPass, _f: &Frame) {}
+    /// the far woods, which the director changes on its way
+    fn far(&mut self) -> Option<&mut far::Far> {
+        None
+    }
     /// a new output size, and the sky's target for it (sky.rs works it out, the far woods fade into it)
     fn resize(&mut self, _device: &wgpu::Device, _size: [u32; 2], _sky: &wgpu::TextureView) {}
     /// its programs and their uniforms, for reporting what nothing set

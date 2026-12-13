@@ -20,7 +20,7 @@ pub const FAR_MAX: usize = 320;
 pub const FAR_FRESH: usize = 2;
 
 /// a row: how deep it stands, the terrain it stands on, its trees in x order
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct FarRow {
     pub depth: f64,
     pub terrain: Terrain,

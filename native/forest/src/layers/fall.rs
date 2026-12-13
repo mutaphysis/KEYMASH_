@@ -52,7 +52,10 @@ pub struct FallLayer {
     draw: Lit,
     uses: [Use; 2],
     far: Draw,
+    /// and through a journey: the leaves the forest left behind carry on into the next one's
+    far_journey: Draw,
     far_on: bool,
+    journey_on: bool,
     /// the far leaves' textures but the sky's, each with its sampler
     textures: HashMap<String, (wgpu::TextureView, wgpu::Sampler)>,
     vbo: wgpu::Buffer,
@@ -84,6 +87,7 @@ impl FallLayer {
         let uses = draw.fork(device, &tex);
         // fallfar.frag fades them into the sky as shown (far.glsl): bound on resize, which brings it
         let far = Draw::new(device, kit.shaders, "fallFar", None, &[], Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING), Depth::Test)?;
+        let far_journey = Draw::new(device, kit.shaders, "fallJourney", None, &[], Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING), Depth::Test)?;
         let textures = tex.into_iter().map(|(k, (v, smp))| (k.to_string(), (v.clone(), smp.clone()))).collect();
         let vbo = device.create_buffer(&wgpu::BufferDescriptor { label: Some("fall"), size: (FALL_MAX * STRIDE * 4) as u64, usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
         // a quad's corners as fall.vert numbers them (0 top left, 1 top right, 2 bottom left, 3 bottom right)
@@ -101,7 +105,9 @@ impl FallLayer {
             draw,
             uses,
             far,
+            far_journey,
             far_on: false,
+            journey_on: false,
             textures,
             vbo,
             ibo,
@@ -203,8 +209,12 @@ impl Layer for FallLayer {
             }
             let seasons: Vec<f64> = (0..LEAVES).map(|k| leaf_season(now.c.season, k, 0.0)).collect();
             let own: [(&str, &[f64]); 5] = [("uSprites", &sprites), ("uLook", &looks), ("uSeasons", &seasons), ("uFallShare", &[share]), ("uTime", &[f.time])];
-            self.far.set(queue, &f.shared, &own);
+            self.far.set(queue, &f.still, &own);
+            let share = [f.journey];
+            let own = [&own[..], &[("uShare", &share[..])]].concat();
+            self.far_journey.set(queue, &f.still, &own);
         }
+        self.journey_on = self.far_on && f.journey > 0.0;
     }
 
     fn anchors(&self) -> &'static [Anchor] {
@@ -235,6 +245,13 @@ impl Layer for FallLayer {
         let clamp = &self.textures["uAtlas"].1;
         tex.insert("uSky", (sky, clamp));
         self.far.bind_textures(device, &tex);
+        self.far_journey.bind_textures(device, &tex);
+    }
+
+    fn journey(&self, pass: &mut wgpu::RenderPass, _f: &Frame) {
+        if self.journey_on {
+            self.far_journey.screen(pass);
+        }
     }
 
     fn bindings(&self) -> Vec<(&Program, &Bindings)> {

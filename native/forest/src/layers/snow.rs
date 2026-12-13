@@ -18,6 +18,7 @@ const STRIDE: usize = 3;
 /// flakes.frag's passes
 const BACK: f64 = 0.0;
 const FRONT: f64 = 1.0;
+const JOURNEY: f64 = 2.0;
 
 /// the floor's ribbon, then the hill's: per column a vertex under the curve and one over it
 pub fn build(g: &Terrain, strip_h: f64) -> Vec<f32> {
@@ -38,7 +39,8 @@ pub fn build(g: &Terrain, strip_h: f64) -> Vec<f32> {
 pub struct Snow {
     /// snowpack (the floor's), snowHill; flakesFar, flakes at air.back, at air.front
     pack: [Draw; 2],
-    flakes: [Draw; 3],
+    /// and the near flakes through a journey
+    flakes: [Draw; 4],
     count: u32,
     vbo: wgpu::Buffer,
     ibo: wgpu::Buffer,
@@ -60,7 +62,7 @@ impl Snow {
         let layout = wgpu::VertexBufferLayout { array_stride: (STRIDE * 4) as u64, step_mode: wgpu::VertexStepMode::Vertex, attributes: &attrs };
         let tex = kit.stock.textures();
         let pack = [Draw::layer(kit, "snowpack", &[Some(layout.clone())], &tex)?, Draw::layer(kit, "snowHill", &[Some(layout)], &tex)?];
-        let flakes = [Draw::layer(kit, "flakesFar", &[], &tex)?, Draw::layer(kit, "flakes", &[], &tex)?, Draw::layer(kit, "flakes", &[], &tex)?];
+        let flakes = [Draw::layer(kit, "flakesFar", &[], &tex)?, Draw::layer(kit, "flakes", &[], &tex)?, Draw::layer(kit, "flakes", &[], &tex)?, Draw::layer(kit, "flakes", &[], &tex)?];
         let vbo = buffer(kit.device, kit.queue, "snow", wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&build(terrain, strip_h)));
         let ibo = buffer(kit.device, kit.queue, "snow", wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&tris));
         Ok(Snow { pack, flakes, count, vbo, ibo, lies: false, falls: false })
@@ -86,12 +88,15 @@ impl Layer for Snow {
         }
         if self.falls {
             let base: [(&str, &[f64]); 2] = [("uSnow", &[c.snow]), ("uTime", &[time])];
-            self.flakes[0].set(queue, &f.shared, &base);
-            for (d, part) in self.flakes[1..].iter_mut().zip([BACK, FRONT]) {
+            self.flakes[0].set(queue, &f.still, &base);
+            for (d, part) in self.flakes[1..3].iter_mut().zip([BACK, FRONT]) {
                 let part = [part];
                 let own = [&base[..], &[("uPart", &part[..])]].concat();
                 d.set(queue, &f.shared, &own);
             }
+            let snow = [c.snow * f.journey];
+            let own = [("uSnow", &snow[..]), base[1], ("uPart", &[JOURNEY][..])];
+            self.flakes[3].set(queue, &f.still, &own);
         }
     }
 
@@ -123,6 +128,13 @@ impl Layer for Snow {
                 };
                 self.flakes[i].screen(pass);
             }
+        }
+    }
+
+    /// the near flakes the journey's frame shows no forest carrying, over everything
+    fn journey(&self, pass: &mut wgpu::RenderPass, f: &Frame) {
+        if self.falls && f.journey > 0.0 {
+            self.flakes[3].screen(pass);
         }
     }
 

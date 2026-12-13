@@ -12,9 +12,10 @@ use crate::buried::{is_treasure, reach};
 use crate::ease::ramp;
 use crate::ground::WORLD;
 use crate::hyphae::HYPHA_STRIDE;
-use crate::manifest::Manifest;
+use std::sync::Arc;
+
 use crate::undergrowth::{life_at, shrooms, Shroom, GROW};
-use crate::world::World;
+use crate::world::{manifest, World};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Finale {
@@ -134,9 +135,8 @@ fn lower_bound(a: &[f32], v: f64) -> usize {
     a.partition_point(|&x| (x as f64) < v)
 }
 
-pub struct Story<'w> {
-    world: &'w World,
-    m: &'w Manifest,
+pub struct Story {
+    world: Arc<World>,
     /// the net's points by birth: their world places, births (Float32Arrays in the TS)
     px: Vec<f32>,
     py: Vec<f32>,
@@ -144,16 +144,18 @@ pub struct Story<'w> {
     front: [f64; 2],
     grown: usize,
     sum: [f64; 2],
-    bloom: Option<&'w Shroom>,
+    /// the bloom shot's mushroom, of the world's
+    bloom: Option<usize>,
     pub finale: Finale,
     treasures: Vec<[f64; 3]>,
     stops: Option<Vec<[f64; 3]>>,
     web: [f64; 2],
 }
 
-impl<'w> Story<'w> {
+impl Story {
     /// `finale`: the one to end with if the forest has something for it, instead of its pick
-    pub fn new(m: &'w Manifest, world: &'w World, finale: Option<Finale>) -> Story<'w> {
+    pub fn new(world: Arc<World>, finale: Option<Finale>) -> Story {
+        let m = manifest();
         let g = &world.terrain;
         let h = &world.hyphae;
         let n = h.pts.len() / HYPHA_STRIDE;
@@ -184,21 +186,23 @@ impl<'w> Story<'w> {
             .filter(|b| is_treasure(&b.frame))
             .map(|b| [b.x, g.height_at(b.x) - b.depth, reach(m, &b.frame, b.scale)])
             .collect();
-        let mut s = Story { world, m, px, py, births, front, grown: 0, sum: [0.0, 0.0], bloom: None, finale: Finale::Tour, treasures: vec![], stops: None, web: [0.0, 0.0] };
+        let mut s = Story { world: world.clone(), px, py, births, front, grown: 0, sum: [0.0, 0.0], bloom: None, finale: Finale::Tour, treasures: vec![], stops: None, web: [0.0, 0.0] };
         // the mushroom to watch come up: of those coming up within BLOOM_FROM … BLOOM_TILL, the one nearest the net's
         // middle by then; else the last to come up after the follow shot
         let near = s.middle(BLOOM_FROM)[0];
-        let by = |from: f64| world.shrooms.iter().filter(move |m| m.delay >= from && m.delay <= BLOOM_TILL);
-        let nearest = by(BLOOM_FROM).fold(None::<&Shroom>, |b, m| match b {
-            Some(b) if (m.x - near).abs() >= (b.x - near).abs() => Some(b),
+        let by = |from: f64| world.shrooms.iter().enumerate().filter(move |(_, m)| m.delay >= from && m.delay <= BLOOM_TILL);
+        let nearest = by(BLOOM_FROM).fold(None::<(usize, &Shroom)>, |b, m| match b {
+            Some(b) if (m.1.x - near).abs() >= (b.1.x - near).abs() => Some(b),
             _ => Some(m),
         });
-        s.bloom = nearest.or_else(|| {
-            by(FOLLOW + BLOOM_LEAD).fold(None::<&Shroom>, |b, m| match b {
-                Some(b) if m.delay <= b.delay => Some(b),
-                _ => Some(m),
+        s.bloom = nearest
+            .or_else(|| {
+                by(FOLLOW + BLOOM_LEAD).fold(None::<(usize, &Shroom)>, |b, m| match b {
+                    Some(b) if m.1.delay <= b.1.delay => Some(b),
+                    _ => Some(m),
+                })
             })
-        });
+            .map(|(i, _)| i);
         // the finale: one the forest has something for
         let in_reach: Vec<[f64; 3]> =
             treasures_all.into_iter().filter(|t| t[2] >= TREASURE_MIN && t[0] >= WORLD.x0 + TOUR_EDGE && t[0] <= WORLD.x1 - TOUR_EDGE).collect();
@@ -217,6 +221,10 @@ impl<'w> Story<'w> {
             s.web = s.middle(f64::INFINITY);
         }
         s
+    }
+
+    fn bloom_shroom(&self) -> Option<&Shroom> {
+        self.bloom.map(|i| &self.world.shrooms[i])
     }
 
     fn finale_at(&self) -> f64 {
@@ -239,7 +247,7 @@ impl<'w> Story<'w> {
     }
 
     fn bloom_at(&self) -> [f64; 2] {
-        match self.bloom {
+        match self.bloom_shroom() {
             Some(m) => [m.delay - BLOOM_LEAD, m.delay + GROW + BLOOM_STAY],
             None => [FOLLOW + NET_HOLD, FOLLOW + NET_HOLD],
         }
@@ -258,7 +266,7 @@ impl<'w> Story<'w> {
             return self.net(age);
         }
         if age < bloom1 {
-            let m = self.bloom.unwrap();
+            let m = self.bloom_shroom().unwrap();
             return Shot { name: "bloom", x: m.x, y: self.world.terrain.height_at(m.x), zoom: BLOOM_ZOOM, lift: ABOVE };
         }
         self.end(age, bloom1)
@@ -278,7 +286,7 @@ impl<'w> Story<'w> {
             Finale::Tour => return self.tour(age, from),
             _ => {}
         }
-        let start = self.bloom.map_or(0.0, |m| m.x);
+        let start = self.bloom_shroom().map_or(0.0, |m| m.x);
         if self.finale == Finale::Trees {
             if self.stops.is_none() {
                 let (lo, hi) = (WORLD.x0 + TREES_EDGE, WORLD.x1 - TREES_EDGE);
@@ -341,8 +349,8 @@ impl<'w> Story<'w> {
         if self.stops.is_none() {
             // what stands on the floor then, not within TOUR_EDGE of the world's sides, TOUR_APART apart at the least
             let (lo, hi) = (WORLD.x0 + TOUR_EDGE, WORLD.x1 - TOUR_EDGE);
-            let kinds = shrooms(self.m);
-            let w = self.world;
+            let kinds = shrooms(manifest());
+            let w = &self.world;
             let mut xs: Vec<f64> = w
                 .shrooms
                 .iter()
@@ -353,7 +361,7 @@ impl<'w> Story<'w> {
                 .collect();
             xs.sort_by(|a, b| a.partial_cmp(b).unwrap());
             let mut stops = spaced(&xs, |x| *x, TOUR_APART);
-            let start = self.bloom.map_or(0.0, |m| m.x);
+            let start = self.bloom_shroom().map_or(0.0, |m| m.x);
             if stops.is_empty() {
                 stops.push(start.max(lo).min(hi));
             }

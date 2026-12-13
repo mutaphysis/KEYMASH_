@@ -192,9 +192,10 @@ fn world_matches_ts() {
         }
         // the story's shots, its own finale and each asked for
         use forest::story::Story;
+        let story_world = std::sync::Arc::new(read_world_units(&u));
         for st in c["story"].as_array().unwrap() {
             let ask = st["ask"].as_str().map(|n| *forest::story::FINALES.iter().find(|f| f.name() == n).unwrap());
-            let mut s = Story::new(&m, &w, ask);
+            let mut s = Story::new(story_world.clone(), ask);
             assert_eq!(s.finale.name(), st["finale"].as_str().unwrap(), "{u:?} finale for {ask:?}");
             for (k, shot) in st["shots"].as_array().unwrap().iter().enumerate() {
                 let age = k as f64 * 0.5;

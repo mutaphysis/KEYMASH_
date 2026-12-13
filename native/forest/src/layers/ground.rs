@@ -35,8 +35,8 @@ fn bend_grid() -> ([i32; 2], u32, u32) {
 pub fn common(assets: &Assets, terrain: &Terrain, c: &mut Common) {
     let ground = assets.get("ground");
     let earth = mean_color(ground, FADE[0], 1.0);
-    let mut put = |k: &str, v: Vec<f64>| {
-        c.insert(k.into(), v);
+    let mut put = |k: &'static str, v: Vec<f64>| {
+        c.insert(k, v);
     };
     put("uSoilGain", gain(earth, &[mean_color(assets.get("soil-3"), 0.0, 1.0)], 0.6, 1.6).to_vec());
     put("uEarth", earth.to_vec());
@@ -86,7 +86,7 @@ impl Ground {
         let mut bake = Draw::new(device, kit.shaders, "soilBend", None, &[], None, Depth::None)?;
         textures.insert("uSoilBend", (&s.shade, &s.nearest));
         bake.bind_textures(device, &textures);
-        let shared: Vec<(&str, Vec<f64>)> = common.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
+        let shared: Vec<(&str, Vec<f64>)> = common.iter().map(|(k, v)| (*k, v.clone())).collect();
         bake.set(queue, &shared, &[("uSoilBendAt", &bend_at)]);
         let mut enc = device.create_command_encoder(&Default::default());
         bake.screen(&mut crate::render::pass(&mut enc, &bend, "soil bend", wgpu::Color::TRANSPARENT));

@@ -250,18 +250,22 @@ impl Layer for Far {
         for (&(r, _), uses) in self.uses.iter_mut() {
             let own: [(&str, &[f64]); 2] = [("uMist", &[mists[r]]), ("uAspect", &aspect)];
             for (d, u) in self.trees.iter().zip(uses.iter_mut()) {
-                d.set_use(u, queue, &f.shared, &own);
+                d.set_use(u, queue, &f.still, &own);
             }
         }
         for (r, u) in self.floors.iter_mut().enumerate() {
             let own: [(&str, &[f64]); 2] = [("uMist", &[mists[r]]), ("uAspect", &aspect)];
-            self.floor.set_use(u, queue, &f.shared, &own);
+            self.floor.set_use(u, queue, &f.still, &own);
         }
     }
 
     fn resize(&mut self, device: &wgpu::Device, _size: [u32; 2], sky: &wgpu::TextureView) {
         self.sky = Some(sky.clone());
         self.bind(device);
+    }
+
+    fn far(&mut self) -> Option<&mut Far> {
+        Some(self)
     }
 
     fn id(&self) -> &'static str {

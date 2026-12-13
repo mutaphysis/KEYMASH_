@@ -34,9 +34,9 @@ impl Layer for Rays {
     fn set(&mut self, queue: &wgpu::Queue, f: &Frame) {
         let light = ray_light(&f.now.c);
         self.on = f.now.c.sun.strength > 0.0 && light > 0.0;
-        for d in &mut self.draws {
-            d.set(queue, &f.shared, &[("uRayLight", &[light])]);
-        }
+        // the far shafts are the background's, through the camera as it is
+        self.draws[0].set(queue, &f.still, &[("uRayLight", &[light])]);
+        self.draws[1].set(queue, &f.shared, &[("uRayLight", &[light])]);
     }
 
     fn id(&self) -> &'static str {

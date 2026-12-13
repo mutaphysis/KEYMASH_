@@ -474,7 +474,7 @@ pub struct SurfaceClaim {
 pub struct Surface {
     terrain: Terrain,
     pub claims: Vec<SurfaceClaim>,
-    raised: Vec<(usize, Box<dyn Fn(f64) -> f64>)>,
+    raised: Vec<(usize, Box<dyn Fn(f64) -> f64 + Send + Sync>)>,
     pub ways: Vec<(usize, Vec<f32>)>,
 }
 
@@ -484,7 +484,7 @@ impl Surface {
     }
 
     /// takes the floor from x0 to x1; `height` raises the top there by that much over the floor
-    pub fn claim(&mut self, kind: SurfaceKind, owner: &'static str, x0: f64, x1: f64, height: Option<Box<dyn Fn(f64) -> f64>>) -> usize {
+    pub fn claim(&mut self, kind: SurfaceKind, owner: &'static str, x0: f64, x1: f64, height: Option<Box<dyn Fn(f64) -> f64 + Send + Sync>>) -> usize {
         let id = self.claims.len();
         self.claims.push(SurfaceClaim { id, kind, owner, x0: x0.min(x1), x1: x0.max(x1) });
         if let Some(h) = height {
