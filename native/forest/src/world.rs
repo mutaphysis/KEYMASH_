@@ -22,7 +22,13 @@ pub fn stream(seed: u32, name: &str, slice: u32) -> Mulberry32 {
 
 use crate::climate::{read_climate, Climate};
 use crate::crown::{read_crown, read_flecks, tree_season, Crown, Flecks};
+use crate::buried::{read_buried, Buried};
 use crate::far::{fresh_trunks, read_far, FarRow};
+use crate::ground::TREE_SINK;
+use crate::manifest::Manifest;
+use crate::roots::{read_roots, Root};
+use crate::space::{Soil, Surface, SurfaceKind};
+use crate::trees::{TREE_SCALE, TRUNK_FRAMES};
 use crate::ground::{read_terrain, Terrain, WORLD};
 use crate::lexicon::{read_words_units, Words};
 use crate::rng::hash_units;
@@ -38,6 +44,40 @@ pub struct World {
     /// the far woods, back to front
     pub far: Vec<FarRow>,
     pub climate: Climate,
+    pub buried: Vec<Buried>,
+    pub roots: Vec<Root>,
+    /// the readers' claims (world.ts keeps them in its World, the ground doesn't carry them)
+    pub soil: Soil,
+    pub surface: Surface,
+}
+
+/// a trunk's foot where it meets the floor, left and right of its anchor in library units (unmirrored), in TRUNKS
+/// order (world.ts FEET)
+const FEET: [[f64; 2]; 14] = [
+    [-150.0, 169.0],
+    [-114.0, 124.0],
+    [-119.0, 130.0],
+    [-64.0, 85.0],
+    [-94.0, 91.0],
+    [-106.0, 109.0],
+    [-120.0, 122.0],
+    [-105.0, 105.0],
+    [-107.0, 95.0],
+    [-120.0, 117.0],
+    [-112.0, 114.0],
+    [-109.0, 109.0],
+    [-127.0, 126.0],
+    [-119.0, 116.0],
+];
+/// a tree stands in front (its bark a walk) when it is less than this far back; the bark's walk ends this far under
+/// the lowest leaves over its trunk
+const FRONT: f64 = 0.5;
+const BARK_GAP: f64 = 60.0;
+
+/// the library's manifest, which the readers measure pictures by
+pub fn manifest() -> &'static Manifest {
+    static M: std::sync::OnceLock<Manifest> = std::sync::OnceLock::new();
+    M.get_or_init(|| Manifest::parse(include_str!("../../../src/modes/mycelium/assets/manifest.json")).expect("manifest"))
 }
 
 pub fn read_world(src: &str) -> World {
@@ -49,8 +89,40 @@ pub fn read_world_units(units: &[u16]) -> World {
     let seed = hash_units(units.iter().copied());
     let words = read_words_units(units);
     let terrain = read_terrain(&mut stream(seed, "terrain", 0));
+    let m = manifest();
+    let mut soil = Soil::new(&terrain);
+    let mut surface = Surface::new(&terrain);
     let trees = read_trees(&mut stream(seed, "trees", 0), WORLD.x0, WORLD.x1, &all_trunks());
+    for t in &trees {
+        let k = TREE_SCALE * t.scale;
+        let [l, r] = FEET[t.trunk];
+        let (a, b) = if t.flip { (-r, -l) } else { (l, r) };
+        surface.claim(SurfaceKind::Trunk, "trees", t.x + a * k, t.x + b * k, None);
+    }
     let mut crown = read_crown(&mut stream(seed, "crown", 0), &trees, WORLD.x0, WORLD.x1);
+    // the crown lays the bark's walks: it alone knows how low its leaves hang over each trunk
+    let feet: Vec<usize> = surface.claims.iter().filter(|c| c.kind == SurfaceKind::Trunk && c.owner == "trees").map(|c| c.id).collect();
+    for (i, t) in trees.iter().enumerate() {
+        if t.depth >= FRONT || i >= feet.len() {
+            continue;
+        }
+        let floor = terrain.height_at(t.x);
+        let f = m.frame(TRUNK_FRAMES[t.trunk]);
+        let h = f.ay * f.s * TREE_SCALE * t.scale * t.stretch;
+        let top = floor - TREE_SINK + h * t.tilt.cos();
+        let mut low = top;
+        for p in &crown.pieces {
+            let u = (p.dx / if p.dx > 0.0 { p.left } else { p.right }).abs();
+            if p.tree != i || u >= 1.0 {
+                continue;
+            }
+            let ry = p.ry * TREE_SCALE;
+            low = low.min(top + p.bottom * TREE_SCALE + ry - ry * (1.0 - u.powf(p.round)).powf(1.0 / p.round));
+        }
+        let up = ((low - BARK_GAP - floor) / t.tilt.cos()).max(0.0);
+        let pts = [t.x, floor, t.x + up * t.tilt.sin(), floor + up * t.tilt.cos()];
+        surface.walk(feet[i], pts.iter().map(|&v| v as f32).collect());
+    }
     let flecks = read_flecks(&mut stream(seed, "flecks", 0));
     // the back row's fresh trunks from a stream of their own, so the rows in front read as they did without them
     let fresh = fresh_trunks(&mut stream(seed, "far.fresh", 0), &trees);
@@ -61,5 +133,8 @@ pub fn read_world_units(units: &[u16]) -> World {
         crown.season = climate.season;
         crown.seasons = trees.iter().map(|t| tree_season(climate.season, t)).collect();
     }
-    World { words, terrain, trees, crown, flecks, far, climate }
+    // the soil: what lies buried claims its room first, then the roots around it
+    let buried = read_buried(m, &mut stream(seed, "buried", 0), terrain.bands, WORLD.x0, WORLD.x1, &mut soil);
+    let roots = read_roots(&mut stream(seed, "roots", 0), &trees, &mut soil);
+    World { words, terrain, trees, crown, flecks, far, climate, buried, roots, soil, surface }
 }

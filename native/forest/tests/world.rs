@@ -96,6 +96,22 @@ fn world_matches_ts() {
                 assert!((*a as f64 - b).abs() <= 1e-3 * b.abs().max(1.0), "{u:?} {name} sample {i}: {a} vs {b}");
             }
         }
+        // what lies buried, and the roots grown around it (a sample of their points)
+        let buried: Vec<forest::buried::Buried> = serde_json::from_value(c["buried"].clone()).unwrap();
+        assert_eq!(w.buried.len(), buried.len(), "{u:?} buried");
+        for (i, (a, b)) in w.buried.iter().zip(&buried).enumerate() {
+            assert_eq!((&a.frame, a.flip), (&b.frame, b.flip), "{u:?} buried {i}");
+            close_all(&[a.x, a.depth, a.scale, a.tilt], &Value::from(vec![b.x, b.depth, b.scale, b.tilt]), &format!("{u:?} buried {i}"));
+        }
+        let roots = c["roots"].as_array().unwrap();
+        assert_eq!(w.roots.len(), roots.len(), "{u:?} roots");
+        for (i, (a, b)) in w.roots.iter().zip(roots).enumerate() {
+            assert_eq!(a.tree as u64, b["tree"].as_u64().unwrap(), "{u:?} root {i} tree");
+            assert_eq!(a.pts.len() as u64, b["n"].as_u64().unwrap(), "{u:?} root {i} points");
+            close(a.along0, &b["along0"], &format!("{u:?} root {i} along0"));
+            let mine: Vec<f64> = a.pts.iter().step_by(k).map(|&v| v as f64).collect();
+            close_all(&mine, &b["pts"], &format!("{u:?} root {i} pts"));
+        }
         let crown: Crown = serde_json::from_value(c["crown"].clone()).unwrap();
         assert_eq!(w.crown.pieces.len(), crown.pieces.len(), "{u:?} pieces");
         for (i, (a, b)) in w.crown.pieces.iter().zip(&crown.pieces).enumerate() {

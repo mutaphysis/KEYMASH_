@@ -1,6 +1,7 @@
 //! MYCELIUM_'s forest in Rust: the readers (pure, as the TS ones: the same text gives the same forest) and the
 //! renderer on wgpu, drawing with the web's own shaders turned into WGSL (the `shaders` tool).
 pub mod assets;
+pub mod buried;
 pub mod climate;
 pub mod crown;
 pub mod ease;
@@ -13,6 +14,8 @@ pub mod manifest;
 pub mod render;
 pub mod ground;
 pub mod rng;
+pub mod roots;
+pub mod space;
 pub mod trees;
 pub mod wind;
 pub mod world;

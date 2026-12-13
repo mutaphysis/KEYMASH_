@@ -31,3 +31,8 @@ impl Mulberry32 {
         (t ^ (t >> 14)) as f64 / 4294967296.0
     }
 }
+
+/// a + (b - a) × the next number, as the readers' `span` writes it (so it rounds as theirs does)
+pub fn span(r: &mut Mulberry32, a: f64, b: f64) -> f64 {
+    a + (b - a) * r.next()
+}
