@@ -45,6 +45,44 @@ pub struct Program {
     layout: wgpu::BindGroupLayout,
     pipeline_layout: wgpu::PipelineLayout,
     refl: Arc<Reflection>,
+    /// where each uniform lies (in either stage's block, or both), worked out once: `set` runs for every shared
+    /// value of every draw of every frame
+    slots: Arc<HashMap<String, Vec<Slot>>>,
+    /// the uniforms' names, by the index Bindings tracks them under
+    members: Arc<Vec<String>>,
+}
+
+/// a uniform in a block: its numbers at `offset`, `comps` to an element, `count` elements `stride` bytes apart
+#[derive(Clone, Copy)]
+struct Slot {
+    block: usize,
+    member: usize,
+    offset: u32,
+    comps: u32,
+    count: u32,
+    stride: u32,
+    kind: Kind,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    F32,
+    I32,
+    U32,
+}
+
+impl Slot {
+    /// member `m` of block `block` (`member`: its index among the program's names), from its WGSL type
+    fn of(block: usize, member: usize, m: &Member) -> Slot {
+        // an array's elements stride evenly over its size (std140: a vec4 apart)
+        let (ty, count) = match m.ty.strip_prefix("array<").and_then(|t| t.strip_suffix('>')).and_then(|t| t.rsplit_once(", ")) {
+            Some((el, n)) => (el, n.parse::<u32>().unwrap_or(1)),
+            None => (m.ty.as_str(), 1),
+        };
+        let comps = if ty.starts_with("vec2") { 2 } else if ty.starts_with("vec3") { 3 } else if ty.starts_with("vec4") { 4 } else { 1 };
+        let kind = if ty.contains("i32") { Kind::I32 } else if ty.contains("u32") { Kind::U32 } else { Kind::F32 };
+        Slot { block, member, offset: m.offset, comps, count, stride: m.size / count, kind }
+    }
 }
 
 /// the shaders tool's folder, and the programs and pipelines made from it, each made once: every slice draws with
@@ -147,7 +185,18 @@ impl Program {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        Ok(Program { name: name.into(), vs, fs, layout, pipeline_layout, refl })
+        let mut slots: HashMap<String, Vec<Slot>> = HashMap::new();
+        let mut members = vec![];
+        for (k, b) in refl.blocks.values().enumerate() {
+            for m in &b.members {
+                let i = members.iter().position(|n| *n == m.name).unwrap_or_else(|| {
+                    members.push(m.name.clone());
+                    members.len() - 1
+                });
+                slots.entry(m.name.clone()).or_default().push(Slot::of(k, i, m));
+            }
+        }
+        Ok(Program { name: name.into(), vs, fs, layout, pipeline_layout, refl, slots: Arc::new(slots), members: Arc::new(members) })
     }
 
     /// a pipeline drawing this program into `format`, its vertices from `buffers`; `target`: into a texture something
@@ -201,7 +250,7 @@ impl Program {
                 (b.binding, vec![0u8; buffer.size() as usize], buffer)
             })
             .collect();
-        Bindings { blocks, unset: self.refl.blocks.values().flat_map(|b| b.members.iter().map(|m| m.name.clone())).collect() }
+        Bindings { blocks, set: vec![false; self.members.len()] }
     }
 
     /// a bind group over `b`'s buffers and the textures by GLSL name; a texture the program reads must be given
@@ -223,27 +272,17 @@ impl Program {
     /// sets uniform `name` in `b` from numbers (ints where the GLSL has ints); a name neither stage declares is
     /// ignored, as the shared values are given to every program (src/engine/gl.ts's `use(shared, own)`)
     pub fn set(&self, b: &mut Bindings, name: &str, values: &[f64]) {
-        for (block, (_, bytes, _)) in self.refl.blocks.values().zip(b.blocks.iter_mut()) {
-            let Some(m) = block.members.iter().find(|m| m.name == name) else { continue };
-            b.unset.remove(name);
-            // an array's elements stride evenly over its size (std140: a vec4 apart)
-            let (ty, count) = match m.ty.strip_prefix("array<").and_then(|t| t.strip_suffix('>')).and_then(|t| t.rsplit_once(", ")) {
-                Some((el, n)) => (el.to_string(), n.parse::<u32>().unwrap_or(1)),
-                None => (m.ty.clone(), 1),
-            };
-            let comps = if ty.starts_with("vec2") { 2 } else if ty.starts_with("vec3") { 3 } else if ty.starts_with("vec4") { 4 } else { 1 };
-            let int = ty.contains("i32");
-            let uint = ty.contains("u32");
-            let stride = m.size / count;
-            for (k, v) in values.iter().enumerate().take((comps * count) as usize) {
-                let (el, c) = (k as u32 / comps, k as u32 % comps);
-                let at = (m.offset + el * stride + c * 4) as usize;
-                let word = if int {
-                    (*v as i32).to_le_bytes()
-                } else if uint {
-                    (*v as u32).to_le_bytes()
-                } else {
-                    (*v as f32).to_le_bytes()
+        let Some(slots) = self.slots.get(name) else { return };
+        for s in slots {
+            b.set[s.member] = true;
+            let bytes = &mut b.blocks[s.block].1;
+            for (k, v) in values.iter().enumerate().take((s.comps * s.count) as usize) {
+                let (el, c) = (k as u32 / s.comps, k as u32 % s.comps);
+                let at = (s.offset + el * s.stride + c * 4) as usize;
+                let word = match s.kind {
+                    Kind::F32 => (*v as f32).to_le_bytes(),
+                    Kind::I32 => (*v as i32).to_le_bytes(),
+                    Kind::U32 => (*v as u32).to_le_bytes(),
                 };
                 bytes[at..at + 4].copy_from_slice(&word);
             }
@@ -251,14 +290,15 @@ impl Program {
     }
 
     /// the uniforms no `set` has reached yet: left at 0, which is seldom what a shader wants
-    pub fn unset<'a>(&self, b: &'a Bindings) -> impl Iterator<Item = &'a String> {
-        b.unset.iter()
+    pub fn unset<'a>(&'a self, b: &'a Bindings) -> impl Iterator<Item = &'a String> {
+        self.members.iter().zip(&b.set).filter(|(_, set)| !**set).map(|(n, _)| n)
     }
 }
 
 pub struct Bindings {
     blocks: Vec<(u32, Vec<u8>, wgpu::Buffer)>,
-    unset: std::collections::BTreeSet<String>,
+    /// which of the program's uniforms a `set` has reached (by Program::members)
+    set: Vec<bool>,
 }
 
 impl Bindings {
