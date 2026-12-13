@@ -2,7 +2,7 @@
 //! forest moves to Rust. `cargo run -p shaders` (from native/):
 //!
 //! 1. `bun shaders/dump.ts`: every program's stages, #includes and #defines in place (src/engine/shaders.ts).
-//! 2. glslang: GLSL → SPIR-V. `#version 300 es` becomes 450; `-R` gathers the loose uniforms of a stage into one
+//! 2. glslang: GLSL → SPIR-V. The varyings' locations pinned by name first (pin_locations). `#version 300 es` becomes 450; `-R` gathers the loose uniforms of a stage into one
 //!    block (gl_DefaultUniformBlock), the bindings and locations are numbered automatically.
 //! 3. spirv-opt `--split-combined-image-sampler`: a `sampler2D` becomes a texture and a sampler, as WebGPU has them
 //!    (naga's SPIR-V reader takes no combined ones). Both keep the old binding.
@@ -20,7 +20,7 @@
 //! Writes `native/target/shaders/<program>.vert.wgsl`, `.frag.wgsl` and `<program>.json` (its blocks' members with
 //! their offsets, its textures and samplers by name and binding): the renderer sets uniforms by name from it, as
 //! src/engine/gl.ts does. Needs bun, glslang and spirv-opt (Homebrew: glslang, spirv-tools) on PATH.
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -68,10 +68,45 @@ fn run(cmd: &mut Command) -> Result<(), String> {
     Err(format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)))
 }
 
+/// the varyings' locations pinned by name: the vertex stage's outs numbered in order, the fragment stage's ins given
+/// the same. glslang's --auto-map-locations numbers each stage on its own, by what it uses, so a fragment stage that
+/// skips a varying would read the next one in its place (WebGL matches them by name)
+fn pin_locations(src: &str, stage: &str, at: &mut HashMap<String, u32>) -> Result<String, String> {
+    let decl = regex::Regex::new(r"(?m)^(\s*)((?:(?:flat|smooth|centroid|highp|mediump|lowp)\s+)*)(in|out)\s+(\w+)\s+(\w+)\s*(\[\s*(\d+)\s*\])?\s*;").unwrap();
+    let want = if stage == "vert" { "out" } else { "in" };
+    let mut next = 0;
+    let mut err = None;
+    let out = decl.replace_all(src, |c: &regex::Captures| {
+        if &c[3] != want {
+            return c[0].to_string();
+        }
+        let name = c[5].to_string();
+        let loc = if stage == "vert" {
+            let l = next;
+            // a matrix takes a location per column, an array one per element
+            let cols = c[4].strip_prefix("mat").and_then(|m| m[..1].parse::<u32>().ok()).unwrap_or(1);
+            next += cols * c.get(7).map_or(1, |n| n.as_str().parse().unwrap_or(1));
+            at.insert(name, l);
+            l
+        } else {
+            match at.get(&name) {
+                Some(&l) => l,
+                None => {
+                    err = Some(format!("{name}: read by the fragment stage, not written by the vertex stage"));
+                    0
+                }
+            }
+        };
+        format!("{}layout(location = {loc}) {}{} {} {}{};", &c[1], &c[2], &c[3], &c[4], &c[5], c.get(6).map_or("", |m| m.as_str()))
+    });
+    err.map_or(Ok(out.into_owned()), Err)
+}
+
 /// one stage's GLSL file → split SPIR-V → a naga module
-fn module(glsl: &Path, stage: &str, work: &Path) -> Result<naga::Module, String> {
+fn module(glsl: &Path, stage: &str, work: &Path, locations: &mut HashMap<String, u32>) -> Result<naga::Module, String> {
     let name = glsl.file_name().unwrap().to_string_lossy().to_string();
     let src = std::fs::read_to_string(glsl).map_err(|e| e.to_string())?;
+    let src = pin_locations(&src, stage, locations)?;
     // 450 for Vulkan's rules; the `precision` lines stay, they mean nothing there
     let src = src.replacen("#version 300 es", "#version 450", 1);
     let g = work.join(format!("{name}.glsl"));
@@ -231,8 +266,9 @@ fn main() {
     for name in &names {
         let mut refl = Reflection::default();
         let mut result = Ok(());
+        let mut locations = HashMap::new();
         for stage in ["vert", "frag"] {
-            let r = module(&glsl.join(format!("{name}.{stage}")), stage, &work).and_then(|mut m| {
+            let r = module(&glsl.join(format!("{name}.{stage}")), stage, &work, &mut locations).and_then(|mut m| {
                 rebind(&mut m, stage, &mut refl);
                 let src = padded(&wgsl(&m)?)?;
                 let src = if stage == "vert" { flippable(&src)? } else { src };
