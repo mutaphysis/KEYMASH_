@@ -7,6 +7,7 @@ use std::path::Path;
 use crate::assets::Assets;
 use crate::gpu::{self, Bindings, Program};
 
+pub mod buried;
 pub mod canopy;
 pub mod far;
 pub mod ground;
@@ -186,6 +187,11 @@ pub struct Frame<'a> {
     /// seconds of the slice's life (its clock: the net grows on it), and reduced motion (all of it there at once)
     pub age: f64,
     pub gentle: bool,
+    /// the renderer's clock, seconds, and since the frame before
+    pub time: f64,
+    pub dt: f64,
+    /// the camera: centre x, y; half width, half height
+    pub cam: [f64; 4],
 }
 
 impl Frame<'_> {

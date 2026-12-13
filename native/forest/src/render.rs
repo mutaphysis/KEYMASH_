@@ -89,6 +89,8 @@ pub struct Renderer {
     pub cam: [f64; 4],
     /// seconds the slice had lived when the run began (its clock: the net grows on it)
     pub age: f64,
+    /// the clock at the frame before
+    last: Option<f64>,
 }
 
 impl Renderer {
@@ -103,6 +105,9 @@ impl Renderer {
     ) -> Result<Renderer, String> {
         layers::trunks::load(assets, &world.trees)?;
         for k in layers::far::pictures(&assets.manifest, &world.far) {
+            assets.add(&k)?;
+        }
+        for k in layers::buried::pictures(&assets.manifest) {
             assets.add(&k)?;
         }
         for k in layers::canopy::pictures() {
@@ -126,6 +131,7 @@ impl Renderer {
             Box::new(layers::roots::Roots::new(&kit, &terrain, &world.trees, &world.roots)?),
             Box::new(layers::hyphae::HyphaeLayer::new(&kit, &terrain, &world.hyphae, &world.shrooms)?),
             Box::new(layers::trunks::Trunks::new(&kit, &terrain, &world.trees)?),
+            Box::new(layers::buried::BuriedLayer::new(&kit, &terrain, &world.buried)?),
         ];
         let canopy = Canopy::new(&kit, &terrain, &world.trees, &world.crown.pieces)?;
         let mut order = forest_order(&world.crown.pieces);
@@ -135,7 +141,7 @@ impl Renderer {
         shade.bake_all(device, queue);
         let post = Draw::new(device, shaders, "post", Some(format), &[], None, Depth::None)?;
         let cam = [0.0, terrain.height_at(0.0) - 40.0, 320.0, 180.0];
-        Ok(Renderer { layers, canopy, shade, order, slots, post, stock, scene: None, terrain, flecks: world.flecks, common, cam, age: 0.0 })
+        Ok(Renderer { layers, canopy, shade, order, slots, post, stock, scene: None, terrain, flecks: world.flecks, common, cam, age: 0.0, last: None })
     }
 
     /// uniforms no one has set: printed once, so a missing shared value doesn't pass as black
@@ -195,7 +201,8 @@ impl Renderer {
         shared.push(("uCam", self.cam.to_vec()));
         shared.push(("uForward", vec![0.0]));
         shared.push(("uReach", vec![0.0]));
-        let f = Frame { shared, size, weathered: climate::weathered(now), age: self.age + time, gentle: false };
+        let f = Frame { shared, size, weathered: climate::weathered(now), age: self.age + time, gentle: false, time, dt: self.last.map_or(0.0, |l| (time - l).max(0.0)), cam: self.cam };
+        self.last = Some(time);
         for l in &mut self.layers {
             l.set(queue, &f);
         }
