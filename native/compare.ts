@@ -15,7 +15,22 @@ const opt = (name: string, def: string) => {
   return v;
 };
 /** the layers the port draws (the canopy draws whatever is hidden) */
-const PORTED = ['sky', 'far', 'ridge', 'ground', 'roots', 'hyphae', 'trunks', 'buried', 'growth', 'fog', 'rays', 'rain', 'fireflies'];
+const PORTED = [
+  'sky',
+  'far',
+  'ridge',
+  'ground',
+  'roots',
+  'hyphae',
+  'trunks',
+  'buried',
+  'growth',
+  'fog',
+  'rays',
+  'rain',
+  'fireflies',
+  'snow',
+];
 const port = opt('--port', '5173');
 const out = opt('--out', new URL('target/compare', import.meta.url).pathname);
 const cam = opt('--cam', '0,700,1400,790').split(',').map(Number);

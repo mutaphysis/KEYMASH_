@@ -128,13 +128,16 @@ impl Renderer {
         let floor = floor::build(&terrain);
         let stock = Stock::new(device, queue, assets, &floor.at);
         let kit = Kit { device, queue, shaders, assets, stock: &stock };
+        // in the order the web's kinds draw at one anchor (render.ts kinds): the snow's pack before the fog's veils
+        // and the mushrooms standing in them
         let layers: Vec<Box<dyn Layer>> = vec![
             Box::new(layers::sky::Sky::new(&kit)?),
             Box::new(layers::far::Far::new(&kit, &world.far)?),
             Box::new(layers::ridge::Ridge::new(&kit, &terrain)?),
-            Box::new(layers::ground::Ground::new(&kit, &floor.verts, &common)?),
+            Box::new(layers::snow::Snow::new(&kit, &terrain, layers::ridge::strip_h(assets))?),
             Box::new(layers::fog::Fog::new(&kit, &terrain, &world.trees)?),
             Box::new(layers::growth::Growth::new(&kit, &terrain, &world.plants, &world.shrooms)?),
+            Box::new(layers::ground::Ground::new(&kit, &floor.verts, &common)?),
             Box::new(layers::roots::Roots::new(&kit, &terrain, &world.trees, &world.roots)?),
             Box::new(layers::hyphae::HyphaeLayer::new(&kit, &terrain, &world.hyphae, &world.shrooms)?),
             Box::new(layers::trunks::Trunks::new(&kit, &terrain, &world.trees)?),

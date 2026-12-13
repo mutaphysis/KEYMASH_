@@ -20,6 +20,7 @@ pub mod rays;
 pub mod ridge;
 pub mod roots;
 pub mod shade;
+pub mod snow;
 pub mod sky;
 pub mod trunks;
 

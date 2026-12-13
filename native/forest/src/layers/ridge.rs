@@ -56,11 +56,17 @@ pub fn build(g: &Terrain, strip_h: f64) -> Vec<f32> {
     v
 }
 
+/// the hill's strip's height (view units): its picture at STRIP_TILE wide
+pub fn strip_h(assets: &crate::assets::Assets) -> f64 {
+    let pic = assets.get("ground-c");
+    STRIP_TILE * pic.height() as f64 / pic.width() as f64
+}
+
 impl Ridge {
     pub fn new(kit: &Kit, terrain: &Terrain) -> Result<Ridge, String> {
         let (device, queue) = (kit.device, kit.queue);
         let pic = kit.assets.get("ground-c");
-        let strip_h = STRIP_TILE * pic.height() as f64 / pic.width() as f64;
+        let strip_h = strip_h(kit.assets);
         // the moss carpets' colour matched to the band's moss (rows 15–34 % of the picture: under the tufts, above
         // the stones)
         let carpets: Vec<_> = MOSSES.iter().map(|m| mean_color(kit.assets.get(m), 0.0, 1.0)).collect();
