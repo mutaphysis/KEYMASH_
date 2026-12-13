@@ -6,6 +6,7 @@
 //! weather the forests shown no longer carry over everything. What the director asks of the forest is here too.
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use std::sync::Arc;
 
 use crate::assets::Assets;
@@ -77,21 +78,57 @@ struct Targets {
     sky: wgpu::TextureView,
 }
 
-/// the slice prepared for the next journey: the world it reads, the slice it follows and that one's woods then
+/// the slice prepared for the next journey: the world it reads, the slice it follows and that one's woods then, the
+/// far woods it stands; built on a thread of its own
 struct Coming {
     world: Arc<World>,
     from: SliceId,
     woods: Vec<FarRow>,
-    slice: Slice,
+    rows: Vec<FarRow>,
+    state: Build,
+}
+
+enum Build {
+    /// on its thread, for the targets as they were then (their size)
+    On(Receiver<Result<Slice, String>>, Option<[u32; 2]>),
+    Done(Slice),
+    Failed,
+}
+
+/// what building a slice takes, all of it shared, to hand to a thread: building one (its meshes, bind groups, the
+/// shade map's bake, its new trees' pictures decoded and uploaded) costs tens of ms, more on an Apple TV, and a frame
+/// has 16
+#[derive(Clone)]
+struct Builder {
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    shaders: Arc<Shaders>,
+    assets: Arc<Assets>,
+    base: Arc<Stock>,
+}
+
+impl Builder {
+    /// a slice for `world` standing far woods `rows`, the pictures it stands loaded first, fitted to the targets
+    /// (their size and the sky's) if there are any yet; `now`: the climate it will show in, and reduced motion (Slice::new)
+    fn build(&self, world: Arc<World>, rows: Vec<FarRow>, targets: Option<([u32; 2], wgpu::TextureView)>, now: Option<(ClimateNow, bool)>) -> Result<Slice, String> {
+        for k in slice::pictures(&self.assets, &world, &rows) {
+            self.assets.add(&k)?;
+        }
+        let mut s = Slice::new(&self.device, &self.queue, &self.shaders, &self.assets, &self.base, world, rows, now.as_ref().map(|(n, g)| (n, *g)))?;
+        if let Some((size, sky)) = targets {
+            s.resize(&self.device, size, &sky);
+        }
+        Ok(s)
+    }
 }
 
 pub struct Renderer {
     shaders: Arc<Shaders>,
-    pub assets: Assets,
+    pub assets: Arc<Assets>,
     /// the pictures every slice stands (PICTURES and what the renderer loads with them): never pruned
     fixed: HashSet<String>,
     /// the pictures every slice shares
-    base: Stock,
+    base: Arc<Stock>,
     post: Draw,
     /// a fading forest's target laid over the scene: a use per slice that may fade in one frame
     fade: Draw,
@@ -101,6 +138,8 @@ pub struct Renderer {
     ids: SliceId,
     pub current: Option<SliceId>,
     coming: Option<Coming>,
+    /// held by every thread building a slice: pictures aren't pruned while one is, it may be decoding some
+    building: Arc<()>,
     /// the climate going on, what the text asks of it, and an edit's journey under way (the text it goes to, the
     /// climate as it set out, where the text starts)
     pub now: ClimateNow,
@@ -133,7 +172,8 @@ impl Renderer {
             assets.add(&k)?;
         }
         let fixed = assets.keys();
-        let base = Stock::new(device, queue, &assets);
+        let base = Arc::new(Stock::new(device, queue, &assets));
+        let assets = Arc::new(assets);
         let shaders = Arc::new(Shaders::new(shaders));
         let post = Draw::new(device, &shaders, "post", Some(format), &[], None, Depth::None)?;
         let fade = Draw::new(device, &shaders, "fade", None, &[], Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING), Depth::None)?;
@@ -152,6 +192,7 @@ impl Renderer {
             ids: 0,
             current: None,
             coming: None,
+            building: Arc::new(()),
             now,
             text,
             trip: None,
@@ -168,22 +209,24 @@ impl Renderer {
             hidden: Default::default(),
         };
         let rows = world.far.clone();
-        let s = r.build(device, queue, world, rows)?;
+        let s = r.builder(device, queue).build(world, rows, None, None)?;
         r.push(s);
         r.home(0.0);
         Ok(r)
     }
 
-    /// a slice for `world` standing far woods `rows`, the pictures it stands loaded first
+    fn builder(&self, device: &wgpu::Device, queue: &wgpu::Queue) -> Builder {
+        Builder { device: device.clone(), queue: queue.clone(), shaders: self.shaders.clone(), assets: self.assets.clone(), base: self.base.clone() }
+    }
+
+    /// the targets as a slice built now fits them
+    fn fit(&self) -> Option<([u32; 2], wgpu::TextureView)> {
+        self.targets.as_ref().map(|t| (t.size, t.sky.clone()))
+    }
+
+    /// a slice for `world` standing far woods `rows`, built here and now, for the climate as it stands
     fn build(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, world: Arc<World>, rows: Vec<FarRow>) -> Result<Slice, String> {
-        for k in slice::pictures(&self.assets, &world, &rows) {
-            self.assets.add(&k)?;
-        }
-        let mut s = Slice::new(device, queue, &self.shaders, &self.assets, &self.base, world, rows)?;
-        if let Some(t) = &self.targets {
-            s.resize(device, t.size, &t.sky);
-        }
-        Ok(s)
+        self.builder(device, queue).build(world, rows, self.fit(), Some((self.now.clone(), self.gentle)))
     }
 
     fn push(&mut self, s: Slice) -> SliceId {
@@ -335,9 +378,23 @@ impl Renderer {
     /// will stand once the journey has flown a step), its own giving only their back row
     pub fn add_slice(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, world: Arc<World>, from: SliceId) -> Option<SliceId> {
         let woods = self.slice_mut(from)?.far_rows();
+        self.poll(device);
         if let Some(c) = self.coming.take() {
             if Arc::ptr_eq(&c.world, &world) && c.from == from && c.woods == woods {
-                return Some(self.push(c.slice));
+                let built = match c.state {
+                    Build::Done(s) => Some(s),
+                    // asked for before its thread was done (the director waits for ready): waited for
+                    Build::On(rx, _) => rx.recv().ok().and_then(Result::ok).map(|mut s| {
+                        if let Some(t) = &self.targets {
+                            s.resize(device, t.size, &t.sky);
+                        }
+                        s
+                    }),
+                    Build::Failed => None,
+                };
+                if let Some(s) = built {
+                    return Some(self.push(s));
+                }
             }
         }
         let rows = onward(&woods, &world.far);
@@ -350,17 +407,55 @@ impl Renderer {
         }
     }
 
-    /// add_slice(world, from) is coming: built now, while the forest grows, so the journey doesn't wait for it
+    /// add_slice(world, from) is coming: built now, on a thread, while the forest grows, so neither a frame nor the
+    /// journey waits for it (ready says when it is there)
     pub fn prepare(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, world: Arc<World>, from: SliceId) {
         let Some(woods) = self.slice_mut(from).map(|s| s.far_rows()) else { return };
         if self.coming.as_ref().is_some_and(|c| Arc::ptr_eq(&c.world, &world) && c.from == from && c.woods == woods) {
             return;
         }
         let rows = onward(&woods, &world.far);
-        match self.build(device, queue, world.clone(), rows) {
-            Ok(slice) => self.coming = Some(Coming { world, from, woods, slice }),
-            Err(e) => eprintln!("forest: preparing the next slice: {e}"),
-        }
+        let (b, fit, token, now) = (self.builder(device, queue), self.fit(), self.building.clone(), Some((self.now.clone(), self.gentle)));
+        let size = fit.as_ref().map(|f| f.0);
+        let (w, r) = (world.clone(), rows.clone());
+        let (tx, rx) = channel();
+        // a slice asked for meanwhile drops this one's receiver: the thread's slice then goes with it, there
+        std::thread::spawn(move || {
+            let _building = token;
+            let _ = tx.send(b.build(w, r, fit, now));
+        });
+        self.coming = Some(Coming { world, from, woods, rows, state: Build::On(rx, size) });
+    }
+
+    /// the coming slice, if its thread is done: fitted to the targets if they changed meanwhile
+    fn poll(&mut self, device: &wgpu::Device) {
+        let Some(c) = &mut self.coming else { return };
+        let Build::On(rx, size) = &c.state else { return };
+        let state = match rx.try_recv() {
+            Err(TryRecvError::Empty) => return,
+            Ok(Ok(mut s)) => {
+                if let Some(t) = self.targets.as_ref().filter(|t| Some(t.size) != *size) {
+                    s.resize(device, t.size, &t.sky);
+                }
+                Build::Done(s)
+            }
+            Ok(Err(e)) => {
+                eprintln!("forest: preparing the next slice: {e}");
+                Build::Failed
+            }
+            Err(TryRecvError::Disconnected) => {
+                eprintln!("forest: preparing the next slice: its thread failed");
+                Build::Failed
+            }
+        };
+        c.state = state;
+    }
+
+    /// whether a journey from slice `from` may set out: what it flies to is built (or couldn't be, and add_slice
+    /// tries again)
+    pub fn ready(&mut self, device: &wgpu::Device, from: SliceId) -> bool {
+        self.poll(device);
+        !self.coming.as_ref().is_some_and(|c| c.from == from && matches!(c.state, Build::On(..)))
     }
 
     pub fn drop_slice(&mut self, id: SliceId) {
@@ -376,13 +471,16 @@ impl Renderer {
 
     /// the pictures no slice stands any more go (a slice goes, or its far woods lose a row)
     fn prune(&mut self) {
+        if Arc::strong_count(&self.building) > 1 {
+            return;
+        }
         let mut keep = self.fixed.clone();
         let mut stood = |world: &World, rows: &[FarRow]| keep.extend(slice::pictures(&self.assets, world, rows));
         for (_, s) in &mut self.slices {
             stood(&s.world.clone(), &s.far_rows());
         }
-        if let Some(c) = &mut self.coming {
-            stood(&c.world.clone(), &c.slice.far_rows());
+        if let Some(c) = &self.coming {
+            stood(&c.world, &c.rows);
         }
         self.assets.prune(&keep);
     }
@@ -458,8 +556,8 @@ impl Renderer {
         for (_, s) in &mut self.slices {
             s.resize(device, size, &sky);
         }
-        if let Some(c) = &mut self.coming {
-            c.slice.resize(device, size, &sky);
+        if let Some(Coming { state: Build::Done(s), .. }) = &mut self.coming {
+            s.resize(device, size, &sky);
         }
         self.targets = Some(Targets { size, scene, depth, aside, sky });
     }
@@ -485,6 +583,10 @@ impl Renderer {
         self.clamp();
         for (_, s) in &mut self.slices {
             s.step(device, queue, dt, &self.now);
+        }
+        // the coming slice's shade keeps up with the sun too, so it isn't all baked again in the frame it first shows
+        if let Some(Coming { state: Build::Done(s), .. }) = &mut self.coming {
+            s.follow(device, queue, &self.now);
         }
 
         // a slice drawn whole; while a journey moves a forest, the current slice's background first, then every

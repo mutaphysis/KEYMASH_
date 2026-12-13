@@ -124,8 +124,17 @@ pub struct Shade {
 }
 
 impl Shade {
-    /// `target`: the map (Stock::shade); the trunks' meshes, the canopy and the forest's order give the tiles
-    pub fn new(device: &wgpu::Device, shaders: &crate::gpu::Shaders, target: wgpu::TextureView, canopy: &Canopy, trunks: &[f32], order: &[Step]) -> Result<Shade, String> {
+    /// `target`: the map (Stock::shade); the trunks' meshes, the canopy and the forest's order give the tiles; `sun`:
+    /// the sun's slant to bake at first (none: the calm afternoon's, as the web's slice starts)
+    pub fn new(
+        device: &wgpu::Device,
+        shaders: &crate::gpu::Shaders,
+        target: wgpu::TextureView,
+        canopy: &Canopy,
+        trunks: &[f32],
+        order: &[Step],
+        sun: Option<f64>,
+    ) -> Result<Shade, String> {
         let draw = Draw::with_format(device, shaders, "shade", FORMAT, true, &[], None, Depth::None)?;
         let uses = (0..TILES).map(|_| draw.fork(device, &Default::default())).collect();
         let n = canopy.count as f64;
@@ -152,7 +161,8 @@ impl Shade {
             }
         }
         debug_assert!(TREES_MAX + SHADE_TRUNK as usize <= SHADE_PIECE as usize);
-        let calm_sun = calm().sun.slant;
+        let sun = sun.unwrap_or(calm().sun.slant);
+        let lean = if sun == calm().sun.slant { SHADE_SLANT } else { shade_slant(sun) };
         Ok(Shade {
             draw,
             uses,
@@ -161,9 +171,9 @@ impl Shade {
             pieces: canopy.pieces.clone(),
             shape: canopy.shape.clone(),
             count: canopy.count,
-            lean: SHADE_SLANT,
-            floor: LeanPair::new(SHADE_SLANT, FLOOR_STEP),
-            rays: LeanPair::new(calm_sun, RAY_STEP),
+            lean,
+            floor: LeanPair::new(lean, FLOOR_STEP),
+            rays: LeanPair::new(sun, RAY_STEP),
         })
     }
 

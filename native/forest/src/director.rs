@@ -486,7 +486,8 @@ impl Director {
         let told = self.gentle || Some(cur) == self.held_in || done;
         let go = quick || self.asked || (self.full >= FULL_DWELL && age >= STAY && told);
         if let Some(x) = n {
-            if go && is_front(&x, &self.front) && self.mist == 0.0 {
+            // and once the slice it flies to is built (on a thread: render.rs prepare)
+            if go && is_front(&x, &self.front) && self.mist == 0.0 && st.r.ready(st.device, cur) {
                 self.depart(st, cur, x, quick);
             }
         }

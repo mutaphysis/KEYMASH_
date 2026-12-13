@@ -129,8 +129,19 @@ pub struct Slice {
 
 impl Slice {
     /// slice `world` standing its far woods `rows` (its own, or those it takes over on a journey); every picture it
-    /// stands loaded (pictures)
-    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, shaders: &Shaders, assets: &Assets, base: &Stock, world: Arc<World>, rows: Vec<FarRow>) -> Result<Slice, String> {
+    /// stands loaded (pictures). `now`: the climate it will show in, for one built ahead (on a thread): its shade map
+    /// baked for that sun and its leaves fallen a while, not in the frame it first shows; none: as the web starts one
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        shaders: &Shaders,
+        assets: &Assets,
+        base: &Stock,
+        world: Arc<World>,
+        rows: Vec<FarRow>,
+        now: Option<(&ClimateNow, bool)>,
+    ) -> Result<Slice, String> {
         let w = &*world;
         let terrain = &w.terrain;
         let mut common = Common::new();
@@ -143,7 +154,10 @@ impl Slice {
         let kit = Kit { device, queue, shaders, assets, stock: &stock };
         let buried = layers::buried::BuriedLayer::new(&kit, terrain, &w.buried)?;
         let ground_atlas = layers::buried::ATLASES.iter().position(|a| *a == "ground-0").expect("buried: the ground atlas");
-        let fall = layers::fall::FallLayer::new(&kit, &buried.views[ground_atlas], terrain, &w.trees, &w.crown.pieces)?;
+        let mut fall = layers::fall::FallLayer::new(&kit, &buried.views[ground_atlas], terrain, &w.trees, &w.crown.pieces)?;
+        if let Some((now, gentle)) = now {
+            fall.warm(queue, now, gentle);
+        }
         // in the order the web's kinds draw at one anchor (render.ts kinds): the snow's pack before the fog's veils
         // and the mushrooms standing in them
         let layers: Vec<Box<dyn Layer>> = vec![
@@ -167,7 +181,7 @@ impl Slice {
         let mut order = forest_order(&w.crown.pieces);
         let slots = assign_slots(&mut order, w.trees.len(), &layers);
         let trunks = layers::trunks::meshes(&assets.manifest, terrain, &w.trees);
-        let mut shade = Shade::new(device, shaders, stock.shade.clone(), &canopy, &trunks, &order)?;
+        let mut shade = Shade::new(device, shaders, stock.shade.clone(), &canopy, &trunks, &order, now.map(|(n, _)| n.c.sun.slant))?;
         shade.bake_all(device, queue);
         let flecks = w.flecks;
         let story = Story::new(world.clone(), None);
@@ -226,6 +240,11 @@ impl Slice {
         if self.grows {
             self.age += dt;
         }
+        self.follow(device, queue, now);
+    }
+
+    /// the shade map with the sun: the tiles it moved too far for baked again
+    pub fn follow(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, now: &ClimateNow) {
         self.shade.frame(device, queue, now.c.sun.slant);
     }
 
@@ -318,3 +337,9 @@ impl Slice {
         self.layers.iter().flat_map(|l| l.bindings()).chain(self.canopy.bindings()).chain(self.shade.bindings()).collect()
     }
 }
+
+// the next slice is built on a thread of its own (render.rs prepare)
+const _: fn() = || {
+    fn send<T: Send>() {}
+    send::<Slice>();
+};

@@ -48,7 +48,7 @@ Needs Rust (rustup), and for the shaders bun, glslang and spirv-opt (`brew insta
   view: its background and its forest drawn apart while a journey moves it); `render` (the climate, the camera, the
   slices back to front, one fading drawn aside and laid over, the weather the shown forests no longer carry, post;
   what the director asks of the forest); `story` (story.ts's shots); `director` (director.ts: growing, rising, flying,
-  landing; the next slice read on a thread while the net fills); `budget` (src/ui/budget.ts); `composer`
+  landing; the next slice read and built on a thread while the net fills, its shade baked for the sun then and its leaves fallen, so no frame waits for it, nor the journey's first); `budget` (src/ui/budget.ts); `composer`
   (sound/composer.ts, held to it note for note) and `mood` (what the sound hears of the forest).
 - `forest-sound` — the forest's sound on web-audio-api-rs: the sampler and its room, the music and its bridges, wind,
   rain, crickets, the master chain; `listen` once a frame hears the forest and lights the net with the piano.

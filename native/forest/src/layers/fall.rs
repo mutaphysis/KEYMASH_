@@ -1,6 +1,7 @@
 //! layers/fall.ts: the falling leaves (fall.rs), one instance each, refilled from the simulation every frame, their
 //! quads built in fall.vert and lit as the crowns' leaves. Those behind the trunks at air.back, the rest at air.front.
 //! Leaves with no forest under them (fallfar.frag) fall at `far`, over the far rows. With reduced motion they only lie.
+use crate::climate::ClimateNow;
 use crate::crown::{leaf_season, tree_season, Piece};
 use crate::ease::smooth;
 use crate::fall::{fall_share, shows_of, Fall, Leaf, Spawn, FALL_FRAMES, FALL_MAX, SEED_FRAME};
@@ -171,6 +172,23 @@ impl FallLayer {
     }
 }
 
+impl FallLayer {
+    /// its leaves started in the climate `now`: PREWARM seconds fallen (Fall::reset). The first frame does it, unless
+    /// a slice built ahead did (slice.rs new): 70 s of leaves cost a few ms
+    pub fn warm(&mut self, queue: &wgpu::Queue, now: &ClimateNow, gentle: bool) {
+        self.fresh = false;
+        for s in self.fall.spawns_mut() {
+            s.season = tree_season(now.c.season, &self.trees[s.tree]);
+        }
+        let g = &self.terrain;
+        let floor = |x: f64| g.height_at(x);
+        let seed = (g.drift[0] * 1000.0 + g.drift[1] * 7919.0 + 0.5).floor();
+        let spawns = self.fall.spawns_mut().to_vec();
+        self.fall.reset(spawns, seed, now, &floor, gentle);
+        self.quads(queue);
+    }
+}
+
 impl Layer for FallLayer {
     fn id(&self) -> &'static str {
         "fall"
@@ -185,11 +203,7 @@ impl Layer for FallLayer {
         let g = &self.terrain;
         let floor = |x: f64| g.height_at(x);
         if self.fresh {
-            self.fresh = false;
-            let seed = (g.drift[0] * 1000.0 + g.drift[1] * 7919.0 + 0.5).floor();
-            let spawns = self.fall.spawns_mut().to_vec();
-            self.fall.reset(spawns, seed, now, &floor, f.gentle);
-            self.quads(queue);
+            self.warm(queue, now, f.gentle);
         } else if !f.gentle {
             self.fall.step(f.dt, now, &floor);
             self.quads(queue);

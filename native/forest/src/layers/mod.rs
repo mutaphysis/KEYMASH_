@@ -273,7 +273,7 @@ impl Frame<'_> {
     }
 }
 
-pub trait Layer {
+pub trait Layer: Send {
     /// the web's id for it (layers/*.ts LayerKind.id): what a debug view hides it by
     fn id(&self) -> &'static str;
     /// its uniforms for this frame, uploaded
