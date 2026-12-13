@@ -67,7 +67,7 @@ impl Fog {
 }
 
 impl Layer for Fog {
-    fn set(&mut self, queue: &wgpu::Queue, f: &Frame) {
+    fn set(&mut self, _queue: &wgpu::Queue, f: &Frame) {
         let fog = f.now.c.fog;
         // the floor's lowest and highest across what the camera sees
         let [x, _, hw, _] = f.cam;
@@ -89,7 +89,7 @@ impl Layer for Fog {
             let w = [fog * veil.amount, height, veil.scale, self.seed + v as f64 * 17.3];
             let own: [(&str, &[f64]); 6] =
                 [("uBand", &band), ("uVeil", &w), ("uSpeed", &[veil.speed]), ("uClip", &[veil.clip]), ("uHide", &[veil.hide]), ("uAspect", &[f.view_aspect(), 1.0])];
-            self.draw.set_use(&mut self.veils[v], queue, &f.shared, &own);
+            self.draw.set_use(&mut self.veils[v], &f.shared, &own);
         }
     }
 

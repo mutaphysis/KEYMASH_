@@ -87,9 +87,10 @@ impl Ground {
         textures.insert("uSoilBend", (&s.shade, &s.nearest));
         bake.bind_textures(device, &textures);
         let shared: Vec<(&str, Vec<f64>)> = common.iter().map(|(k, v)| (*k, v.clone())).collect();
-        bake.set(queue, &shared, &[("uSoilBendAt", &bend_at)]);
+        bake.set(&shared, &[("uSoilBendAt", &bend_at)]);
         let mut enc = device.create_command_encoder(&Default::default());
         bake.screen(&mut crate::render::pass(&mut enc, &bend, "soil bend", wgpu::Color::TRANSPARENT));
+        bake.program.uniforms().flush(queue);
         queue.submit([enc.finish()]);
 
         textures.insert("uSoilBend", (&bend, &s.nearest));
@@ -104,8 +105,8 @@ impl Ground {
 }
 
 impl Layer for Ground {
-    fn set(&mut self, queue: &wgpu::Queue, f: &Frame) {
-        self.draw.set(queue, &f.shared, &[("uFade", &FADE), ("uMoss", &[STRIP_MOSS]), ("uSoilBendAt", &self.bend_at)]);
+    fn set(&mut self, _queue: &wgpu::Queue, f: &Frame) {
+        self.draw.set(&f.shared, &[("uFade", &FADE), ("uMoss", &[STRIP_MOSS]), ("uSoilBendAt", &self.bend_at)]);
     }
 
     fn id(&self) -> &'static str {

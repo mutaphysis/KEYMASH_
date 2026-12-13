@@ -42,11 +42,11 @@ impl Layer for Fireflies {
         "fireflies"
     }
 
-    fn set(&mut self, queue: &wgpu::Queue, f: &Frame) {
+    fn set(&mut self, _queue: &wgpu::Queue, f: &Frame) {
         self.shown = flies_out(f.now);
         let time = if f.gentle { 0.0 } else { f.time };
         let own: [(&str, &[f64]); 5] = [("uFly", &LIGHT), ("uShow", &[self.shown]), ("uTime", &[time]), ("uSeed", &[self.seed]), ("uSpan", &[WORLD.x0, WORLD.x1 - WORLD.x0])];
-        self.draw.set(queue, &f.shared, &own);
+        self.draw.set(&f.shared, &own);
     }
 
     fn anchors(&self) -> &'static [Anchor] {

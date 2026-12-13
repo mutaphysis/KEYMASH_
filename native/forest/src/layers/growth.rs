@@ -198,7 +198,7 @@ impl Layer for Growth {
         }
         // uDepth: the pack's, as layers/snow.ts draws it: the mushrooms stand down in it
         let own: [(&str, &[f64]); 3] = [("uGain", &[GAIN]), ("uDrawn", &DRAWN), ("uDepth", &[PACK_DEPTH * f.now.pack])];
-        self.draw.set(queue, &f.shared, &own);
+        self.draw.set(&f.shared, &own);
     }
 
     fn id(&self) -> &'static str {

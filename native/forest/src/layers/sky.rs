@@ -41,10 +41,10 @@ impl Sky {
 }
 
 impl Layer for Sky {
-    fn set(&mut self, queue: &wgpu::Queue, f: &Frame) {
+    fn set(&mut self, _queue: &wgpu::Queue, f: &Frame) {
         // the background: through the camera as it is
-        self.sky.set(queue, &f.still, &[("uAspect", &f.aspect())]);
-        self.show.set(queue, &f.still, &[]);
+        self.sky.set(&f.still, &[("uAspect", &f.aspect())]);
+        self.show.set(&f.still, &[]);
     }
 
     fn resize(&mut self, device: &wgpu::Device, _size: [u32; 2], sky: &wgpu::TextureView) {

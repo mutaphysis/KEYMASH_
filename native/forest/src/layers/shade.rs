@@ -245,7 +245,7 @@ impl Shade {
                 ("uFirst", &[t.first]),
                 ("uBeams", &beams),
             ];
-            self.draw.set_use(&mut self.uses[i], queue, &[], &own);
+            self.draw.set_use(&mut self.uses[i], &[], &own);
         }
         let mut enc = device.create_command_encoder(&Default::default());
         {
@@ -272,6 +272,7 @@ impl Shade {
                 pass.draw(0..3, 0..1);
             }
         }
+        self.draw.program.uniforms().flush(queue);
         queue.submit([enc.finish()]);
     }
 

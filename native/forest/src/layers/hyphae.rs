@@ -59,7 +59,7 @@ impl HyphaeLayer {
 }
 
 impl Layer for HyphaeLayer {
-    fn set(&mut self, queue: &wgpu::Queue, f: &Frame) {
+    fn set(&mut self, _queue: &wgpu::Queue, f: &Frame) {
         self.age = if f.gentle { 1e9 } else { f.age };
         let (grow, age, pulse) = if f.gentle { (1e9, 1e9, 0.0) } else { (f.age + f.piano.ahead, f.age, 1.0) };
         let (beat, bands) = if f.gentle { (0.0, [0.0; 3]) } else { (f.piano.beat, f.piano.bands) };
@@ -77,7 +77,7 @@ impl Layer for HyphaeLayer {
             ("uGlowPad", &[GLOW]),
         ];
         for d in &mut self.draws {
-            d.set(queue, &f.shared, &own);
+            d.set(&f.shared, &own);
         }
     }
 

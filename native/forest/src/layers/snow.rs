@@ -74,7 +74,7 @@ impl Layer for Snow {
         "snow"
     }
 
-    fn set(&mut self, queue: &wgpu::Queue, f: &Frame) {
+    fn set(&mut self, _queue: &wgpu::Queue, f: &Frame) {
         let c = &f.now.c;
         let time = if f.gentle { 0.0 } else { f.time };
         self.lies = f.now.pack > 0.0;
@@ -83,20 +83,20 @@ impl Layer for Snow {
             let look = if f.gentle { 0.0 } else { f.cam[0] };
             let own: [(&str, &[f64]); 3] = [("uDepth", &[PACK_DEPTH * f.now.pack]), ("uTime", &[time]), ("uLook", &[look])];
             for d in &mut self.pack {
-                d.set(queue, &f.shared, &own);
+                d.set(&f.shared, &own);
             }
         }
         if self.falls {
             let base: [(&str, &[f64]); 2] = [("uSnow", &[c.snow]), ("uTime", &[time])];
-            self.flakes[0].set(queue, &f.still, &base);
+            self.flakes[0].set(&f.still, &base);
             for (d, part) in self.flakes[1..3].iter_mut().zip([BACK, FRONT]) {
                 let part = [part];
                 let own = [&base[..], &[("uPart", &part[..])]].concat();
-                d.set(queue, &f.shared, &own);
+                d.set(&f.shared, &own);
             }
             let snow = [c.snow * f.journey];
             let own = [("uSnow", &snow[..]), base[1], ("uPart", &[JOURNEY][..])];
-            self.flakes[3].set(queue, &f.still, &own);
+            self.flakes[3].set(&f.still, &own);
         }
     }
 

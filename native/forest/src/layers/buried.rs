@@ -133,7 +133,7 @@ impl BuriedLayer {
 }
 
 impl Layer for BuriedLayer {
-    fn set(&mut self, queue: &wgpu::Queue, f: &Frame) {
+    fn set(&mut self, _queue: &wgpu::Queue, f: &Frame) {
         let mut glint = vec![0.0; crate::buried::TREASURE_MAX * 2];
         if !f.gentle {
             self.glints.step(f.time, f.dt, [f.cam[0], f.cam[1], f.cam[3]], f.piano.accent);
@@ -160,7 +160,7 @@ impl Layer for BuriedLayer {
                 ("uOffset", &[0.0, drop]),
             ];
             for (u, _, _) in uses {
-                self.draw.set_use(u, queue, &f.shared, &own);
+                self.draw.set_use(u, &f.shared, &own);
             }
         }
     }

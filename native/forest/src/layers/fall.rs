@@ -208,7 +208,7 @@ impl Layer for FallLayer {
             self.fall.step(f.dt, now, &floor);
             self.quads(queue);
         }
-        self.draw.set_use(&mut self.uses, queue, &f.shared, &[]);
+        self.draw.set_use(&mut self.uses, &f.shared, &[]);
         // the leaves with no forest under them: how many fall, each kind's season (no tree's own pace)
         let share = if f.gentle { 0.0 } else { fall_share(now) };
         self.far_on = share > 0.0;
@@ -223,10 +223,10 @@ impl Layer for FallLayer {
             }
             let seasons: Vec<f64> = (0..LEAVES).map(|k| leaf_season(now.c.season, k, 0.0)).collect();
             let own: [(&str, &[f64]); 5] = [("uSprites", &sprites), ("uLook", &looks), ("uSeasons", &seasons), ("uFallShare", &[share]), ("uTime", &[f.time])];
-            self.far.set(queue, &f.still, &own);
+            self.far.set(&f.still, &own);
             let share = [f.journey];
             let own = [&own[..], &[("uShare", &share[..])]].concat();
-            self.far_journey.set(queue, &f.still, &own);
+            self.far_journey.set(&f.still, &own);
         }
         self.journey_on = self.far_on && f.journey > 0.0;
     }

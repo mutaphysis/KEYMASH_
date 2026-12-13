@@ -35,7 +35,7 @@ impl Layer for Rain {
         "rain"
     }
 
-    fn set(&mut self, queue: &wgpu::Queue, f: &Frame) {
+    fn set(&mut self, _queue: &wgpu::Queue, f: &Frame) {
         let c = &f.now.c;
         self.on = c.rain > 0.0;
         if !self.on {
@@ -51,16 +51,16 @@ impl Layer for Rain {
         let time = if f.gentle { 0.0 } else { f.time };
         let moving = if f.gentle { 0.0 } else { 1.0 };
         let base: [(&str, &[f64]); 5] = [("uRain", &[c.rain]), ("uSlant", &[slant]), ("uRainTime", &[time % RAIN_WRAP]), ("uCurtainTime", &[time]), ("uMoving", &[moving])];
-        self.draws[0].set(queue, &f.still, &base);
+        self.draws[0].set(&f.still, &base);
         for (d, part) in self.draws[1..3].iter_mut().zip([BACK, FRONT]) {
             let part = [part];
             let own = [&base[..], &[("uPart", &part[..])]].concat();
-            d.set(queue, &f.shared, &own);
+            d.set(&f.shared, &own);
         }
         // set when no journey is on too: a few bytes, and nothing left unset
         let rain = [c.rain * f.journey];
         let own = [&base[1..], &[("uRain", &rain[..]), ("uPart", &[JOURNEY][..])]].concat();
-        self.draws[3].set(queue, &f.still, &own);
+        self.draws[3].set(&f.still, &own);
     }
 
     fn anchors(&self) -> &'static [Anchor] {

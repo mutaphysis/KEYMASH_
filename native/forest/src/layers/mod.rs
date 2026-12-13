@@ -356,14 +356,14 @@ impl Draw {
     }
 
     /// its uniforms: the shared values, then its own; uploaded
-    pub fn set(&mut self, queue: &wgpu::Queue, shared: &[(&str, Vec<f64>)], own: &[(&str, &[f64])]) {
+    pub fn set(&mut self, shared: &[(&str, Vec<f64>)], own: &[(&str, &[f64])]) {
         for (k, v) in shared {
             self.program.set(&mut self.bind, k, v);
         }
         for (k, v) in own {
             self.program.set(&mut self.bind, k, v);
         }
-        self.bind.upload(queue);
+        self.bind.upload();
     }
 
     /// its pipeline and textures on `pass`, for draws of its own
@@ -379,11 +379,11 @@ impl Draw {
         Use { bind, group }
     }
 
-    pub fn set_use(&self, u: &mut Use, queue: &wgpu::Queue, shared: &[(&str, Vec<f64>)], own: &[(&str, &[f64])]) {
+    pub fn set_use(&self, u: &mut Use, shared: &[(&str, Vec<f64>)], own: &[(&str, &[f64])]) {
         for (k, v) in shared.iter().map(|(k, v)| (*k, v.as_slice())).chain(own.iter().copied()) {
             self.program.set(&mut u.bind, k, v);
         }
-        u.bind.upload(queue);
+        u.bind.upload();
     }
 
     /// its pipeline and a use's uniforms and textures on `pass`
@@ -413,9 +413,9 @@ impl Lit {
         Ok(Lit([Draw::layer(kit, name, buffers, textures)?, Draw::layer(kit, &format!("{name}Weather"), buffers, textures)?]))
     }
 
-    pub fn set(&mut self, queue: &wgpu::Queue, shared: &[(&str, Vec<f64>)], own: &[(&str, &[f64])]) {
+    pub fn set(&mut self, shared: &[(&str, Vec<f64>)], own: &[(&str, &[f64])]) {
         for d in &mut self.0 {
-            d.set(queue, shared, own);
+            d.set(shared, own);
         }
     }
 
@@ -430,9 +430,9 @@ impl Lit {
         [self.0[0].fork(device, textures), self.0[1].fork(device, textures)]
     }
 
-    pub fn set_use(&self, u: &mut [Use; 2], queue: &wgpu::Queue, shared: &[(&str, Vec<f64>)], own: &[(&str, &[f64])]) {
+    pub fn set_use(&self, u: &mut [Use; 2], shared: &[(&str, Vec<f64>)], own: &[(&str, &[f64])]) {
         for (d, u) in self.0.iter().zip(u.iter_mut()) {
-            d.set_use(u, queue, shared, own);
+            d.set_use(u, shared, own);
         }
     }
 

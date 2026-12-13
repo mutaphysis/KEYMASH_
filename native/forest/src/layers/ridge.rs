@@ -85,9 +85,9 @@ impl Ridge {
 }
 
 impl Layer for Ridge {
-    fn set(&mut self, queue: &wgpu::Queue, f: &Frame) {
+    fn set(&mut self, _queue: &wgpu::Queue, f: &Frame) {
         let own: [(&str, &[f64]); 4] = [("uCellSeed", &[RIDGE_SEED]), ("uMossEnd", &[RIDGE_MOSS]), ("uShade", &[RIDGE_SHADE]), ("uMossGain", &self.moss_gain)];
-        self.draw.set(queue, &f.shared, &own);
+        self.draw.set(&f.shared, &own);
     }
 
     fn id(&self) -> &'static str {

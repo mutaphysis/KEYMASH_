@@ -305,7 +305,7 @@ impl Canopy {
     }
 
     /// this frame's uniforms: each tree's leaves in the climate's season
-    pub fn set(&mut self, queue: &wgpu::Queue, f: &Frame, season: f64, shade: &[(&str, &[f64])]) {
+    pub fn set(&mut self, _queue: &wgpu::Queue, f: &Frame, season: f64, shade: &[(&str, &[f64])]) {
         let l = &self.leaves;
         for (t, uses) in self.trees.iter().zip(&mut self.uses) {
             let k = t.leaves;
@@ -332,7 +332,7 @@ impl Canopy {
             .collect();
             for (pair, upair) in self.draws.iter().zip(uses.iter_mut()) {
                 for (d, u) in pair.iter().zip(upair.iter_mut()) {
-                    d.set_use(u, queue, &f.shared, &own);
+                    d.set_use(u, &f.shared, &own);
                 }
             }
         }

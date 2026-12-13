@@ -166,7 +166,7 @@ pub fn load(assets: &Assets, trees: &[Tree]) -> Result<(), String> {
 }
 
 impl Layer for Trunks {
-    fn set(&mut self, queue: &wgpu::Queue, f: &Frame) {
+    fn set(&mut self, _queue: &wgpu::Queue, f: &Frame) {
         for (n, (t, uses)) in self.trees.iter().zip(&mut self.uses).enumerate() {
             let grade = [t.tint[0], t.tint[1], t.tint[2], t.saturation];
             let own: [(&str, &[f64]); 7] = [
@@ -179,7 +179,7 @@ impl Layer for Trunks {
                 ("uHaze", &[HAZE * t.depth]),
             ];
             for (d, u) in self.draws.iter().zip(uses.iter_mut()) {
-                d.set_use(u, queue, &f.shared, &own);
+                d.set_use(u, &f.shared, &own);
             }
         }
     }

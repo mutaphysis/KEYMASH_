@@ -50,6 +50,8 @@ pub struct Program {
     slots: Arc<HashMap<String, Vec<Slot>>>,
     /// the uniforms' names, by the index Bindings tracks them under
     members: Arc<Vec<String>>,
+    /// where its blocks' bytes live (every program's: the Shaders' one)
+    uniforms: Arc<Uniforms>,
 }
 
 /// a uniform in a block: its numbers at `offset`, `comps` to an element, `count` elements `stride` bytes apart
@@ -92,11 +94,13 @@ pub struct Shaders {
     pub dir: PathBuf,
     programs: Mutex<HashMap<String, Program>>,
     pipelines: Mutex<HashMap<String, wgpu::RenderPipeline>>,
+    /// the uniform blocks of every program made here
+    pub uniforms: Arc<Uniforms>,
 }
 
 impl Shaders {
     pub fn new(dir: &Path) -> Shaders {
-        Shaders { dir: dir.into(), programs: Default::default(), pipelines: Default::default() }
+        Shaders { dir: dir.into(), programs: Default::default(), pipelines: Default::default(), uniforms: Default::default() }
     }
 
     /// program `name` (Program::load), made the first time it is asked for
@@ -105,7 +109,7 @@ impl Shaders {
         if let Some(p) = programs.get(name) {
             return Ok(p.clone());
         }
-        let p = Program::load(device, &self.dir, name, unfilterable)?;
+        let p = Program::load(device, &self.dir, name, unfilterable, self.uniforms.clone())?;
         programs.insert(name.into(), p.clone());
         Ok(p)
     }
@@ -129,7 +133,8 @@ impl Shaders {
 
 impl Program {
     /// `unfilterable`: textures of 32-bit floats (read with texelFetch), which most GPUs can't filter
-    pub fn load(device: &wgpu::Device, dir: &Path, name: &str, unfilterable: &[&str]) -> Result<Program, String> {
+    /// `uniforms`: where its blocks will live
+    pub fn load(device: &wgpu::Device, dir: &Path, name: &str, unfilterable: &[&str], uniforms: Arc<Uniforms>) -> Result<Program, String> {
         let read = |f: String| std::fs::read_to_string(dir.join(&f)).map_err(|e| format!("{f}: {e} (cargo run -p shaders)"));
         let refl: Arc<Reflection> = Arc::new(serde_json::from_str(&read(format!("{name}.json"))?).map_err(|e| e.to_string())?);
         let module = |stage: &str| -> Result<wgpu::ShaderModule, String> {
@@ -196,7 +201,7 @@ impl Program {
                 slots.entry(m.name.clone()).or_default().push(Slot::of(k, i, m));
             }
         }
-        Ok(Program { name: name.into(), vs, fs, layout, pipeline_layout, refl, slots: Arc::new(slots), members: Arc::new(members) })
+        Ok(Program { name: name.into(), vs, fs, layout, pipeline_layout, refl, slots: Arc::new(slots), members: Arc::new(members), uniforms })
     }
 
     /// a pipeline drawing this program into `format`, its vertices from `buffers`; `target`: into a texture something
@@ -234,20 +239,15 @@ impl Program {
         })
     }
 
-    /// what a draw with this program binds: its uniform blocks' bytes and buffers
+    /// what a draw with this program binds: its uniform blocks, each with a place of its own in the uniforms' buffers
     pub fn bindings(&self, device: &wgpu::Device) -> Bindings {
         let blocks = self
             .refl
             .blocks
             .values()
             .map(|b| {
-                let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-                    label: Some(&self.name),
-                    size: b.size.max(16).next_multiple_of(16) as u64,
-                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                    mapped_at_creation: false,
-                });
-                (b.binding, vec![0u8; buffer.size() as usize], buffer)
+                let size = b.size.max(16).next_multiple_of(16) as usize;
+                (b.binding, vec![0u8; size], self.uniforms.place(device, size as u64))
             })
             .collect();
         Bindings { blocks, set: vec![false; self.members.len()] }
@@ -255,8 +255,7 @@ impl Program {
 
     /// a bind group over `b`'s buffers and the textures by GLSL name; a texture the program reads must be given
     pub fn bind_group(&self, device: &wgpu::Device, b: &Bindings, textures: &HashMap<&str, (&wgpu::TextureView, &wgpu::Sampler)>) -> wgpu::BindGroup {
-        let mut entries: Vec<wgpu::BindGroupEntry> =
-            b.blocks.iter().map(|(binding, _, buf)| wgpu::BindGroupEntry { binding: *binding, resource: buf.as_entire_binding() }).collect();
+        let mut entries: Vec<wgpu::BindGroupEntry> = b.blocks.iter().map(|(binding, _, at)| wgpu::BindGroupEntry { binding: *binding, resource: at.binding() }).collect();
         for (name, t) in &self.refl.textures {
             let Some((view, sampler)) = textures.get(name.as_str()) else {
                 panic!("{}: no texture {name}", self.name);
@@ -289,6 +288,11 @@ impl Program {
         }
     }
 
+    /// where its uniform blocks live: flush them before a submit that draws with it
+    pub fn uniforms(&self) -> &Uniforms {
+        &self.uniforms
+    }
+
     /// the uniforms no `set` has reached yet: left at 0, which is seldom what a shader wants
     pub fn unset<'a>(&'a self, b: &'a Bindings) -> impl Iterator<Item = &'a String> {
         self.members.iter().zip(&b.set).filter(|(_, set)| !**set).map(|(n, _)| n)
@@ -296,16 +300,127 @@ impl Program {
 }
 
 pub struct Bindings {
-    blocks: Vec<(u32, Vec<u8>, wgpu::Buffer)>,
+    /// per uniform block: its binding, its bytes, its place
+    blocks: Vec<(u32, Vec<u8>, Place)>,
     /// which of the program's uniforms a `set` has reached (by Program::members)
     set: Vec<bool>,
 }
 
 impl Bindings {
-    /// the uniform bytes to the GPU, before a draw
-    pub fn upload(&self, queue: &wgpu::Queue) {
-        for (_, bytes, buf) in &self.blocks {
-            queue.write_buffer(buf, 0, bytes);
+    /// the uniform bytes into their place, for the next submit to take (Uniforms::flush)
+    pub fn upload(&self) {
+        for (_, bytes, at) in &self.blocks {
+            at.write(bytes);
+        }
+    }
+}
+
+/// every program's uniform blocks, in a few large buffers, each block at a place of its own, bound there once. A frame
+/// writes its blocks' bytes into a copy of their buffer here, and each buffer's changed span goes to the GPU in one
+/// write before a submit (flush): a write per block had wgpu make and free a staging buffer for each, half the main
+/// thread's frame. A place goes back to its buffer when its draw goes; a buffer is never made again or larger
+#[derive(Default)]
+pub struct Uniforms {
+    chunks: Mutex<Vec<Arc<Chunk>>>,
+}
+
+/// a uniform buffer's bytes per chunk (a block larger gets a chunk of its own)
+const CHUNK: u64 = 256 * 1024;
+
+struct Chunk {
+    buffer: wgpu::Buffer,
+    state: Mutex<ChunkState>,
+}
+
+struct ChunkState {
+    /// the buffer's bytes as they'll be
+    bytes: Vec<u8>,
+    /// the span written since the last flush
+    dirty: Option<(usize, usize)>,
+    /// the spans no block holds, in order, apart (offset, size)
+    free: Vec<(u64, u64)>,
+}
+
+impl Uniforms {
+    /// a place for a block of `size` bytes: the first free span that holds it, else a new buffer
+    fn place(&self, device: &wgpu::Device, size: u64) -> Place {
+        let size = size.next_multiple_of(device.limits().min_uniform_buffer_offset_alignment as u64);
+        let mut chunks = self.chunks.lock().unwrap();
+        for c in chunks.iter() {
+            let mut st = c.state.lock().unwrap();
+            if let Some(i) = st.free.iter().position(|f| f.1 >= size) {
+                let at = st.free[i].0;
+                st.free[i] = (at + size, st.free[i].1 - size);
+                if st.free[i].1 == 0 {
+                    st.free.remove(i);
+                }
+                return Place { chunk: c.clone(), offset: at, size };
+            }
+        }
+        let len = CHUNK.max(size);
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("uniforms"),
+            size: len,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let free = if len > size { vec![(size, len - size)] } else { vec![] };
+        let c = Arc::new(Chunk { buffer, state: Mutex::new(ChunkState { bytes: vec![0; len as usize], dirty: None, free }) });
+        chunks.push(c.clone());
+        Place { chunk: c, offset: 0, size }
+    }
+
+    /// what the blocks wrote since the last flush, to the GPU: a write per buffer, of its span that changed. Before
+    /// every submit whose draws read uniforms
+    pub fn flush(&self, queue: &wgpu::Queue) {
+        for c in self.chunks.lock().unwrap().iter() {
+            let mut st = c.state.lock().unwrap();
+            if let Some((a, b)) = st.dirty.take() {
+                queue.write_buffer(&c.buffer, a as u64, &st.bytes[a..b]);
+            }
+        }
+    }
+}
+
+/// a uniform block's place in one of the Uniforms' buffers, its own until it is dropped
+struct Place {
+    chunk: Arc<Chunk>,
+    offset: u64,
+    size: u64,
+}
+
+impl Place {
+    fn binding(&self) -> wgpu::BindingResource<'_> {
+        wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer: &self.chunk.buffer, offset: self.offset, size: wgpu::BufferSize::new(self.size) })
+    }
+
+    /// `bytes` here (no further than the place): the span marked to go with the next flush, unless nothing changed
+    fn write(&self, bytes: &[u8]) {
+        let a = self.offset as usize;
+        let b = a + bytes.len().min(self.size as usize);
+        let mut st = self.chunk.state.lock().unwrap();
+        if st.bytes[a..b] == bytes[..b - a] {
+            return;
+        }
+        st.bytes[a..b].copy_from_slice(&bytes[..b - a]);
+        st.dirty = Some(st.dirty.map_or((a, b), |(x, y)| (x.min(a), y.max(b))));
+    }
+}
+
+impl Drop for Place {
+    /// back to its buffer's free spans, joined with the ones beside it
+    fn drop(&mut self) {
+        let mut st = self.chunk.state.lock().unwrap();
+        let free = &mut st.free;
+        let i = free.partition_point(|f| f.0 < self.offset);
+        free.insert(i, (self.offset, self.size));
+        if i + 1 < free.len() && free[i].0 + free[i].1 == free[i + 1].0 {
+            free[i].1 += free[i + 1].1;
+            free.remove(i + 1);
+        }
+        if i > 0 && free[i - 1].0 + free[i - 1].1 == free[i].0 {
+            free[i - 1].1 += free[i].1;
+            free.remove(i);
         }
     }
 }

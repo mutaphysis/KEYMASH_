@@ -613,12 +613,12 @@ impl Renderer {
         for (i, part) in &draws {
             let opacity = if *part == Part::Back { 1.0 } else { self.slices[*i].1.view.opacity };
             if opacity > 0.0 && opacity < 1.0 && fades < self.fades.len() {
-                self.fade.set_use(&mut self.fades[fades], queue, &[], &[("uOpacity", &[opacity])]);
+                self.fade.set_use(&mut self.fades[fades], &[], &[("uOpacity", &[opacity])]);
                 fades += 1;
             }
         }
         let seed = if self.gentle { 0.0 } else { (time * 97.13) % 1000.0 };
-        self.post.set(queue, &frames[ci].still, &[("uAspect", &[self.aspect(), 1.0]), ("uSeed", &[seed])]);
+        self.post.set(&frames[ci].still, &[("uAspect", &[self.aspect(), 1.0]), ("uSeed", &[seed])]);
 
         let t = self.targets.as_ref().unwrap();
         let mut enc = device.create_command_encoder(&Default::default());
@@ -669,6 +669,7 @@ impl Renderer {
             drop(pass(&mut enc, &t.scene, "scene", wgpu::Color::TRANSPARENT));
         }
         self.post.screen(&mut pass(&mut enc, out, "post", wgpu::Color::BLACK));
+        self.shaders.uniforms.flush(queue);
         queue.submit([enc.finish()]);
     }
 }

@@ -244,18 +244,18 @@ impl Far {
 }
 
 impl Layer for Far {
-    fn set(&mut self, queue: &wgpu::Queue, f: &Frame) {
+    fn set(&mut self, _queue: &wgpu::Queue, f: &Frame) {
         let aspect = f.aspect();
         let mists: Vec<f64> = self.shown().iter().map(|r| self.mist_of(r.depth)).collect();
         for (&(r, _), uses) in self.uses.iter_mut() {
             let own: [(&str, &[f64]); 2] = [("uMist", &[mists[r]]), ("uAspect", &aspect)];
             for (d, u) in self.trees.iter().zip(uses.iter_mut()) {
-                d.set_use(u, queue, &f.still, &own);
+                d.set_use(u, &f.still, &own);
             }
         }
         for (r, u) in self.floors.iter_mut().enumerate() {
             let own: [(&str, &[f64]); 2] = [("uMist", &[mists[r]]), ("uAspect", &aspect)];
-            self.floor.set_use(u, queue, &f.still, &own);
+            self.floor.set_use(u, &f.still, &own);
         }
     }
 
