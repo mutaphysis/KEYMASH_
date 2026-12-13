@@ -5,7 +5,24 @@ use std::collections::HashMap;
 use super::{Anchor, Depth, Draw, Frame, Kit, Layer, SCENE};
 
 /// the sky is worked out at 1 / SKY_DOWN of the output across and down
-const SKY_DOWN: u32 = 6;
+pub const SKY_DOWN: u32 = 6;
+
+/// the sky's target for an output of `size` (the renderer holds it: the far woods read it too)
+pub fn target(device: &wgpu::Device, size: [u32; 2]) -> wgpu::TextureView {
+    device
+        .create_texture(&wgpu::TextureDescriptor {
+            label: Some("sky"),
+            size: wgpu::Extent3d { width: size[0].div_ceil(SKY_DOWN).max(1), height: size[1].div_ceil(SKY_DOWN).max(1), depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: SCENE,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        })
+        .create_view(&Default::default())
+}
 
 pub struct Sky {
     sky: Draw,
@@ -29,22 +46,9 @@ impl Layer for Sky {
         self.show.set(queue, &f.shared, &[]);
     }
 
-    fn resize(&mut self, device: &wgpu::Device, size: [u32; 2]) {
-        let target = device
-            .create_texture(&wgpu::TextureDescriptor {
-                label: Some("sky"),
-                size: wgpu::Extent3d { width: size[0].div_ceil(SKY_DOWN).max(1), height: size[1].div_ceil(SKY_DOWN).max(1), depth_or_array_layers: 1 },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: SCENE,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT,
-                view_formats: &[],
-                texture_binding_view_dimension: None,
-            })
-            .create_view(&Default::default());
-        self.show.bind_textures(device, &HashMap::from([("uSky", (&target, &self.linear))]));
-        self.target = Some(target);
+    fn resize(&mut self, device: &wgpu::Device, _size: [u32; 2], sky: &wgpu::TextureView) {
+        self.show.bind_textures(device, &HashMap::from([("uSky", (sky, &self.linear))]));
+        self.target = Some(sky.clone());
     }
 
     fn prepare(&self, enc: &mut wgpu::CommandEncoder, _f: &Frame) {

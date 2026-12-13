@@ -11,7 +11,8 @@ import type { Air, ClimateNow, LitUniforms } from '../../../src/modes/mycelium/c
 import { windOf } from '../../../src/modes/mycelium/wind';
 import type { WindUniforms } from '../../../src/modes/mycelium/wind';
 import { readWords } from '../../../src/modes/mycelium/lexicon';
-import { FLECKS, partOf } from '../../../src/modes/mycelium/world';
+import { FAR, FLECKS, partOf } from '../../../src/modes/mycelium/world';
+import { heightAt } from '../../../src/modes/mycelium/ground';
 
 const TEXTS = [
   '',
@@ -73,12 +74,29 @@ Bun.plugin({
   },
 });
 const { TrunkKind } = await import('../../../src/modes/mycelium/layers/trunks');
+const { FarLayer } = await import('../../../src/modes/mycelium/layers/far');
 
 const grounds = TEXTS.map((t) => readGround(t));
 function trunkVerts(g: ReturnType<typeof readGround>): number[] {
   const layer = new TrunkKind().slice();
   layer.build(g, null);
   return Array.from(layer.verts.subarray(0, g.trees.length * 51 * 4));
+}
+/** the far woods' rows (their terrain as heights at a few x), and every SAMPLE-th float of their meshes: whole they
+ * would be megabytes, and a sample finds any float laid out wrong */
+const SAMPLE = 17;
+const HEIGHTS_AT = [-6000, -2500, -700, 0, 300, 1800, 5000];
+function far(g: ReturnType<typeof readGround>) {
+  const layer = new FarLayer(new TrunkKind()) as unknown as { verts: Float32Array; floorVerts: Float32Array; count: number };
+  (layer as unknown as { build(g: unknown, gl: null): void }).build(g, null);
+  const sample = (a: Float32Array) => Array.from(a.filter((_, i) => i % SAMPLE === 0));
+  return {
+    rows: partOf(g, FAR).rows.map((r) => ({ depth: r.depth, heights: HEIGHTS_AT.map((x) => heightAt(r.terrain, x)), trees: r.trees })),
+    verts: sample(layer.verts.subarray(0, layer.count * 51 * 7)),
+    floor: sample(layer.floorVerts),
+    sample: SAMPLE,
+    heightsAt: HEIGHTS_AT,
+  };
 }
 const out = TEXTS.map((text, k) => {
   const g = grounds[k]!;
@@ -96,6 +114,7 @@ const out = TEXTS.map((text, k) => {
     crown: g.crown,
     flecks: partOf(g, FLECKS),
     trunkVerts: trunkVerts(g),
+    far: far(g),
     climate: g.climate,
     dt: DT,
     every: STEPS_EVERY,

@@ -1,4 +1,4 @@
-//! world.ts: a text's random streams. Only the terrain's so far.
+//! world.ts: a text's random streams, and a slice read from them.
 use crate::rng::{hash, Mulberry32};
 
 /// the salt of stream `name` in a slice (world.ts saltOf): the first slice keeps the salts main's readers had
@@ -22,6 +22,7 @@ pub fn stream(seed: u32, name: &str, slice: u32) -> Mulberry32 {
 
 use crate::climate::{read_climate, Climate};
 use crate::crown::{read_crown, read_flecks, tree_season, Crown, Flecks};
+use crate::far::{fresh_trunks, read_far, FarRow};
 use crate::ground::{read_terrain, Terrain, WORLD};
 use crate::lexicon::{read_words_units, Words};
 use crate::rng::hash_units;
@@ -34,6 +35,8 @@ pub struct World {
     pub trees: Vec<Tree>,
     pub crown: Crown,
     pub flecks: Flecks,
+    /// the far woods, back to front
+    pub far: Vec<FarRow>,
     pub climate: Climate,
 }
 
@@ -49,11 +52,14 @@ pub fn read_world_units(units: &[u16]) -> World {
     let trees = read_trees(&mut stream(seed, "trees", 0), WORLD.x0, WORLD.x1, &all_trunks());
     let mut crown = read_crown(&mut stream(seed, "crown", 0), &trees, WORLD.x0, WORLD.x1);
     let flecks = read_flecks(&mut stream(seed, "flecks", 0));
+    // the back row's fresh trunks from a stream of their own, so the rows in front read as they did without them
+    let fresh = fresh_trunks(&mut stream(seed, "far.fresh", 0), &trees);
+    let far = read_far(&mut stream(seed, "far", 0), &trees, WORLD.x0, WORLD.x1, |k| read_terrain(&mut stream(seed, "terrain", k)), &fresh);
     let climate = read_climate(&words, stream(seed, "climate", 0).next(), crown.season);
     // the one place weather and words may move the season the crown drew: the crown turns to it
     if climate.season != crown.season {
         crown.season = climate.season;
         crown.seasons = trees.iter().map(|t| tree_season(climate.season, t)).collect();
     }
-    World { words, terrain, trees, crown, flecks, climate }
+    World { words, terrain, trees, crown, flecks, far, climate }
 }

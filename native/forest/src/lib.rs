@@ -4,6 +4,7 @@ pub mod assets;
 pub mod climate;
 pub mod crown;
 pub mod ease;
+pub mod far;
 pub mod floor;
 pub mod gpu;
 pub mod layers;

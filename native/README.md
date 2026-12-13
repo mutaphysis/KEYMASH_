@@ -2,7 +2,7 @@
 
 The forest moving from TypeScript + WebGL2 to Rust + wgpu: one codebase for the desktop (quick runs), the Apple TV
 (Metal) and later the web again (wasm + WebGPU). So far: the sky, the mossy hill, the forest floor (terrain, the
-moss-and-soil strip, the soil horizons), the trunks, the canopy and post, drawn by the web's own shaders, in the text's climate (season, time of day, weather), which runs on
+moss-and-soil strip, the soil horizons), the far woods, the trunks, the canopy and post, drawn by the web's own shaders, in the text's climate (season, time of day, weather), which runs on
 as on the web.
 
 ```sh

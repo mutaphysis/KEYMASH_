@@ -69,6 +69,33 @@ fn world_matches_ts() {
             let b = b.as_f64().unwrap();
             assert!((*a as f64 - b).abs() <= 1e-4 * b.abs().max(1.0), "{u:?} trunk float {i}: {a} vs {b}");
         }
+        // the far woods: each row's depth, terrain (as heights) and trees; a sample of their meshes
+        let far = &c["far"];
+        let rows = far["rows"].as_array().unwrap();
+        assert_eq!(w.far.len(), rows.len(), "{u:?} far rows");
+        let at: Vec<f64> = far["heightsAt"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+        for (r, (a, b)) in w.far.iter().zip(rows).enumerate() {
+            close(a.depth, &b["depth"], &format!("{u:?} far row {r} depth"));
+            let heights: Vec<f64> = at.iter().map(|&x| a.terrain.height_at(x)).collect();
+            close_all(&heights, &b["heights"], &format!("{u:?} far row {r} terrain"));
+            let trees: Vec<Tree> = serde_json::from_value(b["trees"].clone()).unwrap();
+            assert_eq!(a.trees.len(), trees.len(), "{u:?} far row {r} trees");
+            for (i, (x, y)) in a.trees.iter().zip(&trees).enumerate() {
+                let v = |t: &Tree| vec![t.x, t.trunk as f64, t.flip as u8 as f64, t.tilt, t.scale, t.stretch];
+                close_all(&v(x), &Value::from(v(y)), &format!("{u:?} far row {r} tree {i}"));
+            }
+        }
+        let (verts, floor, _) = forest::layers::far::lay_out(&m, &w.far);
+        let k = far["sample"].as_u64().unwrap() as usize;
+        for (name, mine, theirs) in [("far verts", &verts, &far["verts"]), ("far floor", &floor, &far["floor"])] {
+            let mine: Vec<f32> = mine.iter().step_by(k).copied().collect();
+            let theirs = theirs.as_array().unwrap();
+            assert_eq!(mine.len(), theirs.len(), "{u:?} {name}");
+            for (i, (a, b)) in mine.iter().zip(theirs).enumerate() {
+                let b = b.as_f64().unwrap();
+                assert!((*a as f64 - b).abs() <= 1e-3 * b.abs().max(1.0), "{u:?} {name} sample {i}: {a} vs {b}");
+            }
+        }
         let crown: Crown = serde_json::from_value(c["crown"].clone()).unwrap();
         assert_eq!(w.crown.pieces.len(), crown.pieces.len(), "{u:?} pieces");
         for (i, (a, b)) in w.crown.pieces.iter().zip(&crown.pieces).enumerate() {

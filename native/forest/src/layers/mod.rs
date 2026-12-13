@@ -8,6 +8,7 @@ use crate::assets::Assets;
 use crate::gpu::{self, Bindings, Program};
 
 pub mod canopy;
+pub mod far;
 pub mod ground;
 pub mod ridge;
 pub mod shade;
@@ -197,8 +198,8 @@ pub trait Layer {
     fn anchors(&self) -> &'static [Anchor];
     /// its draws at anchor `at` in the scene's pass (at a tree anchor, tree `tree`'s), its depth already set
     fn draw(&self, pass: &mut wgpu::RenderPass, at: Anchor, tree: usize, f: &Frame);
-    /// a new output size
-    fn resize(&mut self, _device: &wgpu::Device, _size: [u32; 2]) {}
+    /// a new output size, and the sky's target for it (sky.rs works it out, the far woods fade into it)
+    fn resize(&mut self, _device: &wgpu::Device, _size: [u32; 2], _sky: &wgpu::TextureView) {}
     /// its programs and their uniforms, for reporting what nothing set
     fn bindings(&self) -> Vec<(&Program, &Bindings)>;
 }

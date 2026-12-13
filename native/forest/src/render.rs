@@ -100,6 +100,9 @@ impl Renderer {
         world: &World,
     ) -> Result<Renderer, String> {
         layers::trunks::load(assets, &world.trees)?;
+        for k in layers::far::pictures(&assets.manifest, &world.far) {
+            assets.add(&k)?;
+        }
         for k in layers::canopy::pictures() {
             assets.add(&k)?;
         }
@@ -107,7 +110,6 @@ impl Renderer {
         let terrain = world.terrain.clone();
         let mut common = Common::new();
         layers::ground::common(assets, &terrain, &mut common);
-        // the shade map is a single texel until the canopy is ported: every tile of it is that one
         for (k, v) in climate::uniforms(&climate::settled(&world.climate)) {
             common.entry(k.into()).or_insert(v);
         }
@@ -116,6 +118,7 @@ impl Renderer {
         let kit = Kit { device, queue, shaders, assets, stock: &stock };
         let layers: Vec<Box<dyn Layer>> = vec![
             Box::new(layers::sky::Sky::new(&kit)?),
+            Box::new(layers::far::Far::new(&kit, &world.far)?),
             Box::new(layers::ridge::Ridge::new(&kit, &terrain)?),
             Box::new(layers::ground::Ground::new(&kit, &floor.verts, &common)?),
             Box::new(layers::trunks::Trunks::new(&kit, &terrain, &world.trees)?),
@@ -170,8 +173,9 @@ impl Renderer {
         let scene = make("scene", SCENE, wgpu::TextureUsages::TEXTURE_BINDING);
         let depth = make("scene depth", DEPTH, wgpu::TextureUsages::empty());
         self.post.bind_textures(device, &HashMap::from([("uScene", (&scene, &self.stock.clamp))]));
+        let sky = layers::sky::target(device, size);
         for l in &mut self.layers {
-            l.resize(device, size);
+            l.resize(device, size, &sky);
         }
         self.scene = Some((size, scene, depth));
     }
