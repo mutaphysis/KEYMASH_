@@ -140,6 +140,8 @@ impl Renderer {
             Box::new(layers::trunks::Trunks::new(&kit, &terrain, &world.trees)?),
             Box::new(layers::buried::BuriedLayer::new(&kit, &terrain, &world.buried)?),
             Box::new(layers::rays::Rays::new(&kit)?),
+            Box::new(layers::rain::Rain::new(&kit)?),
+            Box::new(layers::fireflies::Fireflies::new(&kit, &terrain)?),
         ];
         let canopy = Canopy::new(&kit, &terrain, &world.trees, &world.crown.pieces)?;
         let mut order = forest_order(&world.crown.pieces);

@@ -9,7 +9,7 @@ use crate::ribbon::{Reach, Ribbons};
 use crate::undergrowth::Shroom;
 
 use super::roots::{ribbon_attributes, ribbon_buffers};
-use super::{Anchor, Draw, Frame, Kit, Layer};
+use super::{Anchor, Frame, Kit, Layer, Lit};
 
 const GLOW: f64 = 7.0;
 const THREAD: [f64; 3] = [0.82, 0.79, 0.68];
@@ -18,7 +18,8 @@ const SAP: [f64; 3] = [0.95, 0.6, 0.2];
 const EXTRA: usize = HYPHA_STRIDE - 3;
 
 pub struct HyphaeLayer {
-    draws: [Draw; 2],
+    /// the threads and their glow, each with its weather twin (whose night glow and spill they are)
+    draws: [Lit; 2],
     fruit: [f64; RISES],
     births: Hyphae,
     tris: u32,
@@ -39,7 +40,7 @@ impl HyphaeLayer {
         let attrs = ribbon_attributes(EXTRA);
         let layout = wgpu::VertexBufferLayout { array_stride: (r.stride * 4) as u64, step_mode: wgpu::VertexStepMode::Vertex, attributes: &attrs };
         let tex = kit.stock.textures();
-        let draws = [Draw::layer(kit, "hyphae", &[Some(layout.clone())], &tex)?, Draw::layer(kit, "hyphaeGlow", &[Some(layout)], &tex)?];
+        let draws = [Lit::new(kit, "hyphae", &[Some(layout.clone())], &tex)?, Lit::new(kit, "hyphaeGlow", &[Some(layout)], &tex)?];
         // when each rise fruits: its first mushroom's start (-1: it doesn't)
         let mut fruit = [-1.0; RISES];
         for m in shrooms {
@@ -87,19 +88,19 @@ impl Layer for HyphaeLayer {
         &[Anchor::SoilFungi]
     }
 
-    fn draw(&self, pass: &mut wgpu::RenderPass, _at: Anchor, _tree: usize, _f: &Frame) {
+    fn draw(&self, pass: &mut wgpu::RenderPass, _at: Anchor, _tree: usize, f: &Frame) {
         if self.tris == 0 {
             return;
         }
         pass.set_vertex_buffer(0, self.vbo.slice(..));
         pass.set_index_buffer(self.ibo.slice(..), wgpu::IndexFormat::Uint16);
         for d in &self.draws {
-            d.bind(pass);
+            d.pick(f).bind(pass);
             pass.draw_indexed(0..self.tris, 0, 0..1);
         }
     }
 
     fn bindings(&self) -> Vec<(&Program, &Bindings)> {
-        self.draws.iter().map(Draw::bindings).collect()
+        self.draws.iter().flat_map(Lit::bindings).collect()
     }
 }

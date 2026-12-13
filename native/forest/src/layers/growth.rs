@@ -8,7 +8,7 @@ use crate::gpu::{Bindings, Program};
 use crate::manifest::Manifest;
 use crate::undergrowth::{browned, fruited, life_at, shrooms, summer_shows, Plant, Shroom, ShroomKind, PLANTS_MAX, SHROOMS_MAX};
 
-use super::{buffer, Anchor, Draw, Frame, Kit, Layer};
+use super::{buffer, Anchor, Frame, Kit, Layer, Lit};
 
 const ROWS: usize = 6;
 const STRIDE: usize = 19;
@@ -35,7 +35,7 @@ pub fn pictures(m: &Manifest) -> Vec<String> {
 }
 
 pub struct Growth {
-    draw: Draw,
+    draw: Lit,
     plants: Vec<Plant>,
     shrooms: Vec<Shroom>,
     kinds: &'static [ShroomKind],
@@ -75,7 +75,7 @@ impl Growth {
         for (name, v) in ["uPlants", "uShrooms0", "uShrooms1"].iter().zip(&views) {
             tex.insert(name, (v, &s.clamp));
         }
-        let draw = Draw::layer(kit, "growth", &[Some(layout)], &tex)?;
+        let draw = Lit::new(kit, "growth", &[Some(layout)], &tex)?;
         let verts = vec![0f32; SPRITES * ROWS * 2 * STRIDE];
         let vbo = buffer(device, queue, "growth", wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&verts));
         let ibo = buffer(device, queue, "growth", wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&idx));
@@ -209,7 +209,7 @@ impl Layer for Growth {
         &[Anchor::FloorBack, Anchor::FloorFront]
     }
 
-    fn draw(&self, pass: &mut wgpu::RenderPass, at: Anchor, _tree: usize, _f: &Frame) {
+    fn draw(&self, pass: &mut wgpu::RenderPass, at: Anchor, _tree: usize, f: &Frame) {
         let (first, n) = if at == Anchor::FloorBack { (0, self.plant_count) } else { (self.plant_count, self.count - self.plant_count) };
         if n == 0 {
             return;
@@ -217,11 +217,11 @@ impl Layer for Growth {
         let per = ((ROWS - 1) * 6) as u32;
         pass.set_vertex_buffer(0, self.vbo.slice(..));
         pass.set_index_buffer(self.ibo.slice(..), wgpu::IndexFormat::Uint16);
-        self.draw.bind(pass);
+        self.draw.pick(f).bind(pass);
         pass.draw_indexed(first * per..(first + n) * per, 0, 0..1);
     }
 
     fn bindings(&self) -> Vec<(&Program, &Bindings)> {
-        vec![self.draw.bindings()]
+        self.draw.bindings()
     }
 }

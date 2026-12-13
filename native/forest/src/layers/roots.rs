@@ -10,7 +10,7 @@ use crate::roots::{Root, ROOT_LINES, ROOT_POINTS, ROOT_STRIDE};
 use crate::trees::Tree;
 
 use super::trunks::{pictures, trunk_frame};
-use super::{buffer, Anchor, Depth, Draw, Frame, Kit, Layer, Use};
+use super::{buffer, Anchor, Frame, Kit, Layer, Lit, Use};
 
 const SHADOW_WIDEN: f64 = 3.0;
 const SHADOW_PAD: f64 = 4.0;
@@ -49,10 +49,10 @@ pub fn ribbon_buffers(kit: &Kit, label: &str, r: &Ribbons) -> (wgpu::Buffer, wgp
 }
 
 pub struct Roots {
-    draw: Draw,
-    shadow: Use,
+    draw: Lit,
+    shadow: [Use; 2],
     /// per tree its bark's use and its triangles (first index, how many)
-    bark: Vec<(Use, u32, u32)>,
+    bark: Vec<([Use; 2], u32, u32)>,
     /// the trees from the back
     back: Vec<usize>,
     trees: Vec<Tree>,
@@ -76,7 +76,7 @@ impl Roots {
         }
         let attrs = ribbon_attributes(ROOT_STRIDE - 3);
         let layout = wgpu::VertexBufferLayout { array_stride: (r.stride * 4) as u64, step_mode: wgpu::VertexStepMode::Vertex, attributes: &attrs };
-        let draw = Draw::new(device, kit.shaders, "roots", None, &[Some(layout)], Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING), Depth::Test)?;
+        let draw = Lit::bare(kit, "roots", &[Some(layout)])?;
         // the trunks' pictures: the bark of a tree's roots is its trunk's
         let mut pages: HashMap<usize, wgpu::TextureView> = HashMap::new();
         for t in trees {
@@ -140,25 +140,25 @@ impl Layer for Roots {
         &[Anchor::SoilRoots]
     }
 
-    fn draw(&self, pass: &mut wgpu::RenderPass, _at: Anchor, _tree: usize, _f: &Frame) {
+    fn draw(&self, pass: &mut wgpu::RenderPass, _at: Anchor, _tree: usize, f: &Frame) {
         if self.tris == 0 {
             return;
         }
         pass.set_vertex_buffer(0, self.vbo.slice(..));
         pass.set_index_buffer(self.ibo.slice(..), wgpu::IndexFormat::Uint16);
-        self.draw.bind_use(pass, &self.shadow);
+        self.draw.bind_use(pass, &self.shadow, f);
         pass.draw_indexed(0..self.tris, 0, 0..1);
         for &n in &self.back {
             let (u, first, count) = &self.bark[n];
             if *count == 0 {
                 continue;
             }
-            self.draw.bind_use(pass, u);
+            self.draw.bind_use(pass, u, f);
             pass.draw_indexed(*first..first + count, 0, 0..1);
         }
     }
 
     fn bindings(&self) -> Vec<(&Program, &Bindings)> {
-        std::iter::once(&self.shadow).chain(self.bark.iter().map(|b| &b.0)).map(|u| (&self.draw.program, &u.bind)).collect()
+        std::iter::once(&self.shadow).chain(self.bark.iter().map(|b| &b.0)).flat_map(|u| self.draw.use_bindings(u)).collect()
     }
 }

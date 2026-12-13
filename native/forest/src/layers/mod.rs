@@ -10,10 +10,12 @@ use crate::gpu::{self, Bindings, Program};
 pub mod buried;
 pub mod canopy;
 pub mod far;
+pub mod fireflies;
 pub mod fog;
 pub mod ground;
 pub mod growth;
 pub mod hyphae;
+pub mod rain;
 pub mod rays;
 pub mod ridge;
 pub mod roots;
@@ -348,6 +350,33 @@ impl Lit {
         for d in &mut self.0 {
             d.set(queue, shared, own);
         }
+    }
+
+    /// the pair without textures of their own: for a layer that forks a use per draw (a tree's roots, an atlas)
+    pub fn bare(kit: &Kit, name: &str, buffers: &[Option<wgpu::VertexBufferLayout>]) -> Result<Lit, String> {
+        let make = |n: &str| Draw::new(kit.device, kit.shaders, n, None, buffers, Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING), Depth::Test);
+        Ok(Lit([make(name)?, make(&format!("{name}Weather"))?]))
+    }
+
+    /// another set of uniforms and textures, for each of the pair
+    pub fn fork(&self, device: &wgpu::Device, textures: &Textures) -> [Use; 2] {
+        [self.0[0].fork(device, textures), self.0[1].fork(device, textures)]
+    }
+
+    pub fn set_use(&self, u: &mut [Use; 2], queue: &wgpu::Queue, shared: &[(&str, Vec<f64>)], own: &[(&str, &[f64])]) {
+        for (d, u) in self.0.iter().zip(u.iter_mut()) {
+            d.set_use(u, queue, shared, own);
+        }
+    }
+
+    /// the frame's program of the pair with its use on `pass`
+    pub fn bind_use<'p>(&self, pass: &mut wgpu::RenderPass<'p>, u: &[Use; 2], f: &Frame) {
+        let w = f.weathered as usize;
+        self.0[w].bind_use(pass, &u[w]);
+    }
+
+    pub fn use_bindings<'a>(&'a self, u: &'a [Use; 2]) -> Vec<(&'a Program, &'a Bindings)> {
+        self.0.iter().zip(u).map(|(d, u)| (&d.program, &u.bind)).collect()
     }
 
     pub fn pick(&self, f: &Frame) -> &Draw {

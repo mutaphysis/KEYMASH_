@@ -7,7 +7,7 @@ use crate::ground::Terrain;
 use crate::gpu::{Bindings, Program};
 use crate::manifest::Manifest;
 
-use super::{buffer, Anchor, Draw, Frame, Kit, Layer, Use};
+use super::{buffer, Anchor, Frame, Kit, Layer, Lit, Use};
 
 const PAD: f64 = 6.0;
 /// floats per vertex: position, uv, depth, the picture's rect in its atlas, the halo's reach, gem or not
@@ -69,9 +69,9 @@ fn quad(m: &Manifest, t: &Terrain, b: &Buried, pad: f64, reach: f64, v: &mut Vec
 }
 
 pub struct BuriedLayer {
-    draw: Draw,
+    draw: Lit,
     /// per pass, per atlas: its uniforms and textures, the first quad and how many
-    passes: Vec<(f64, Vec<(Use, u32, u32)>)>,
+    passes: Vec<(f64, Vec<([Use; 2], u32, u32)>)>,
     glints: Glints,
     things: f64,
     vbo: wgpu::Buffer,
@@ -107,7 +107,7 @@ impl BuriedLayer {
         let idx: Vec<u16> = (0..quads).flat_map(|i| [0, 2, 1, 1, 2, 3].map(|c| i * 4 + c)).collect();
         let attrs = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32, 3 => Float32x4, 4 => Float32, 5 => Float32];
         let layout = wgpu::VertexBufferLayout { array_stride: (STRIDE * 4) as u64, step_mode: wgpu::VertexStepMode::Vertex, attributes: &attrs };
-        let draw = super::Draw::new(device, kit.shaders, "buried", None, &[Some(layout)], Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING), super::Depth::Test)?;
+        let draw = Lit::bare(kit, "buried", &[Some(layout)])?;
         let s = kit.stock;
         let views: Vec<wgpu::TextureView> = pictures(m).iter().map(|k| a.texture(device, queue, &[k]).create_view(&Default::default())).collect();
         let per_atlas = |counts: [u32; 2], first: u32| {
@@ -182,13 +182,13 @@ impl Layer for BuriedLayer {
                 if *n == 0 {
                     continue;
                 }
-                self.draw.bind_use(pass, u);
+                self.draw.bind_use(pass, u, f);
                 pass.draw_indexed(first * 6..(first + n) * 6, 0, 0..1);
             }
         }
     }
 
     fn bindings(&self) -> Vec<(&Program, &Bindings)> {
-        self.passes.iter().flat_map(|(_, u)| u.iter().map(|(u, _, _)| (&self.draw.program, &u.bind))).collect()
+        self.passes.iter().flat_map(|(_, u)| u.iter().flat_map(|(u, _, _)| self.draw.use_bindings(u))).collect()
     }
 }
