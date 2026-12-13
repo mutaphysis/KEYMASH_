@@ -1,8 +1,9 @@
 //! layers/far.ts: the far woods at the `far` anchor, in front of the sky. Row by row from the back: its trees (the
 //! forest's own trunk pictures, each as it will stand in its forest: trunks.rs tree_grid), then its floor, whose
 //! ragged top hides their feet, so every row covers the ones behind it. All of it blurred, greyed and faded into the
-//! sky's own texels by its depth (far.glsl). The director's mist (a row sinking while the next forest takes over) is
-//! still to port: uMist stays 0.
+//! sky's own texels by its depth (far.glsl), and a row into the director's mist (one sinking while the next forest
+//! takes its place). The director changes the woods on its way (set_rows: an edit's forest in front, the woods taken
+//! over by the next slice).
 use std::collections::HashMap;
 
 use crate::far::{far_box, far_floor_at, far_reach, FarRow, FAR_MAX, FAR_ROWS};
@@ -109,9 +110,15 @@ pub struct Far {
     /// far.frag and its WEATHER twin; the floors
     trees: [Draw; 2],
     floor: Draw,
-    /// per trunk its picture, and its uniforms and textures for each of the two (made on resize: they read the sky)
+    /// the woods laid out, back to front, and how far a row has sunk into the mist, by its depth (the director's)
+    rows: Vec<FarRow>,
+    mist: Vec<(f64, f64)>,
+    /// per trunk its picture
     pictures: HashMap<usize, wgpu::TextureView>,
-    uses: HashMap<usize, [Use; 2]>,
+    /// per shown row its trunk groups' uniforms and textures (each of the two), and its floor's: a row's mist is its
+    /// own, and every draw in a pass reads its buffer as it stands when the pass runs. Made once the sky is known
+    uses: HashMap<(usize, usize), [Use; 2]>,
+    floors: Vec<Use>,
     draws: Vec<Vec<Group>>,
     vbo: wgpu::Buffer,
     ibo: wgpu::Buffer,
@@ -119,14 +126,14 @@ pub struct Far {
     floor_ibo: wgpu::Buffer,
     per_tree: u32,
     clamp: wgpu::Sampler,
-    /// the shared textures, each with its sampler
+    /// the shared textures, each with its sampler, and the sky's target once given
     textures: HashMap<String, (wgpu::TextureView, wgpu::Sampler)>,
+    sky: Option<wgpu::TextureView>,
 }
 
 impl Far {
     pub fn new(kit: &Kit, rows: &[FarRow]) -> Result<Far, String> {
-        let (device, queue, a) = (kit.device, kit.queue, kit.assets);
-        let m = &a.manifest;
+        let device = kit.device;
         let attrs = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x2, 3 => Float32];
         let layout = wgpu::VertexBufferLayout { array_stride: (STRIDE * 4) as u64, step_mode: wgpu::VertexStepMode::Vertex, attributes: &attrs };
         let fattrs = wgpu::vertex_attr_array![0 => Float32, 1 => Float32, 2 => Float32, 3 => Float32x3];
@@ -137,11 +144,6 @@ impl Far {
             Draw::new(device, kit.shaders, "farWeather", None, &[Some(layout)], blend, Depth::Test)?,
         ];
         let floor = Draw::new(device, kit.shaders, "farFloor", None, &[Some(flayout)], blend, Depth::Test)?;
-        let (v, fv, draws) = lay_out(m, rows);
-        let mut pictures = HashMap::new();
-        for t in rows.iter().flat_map(|r| &r.trees) {
-            pictures.entry(t.trunk).or_insert_with(|| a.texture(device, queue, &[&m.page(trunk_frame(m, t)).file]).create_view(&Default::default()));
-        }
         let per_tree = tree_indices(1).len() as u32;
         let mut fidx: Vec<u16> = Vec::with_capacity(ROWS * FLOOR_IDX);
         for r in 0..ROWS {
@@ -155,48 +157,111 @@ impl Far {
         }
         let s = kit.stock;
         let textures = s.textures().into_iter().map(|(k, (v, smp))| (k.to_string(), (v.clone(), smp.clone()))).collect();
-        Ok(Far {
+        // room for the most the woods can stand, written whenever they change
+        let room = |label: &str, bytes: usize| device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size: bytes as u64, usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+        let mut far = Far {
             trees,
             floor,
-            pictures,
+            rows: vec![],
+            mist: vec![],
+            pictures: HashMap::new(),
             uses: HashMap::new(),
-            draws,
-            vbo: buffer(device, queue, "far", wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&v)),
-            ibo: buffer(device, queue, "far", wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&tree_indices(FAR_MAX))),
-            floor_vbo: buffer(device, queue, "far floors", wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&fv)),
-            floor_ibo: buffer(device, queue, "far floors", wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&fidx)),
+            floors: vec![],
+            draws: vec![],
+            vbo: room("far", FAR_MAX * TREE_VERTS * STRIDE * 4),
+            ibo: buffer(device, kit.queue, "far", wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&tree_indices(FAR_MAX))),
+            floor_vbo: room("far floors", ROWS * FLOOR_VERTS * FLOOR_STRIDE * 4),
+            floor_ibo: buffer(device, kit.queue, "far floors", wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&fidx)),
             per_tree,
             clamp: s.clamp.clone(),
             textures,
-        })
+            sky: None,
+        };
+        far.set_rows(device, kit.queue, kit.assets, rows.to_vec());
+        Ok(far)
+    }
+
+    /// the woods as they stand now, back to front
+    pub fn rows(&self) -> &[FarRow] {
+        &self.rows
+    }
+
+    /// these woods from now on (far.ts set): laid out again, their trunks' pictures held, a mist kept only for a
+    /// depth they still have
+    pub fn set_rows(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, a: &crate::assets::Assets, rows: Vec<FarRow>) {
+        let m = &a.manifest;
+        let (v, fv, draws) = lay_out(m, &rows);
+        if !v.is_empty() {
+            queue.write_buffer(&self.vbo, 0, bytemuck::cast_slice(&v));
+        }
+        queue.write_buffer(&self.floor_vbo, 0, bytemuck::cast_slice(&fv));
+        let want: std::collections::HashSet<usize> = rows.iter().flat_map(|r| &r.trees).map(|t| t.trunk).collect();
+        self.pictures.retain(|k, _| want.contains(k));
+        for t in rows.iter().flat_map(|r| &r.trees) {
+            self.pictures.entry(t.trunk).or_insert_with(|| a.texture(device, queue, &[&m.page(trunk_frame(m, t)).file]).create_view(&Default::default()));
+        }
+        self.mist.retain(|(d, _)| rows.iter().any(|r| r.depth == *d));
+        self.rows = rows;
+        self.draws = draws;
+        self.bind(device);
+    }
+
+    /// how far the row at `depth` has sunk into the mist, 0 … 1
+    pub fn set_mist(&mut self, depth: f64, m: f64) {
+        match self.mist.iter_mut().find(|(d, _)| *d == depth) {
+            Some(e) => e.1 = m,
+            None => self.mist.push((depth, m)),
+        }
+    }
+
+    fn mist_of(&self, depth: f64) -> f64 {
+        self.mist.iter().find(|(d, _)| *d == depth).map_or(0.0, |e| e.1)
+    }
+
+    /// the rows shown: the last ROWS
+    fn shown(&self) -> &[FarRow] {
+        &self.rows[self.rows.len().saturating_sub(ROWS)..]
+    }
+
+    /// every row's uses, with the sky's texels (once given)
+    fn bind(&mut self, device: &wgpu::Device) {
+        let Some(sky) = &self.sky else { return };
+        let mut tex: HashMap<&str, (&wgpu::TextureView, &wgpu::Sampler)> = self.textures.iter().map(|(k, (v, smp))| (k.as_str(), (v, smp))).collect();
+        tex.insert("uSky", (sky, &self.clamp));
+        self.floors = (0..self.draws.len()).map(|_| self.floor.fork(device, &tex)).collect();
+        let mut uses = HashMap::new();
+        for (r, groups) in self.draws.iter().enumerate() {
+            for g in groups {
+                uses.entry((r, g.trunk)).or_insert_with(|| {
+                    let mut t = tex.clone();
+                    t.insert("uTree", (&self.pictures[&g.trunk], &self.clamp));
+                    [self.trees[0].fork(device, &t), self.trees[1].fork(device, &t)]
+                });
+            }
+        }
+        self.uses = uses;
     }
 }
 
 impl Layer for Far {
     fn set(&mut self, queue: &wgpu::Queue, f: &Frame) {
         let aspect = f.aspect();
-        let own: [(&str, &[f64]); 2] = [("uMist", &[0.0]), ("uAspect", &aspect)];
-        for uses in self.uses.values_mut() {
+        let mists: Vec<f64> = self.shown().iter().map(|r| self.mist_of(r.depth)).collect();
+        for (&(r, _), uses) in self.uses.iter_mut() {
+            let own: [(&str, &[f64]); 2] = [("uMist", &[mists[r]]), ("uAspect", &aspect)];
             for (d, u) in self.trees.iter().zip(uses.iter_mut()) {
                 d.set_use(u, queue, &f.shared, &own);
             }
         }
-        self.floor.set(queue, &f.shared, &own);
+        for (r, u) in self.floors.iter_mut().enumerate() {
+            let own: [(&str, &[f64]); 2] = [("uMist", &[mists[r]]), ("uAspect", &aspect)];
+            self.floor.set_use(u, queue, &f.shared, &own);
+        }
     }
 
     fn resize(&mut self, device: &wgpu::Device, _size: [u32; 2], sky: &wgpu::TextureView) {
-        let mut tex: HashMap<&str, (&wgpu::TextureView, &wgpu::Sampler)> = self.textures.iter().map(|(k, (v, smp))| (k.as_str(), (v, smp))).collect();
-        tex.insert("uSky", (sky, &self.clamp));
-        self.floor.bind_textures(device, &tex);
-        self.uses = self
-            .pictures
-            .iter()
-            .map(|(&k, p)| {
-                let mut t = tex.clone();
-                t.insert("uTree", (p, &self.clamp));
-                (k, [self.trees[0].fork(device, &t), self.trees[1].fork(device, &t)])
-            })
-            .collect();
+        self.sky = Some(sky.clone());
+        self.bind(device);
     }
 
     fn id(&self) -> &'static str {
@@ -207,19 +272,24 @@ impl Layer for Far {
         &[Anchor::Far]
     }
 
-    /// premultiplied over the sky, row by row from the back: its trees, a draw per trunk group, then its floor
+    /// premultiplied over the sky, row by row from the back: its trees, a draw per trunk group, then its floor; a row
+    /// sunk wholly into the mist not at all
     fn draw(&self, pass: &mut wgpu::RenderPass, _at: Anchor, _tree: usize, f: &Frame) {
         let w = f.weathered as usize;
+        let shown = self.shown();
         for (r, groups) in self.draws.iter().enumerate() {
+            if self.mist_of(shown[r].depth) >= 1.0 {
+                continue;
+            }
             pass.set_vertex_buffer(0, self.vbo.slice(..));
             pass.set_index_buffer(self.ibo.slice(..), wgpu::IndexFormat::Uint16);
             for g in groups {
-                self.trees[w].bind_use(pass, &self.uses[&g.trunk][w]);
+                self.trees[w].bind_use(pass, &self.uses[&(r, g.trunk)][w]);
                 pass.draw_indexed(g.first as u32 * self.per_tree..(g.first + g.count) as u32 * self.per_tree, 0, 0..1);
             }
             pass.set_vertex_buffer(0, self.floor_vbo.slice(..));
             pass.set_index_buffer(self.floor_ibo.slice(..), wgpu::IndexFormat::Uint16);
-            self.floor.bind(pass);
+            self.floor.bind_use(pass, &self.floors[r]);
             let at = (r * FLOOR_IDX) as u32;
             pass.draw_indexed(at..at + FLOOR_IDX as u32, 0, 0..1);
         }
@@ -227,7 +297,7 @@ impl Layer for Far {
 
     fn bindings(&self) -> Vec<(&Program, &Bindings)> {
         let mut out: Vec<(&Program, &Bindings)> = self.uses.values().flat_map(|u| u.iter().zip(&self.trees).map(|(u, d)| (&d.program, &u.bind))).collect();
-        out.push(self.floor.bindings());
+        out.extend(self.floors.iter().map(|u| (&self.floor.program, &u.bind)));
         out
     }
 }
