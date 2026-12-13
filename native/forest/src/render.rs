@@ -172,6 +172,9 @@ pub struct Renderer {
     last: Option<f64>,
     /// the layers left out (by id), as the web's debug.hidden
     pub hidden: HashSet<String>,
+    /// frames drawn offline (the desktop's --play): what a thread reads or builds is waited for where a live frame
+    /// goes on without it, so the journey sets out on the same frame in every run
+    pub wait: bool,
 }
 
 impl Renderer {
@@ -217,6 +220,7 @@ impl Renderer {
             forward: 0.0,
             last: None,
             hidden: Default::default(),
+            wait: false,
         };
         let rows = world.far.clone();
         let s = r.builder(device, queue).build(world, rows, None, None)?;
@@ -478,6 +482,12 @@ impl Renderer {
     /// tries again)
     pub fn ready(&mut self, device: &wgpu::Device, from: SliceId) -> bool {
         self.poll(device);
+        if self.wait {
+            while self.coming.as_ref().is_some_and(|c| c.from == from && matches!(c.state, Build::On(..))) {
+                std::thread::sleep(std::time::Duration::from_millis(1));
+                self.poll(device);
+            }
+        }
         !self.coming.as_ref().is_some_and(|c| c.from == from && matches!(c.state, Build::On(..)))
     }
 

@@ -19,7 +19,8 @@ cargo run -p forest-desktop -- night winter            # a window; the director 
 cargo run -r -p forest-desktop -- --bench 60 --cam 0,1300,1400,790 --shot f.png  # GPU time a frame at 1920×1080
 cargo run -p forest-desktop -- --shot out.png summer   # one frame headless into a PNG (--cam x,y,halfW,halfH, --at s,
                                                        # --age s: the slice's clock; --hide a,b / --only a,b: layers by the web's ids;
-                                                       # --play s: the director runs that long first, --move-on: on at once)
+                                                       # --play s: the director runs that long first, --move-on: on at once;
+                                                       # it waits for its threads, so a run's frames are the same every time)
 cargo test -p forest                                   # the port reads what the TS readers read
 bun compare.ts summer                                  # the web's frame beside the port's (dev server running)
 ```

@@ -309,6 +309,7 @@ fn shot(root: &std::path::Path, text: &str, out: &str, o: &Shot) -> Result<(), S
     if o.play > 0.0 {
         // the director's own run, frame by frame, the climate going on as on the web
         let mut d = Director::new(text, false);
+        r.wait = true;
         let t = std::time::Instant::now();
         for _ in 0..(o.play * 60.0).round() as u64 {
             if o.move_on && !d.travelling() && d.slice == 0 {

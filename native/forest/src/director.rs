@@ -85,10 +85,11 @@ struct Next {
 }
 
 impl Next {
-    /// the world, if the thread reading it is done
-    fn poll(&mut self) {
+    /// the world, if the thread reading it is done (`wait`: once it is)
+    fn poll(&mut self, wait: bool) {
         let Some(rx) = &self.rx else { return };
-        match rx.try_recv() {
+        let got = if wait { rx.recv().map_err(|_| TryRecvError::Disconnected) } else { rx.try_recv() };
+        match got {
             Ok(w) => {
                 self.ground = Some(Arc::new(w));
                 self.rx = None;
@@ -448,7 +449,7 @@ impl Director {
             n = Some(self.want(st.r, &src, self.slice + 1, stand));
         }
         if let Some(x) = &n {
-            x.borrow_mut().poll();
+            x.borrow_mut().poll(st.r.wait);
             if x.borrow().failed {
                 // nothing to go to: the forest stays (an edit's text is tried again on the next edit)
                 if self.wanted.as_deref() == Some(x.borrow().src.as_str()) {
