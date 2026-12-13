@@ -11,6 +11,7 @@ pub mod buried;
 pub mod canopy;
 pub mod far;
 pub mod ground;
+pub mod growth;
 pub mod hyphae;
 pub mod ridge;
 pub mod roots;
@@ -192,6 +193,9 @@ pub struct Frame<'a> {
     pub dt: f64,
     /// the camera: centre x, y; half width, half height
     pub cam: [f64; 4],
+    /// the climate's season (0 summer … 3 winter) and how deep its snow lies, 0 … 1
+    pub season: f64,
+    pub pack: f64,
 }
 
 impl Frame<'_> {

@@ -110,6 +110,9 @@ impl Renderer {
         for k in layers::buried::pictures(&assets.manifest) {
             assets.add(&k)?;
         }
+        for k in layers::growth::pictures(&assets.manifest) {
+            assets.add(&k)?;
+        }
         for k in layers::canopy::pictures() {
             assets.add(&k)?;
         }
@@ -128,6 +131,7 @@ impl Renderer {
             Box::new(layers::far::Far::new(&kit, &world.far)?),
             Box::new(layers::ridge::Ridge::new(&kit, &terrain)?),
             Box::new(layers::ground::Ground::new(&kit, &floor.verts, &common)?),
+            Box::new(layers::growth::Growth::new(&kit, &terrain, &world.plants, &world.shrooms)?),
             Box::new(layers::roots::Roots::new(&kit, &terrain, &world.trees, &world.roots)?),
             Box::new(layers::hyphae::HyphaeLayer::new(&kit, &terrain, &world.hyphae, &world.shrooms)?),
             Box::new(layers::trunks::Trunks::new(&kit, &terrain, &world.trees)?),
@@ -201,7 +205,7 @@ impl Renderer {
         shared.push(("uCam", self.cam.to_vec()));
         shared.push(("uForward", vec![0.0]));
         shared.push(("uReach", vec![0.0]));
-        let f = Frame { shared, size, weathered: climate::weathered(now), age: self.age + time, gentle: false, time, dt: self.last.map_or(0.0, |l| (time - l).max(0.0)), cam: self.cam };
+        let f = Frame { shared, size, weathered: climate::weathered(now), age: self.age + time, gentle: false, time, dt: self.last.map_or(0.0, |l| (time - l).max(0.0)), cam: self.cam, season: now.c.season, pack: now.pack };
         self.last = Some(time);
         for l in &mut self.layers {
             l.set(queue, &f);
