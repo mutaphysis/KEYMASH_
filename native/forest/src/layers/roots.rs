@@ -110,7 +110,8 @@ impl Layer for Roots {
         let none = [0.0; 4];
         let shadow: [(&str, &[f64]); 7] = [base[0], base[1], base[2], ("uPass", &[1.0]), ("uWiden", &[SHADOW_WIDEN]), ("uPad", &[SHADOW_PAD]), ("uDark", &[SHADOW])];
         let shadow = [&shadow[..], &[("uBark", &none[..]), ("uGrade", &none[..])]].concat();
-        self.draw.set_use(&mut self.shadow, &f.shared, &shadow);
+        self.draw.share(&f.shared);
+        self.draw.set_from(&mut self.shadow, &shadow);
         let m = crate::world::manifest();
         for (t, (u, _, _)) in self.trees.iter().zip(&mut self.bark) {
             let fr = trunk_frame(m, t);
@@ -128,7 +129,7 @@ impl Layer for Roots {
                 ("uBark", &bark),
                 ("uGrade", &grade),
             ];
-            self.draw.set_use(u, &f.shared, &own);
+            self.draw.set_from(u, &own);
         }
     }
 

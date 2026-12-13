@@ -386,6 +386,24 @@ impl Draw {
         u.bind.upload();
     }
 
+    /// the shared values into its own bindings, once a frame, for set_from to copy into each use: a layer with many
+    /// uses of one program (the far woods: one per row and trunk picture) gives each the same ~50 values, and setting
+    /// them name by name for each was most of its frame
+    pub fn share(&mut self, shared: &[(&str, Vec<f64>)]) {
+        for (k, v) in shared {
+            self.program.set(&mut self.bind, k, v);
+        }
+    }
+
+    /// a use's uniforms: the shared values as share set them, then `own`; uploaded
+    pub fn set_from(&self, u: &mut Use, own: &[(&str, &[f64])]) {
+        self.program.copy_set(&mut u.bind, &self.bind);
+        for (k, v) in own {
+            self.program.set(&mut u.bind, k, v);
+        }
+        u.bind.upload();
+    }
+
     /// its pipeline and a use's uniforms and textures on `pass`
     pub fn bind_use<'p>(&self, pass: &mut wgpu::RenderPass<'p>, u: &Use) {
         pass.set_pipeline(&self.pipe);
@@ -433,6 +451,20 @@ impl Lit {
     pub fn set_use(&self, u: &mut [Use; 2], shared: &[(&str, Vec<f64>)], own: &[(&str, &[f64])]) {
         for (d, u) in self.0.iter().zip(u.iter_mut()) {
             d.set_use(u, shared, own);
+        }
+    }
+
+    /// Draw::share for each of the pair
+    pub fn share(&mut self, shared: &[(&str, Vec<f64>)]) {
+        for d in &mut self.0 {
+            d.share(shared);
+        }
+    }
+
+    /// Draw::set_from for each of the pair
+    pub fn set_from(&self, u: &mut [Use; 2], own: &[(&str, &[f64])]) {
+        for (d, u) in self.0.iter().zip(u.iter_mut()) {
+            d.set_from(u, own);
         }
     }
 

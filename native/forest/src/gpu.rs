@@ -48,8 +48,9 @@ pub struct Program {
     /// where each uniform lies (in either stage's block, or both), worked out once: `set` runs for every shared
     /// value of every draw of every frame
     slots: Arc<Names<Vec<Slot>>>,
-    /// the uniforms' names, by the index Bindings tracks them under
+    /// the uniforms' names, by the index Bindings tracks them under, and where each one's bytes lie (block, from, to)
     members: Arc<Vec<String>>,
+    spans: Arc<Vec<Vec<(usize, usize, usize)>>>,
     /// where its blocks' bytes live (every program's: the Shaders' one)
     uniforms: Arc<Uniforms>,
 }
@@ -213,16 +214,19 @@ impl Program {
         });
         let mut slots: Names<Vec<Slot>> = Names::default();
         let mut members = vec![];
+        let mut spans: Vec<Vec<(usize, usize, usize)>> = vec![];
         for (k, b) in refl.blocks.values().enumerate() {
             for m in &b.members {
                 let i = members.iter().position(|n| *n == m.name).unwrap_or_else(|| {
                     members.push(m.name.clone());
+                    spans.push(vec![]);
                     members.len() - 1
                 });
                 slots.entry(m.name.clone()).or_default().push(Slot::of(k, i, m));
+                spans[i].push((k, m.offset as usize, (m.offset + m.size) as usize));
             }
         }
-        Ok(Program { name: name.into(), vs, fs, layout, pipeline_layout, refl, slots: Arc::new(slots), members: Arc::new(members), uniforms })
+        Ok(Program { name: name.into(), vs, fs, layout, pipeline_layout, refl, slots: Arc::new(slots), members: Arc::new(members), spans: Arc::new(spans), uniforms })
     }
 
     /// a pipeline drawing this program into `format`, its vertices from `buffers`; `target`: into a texture something
@@ -305,6 +309,20 @@ impl Program {
                     Kind::U32 => (*v as u32).to_le_bytes(),
                 };
                 bytes[at..at + 4].copy_from_slice(&word);
+            }
+        }
+    }
+
+    /// into `b`, every uniform `from` has set (both this program's), as it holds it: the shared values set once
+    /// into one, copied into many. What `b` holds besides stays
+    pub fn copy_set(&self, b: &mut Bindings, from: &Bindings) {
+        for (i, spans) in self.spans.iter().enumerate() {
+            if !from.set[i] {
+                continue;
+            }
+            b.set[i] = true;
+            for &(k, x, y) in spans {
+                b.blocks[k].1[x..y].copy_from_slice(&from.blocks[k].1[x..y]);
             }
         }
     }

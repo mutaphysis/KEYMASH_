@@ -139,6 +139,7 @@ impl Layer for BuriedLayer {
             self.glints.step(f.time, f.dt, [f.cam[0], f.cam[1], f.cam[3]], f.piano.accent);
             self.glints.write(f.time, &mut glint);
         }
+        self.draw.share(&f.shared);
         for (pass, uses) in &mut self.passes {
             let dark = if *pass == HALO {
                 HALO_DARK
@@ -160,7 +161,7 @@ impl Layer for BuriedLayer {
                 ("uOffset", &[0.0, drop]),
             ];
             for (u, _, _) in uses {
-                self.draw.set_use(u, &f.shared, &own);
+                self.draw.set_from(u, &own);
             }
         }
     }
