@@ -504,6 +504,7 @@ impl Director {
         }
         // a later slice in the season it arrives in, half a season on (the journey moves the year there)
         let ongoing = if slice > 0 { Some(r.ongoing(JOURNEY_SEASON)) } else { None };
+        r.expect();
         let (tx, rx) = channel();
         let units: Vec<u16> = src.encode_utf16().collect();
         let o = WorldOptions { slice, ongoing, stand: stand.clone() };

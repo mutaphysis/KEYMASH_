@@ -248,6 +248,14 @@ impl Slice {
         self.shade.frame(device, queue, now.c.sun.slant);
     }
 
+    /// the sun's slants since it was built (on a thread, while these frames went by), followed in order: its shade
+    /// then stands as if it had followed each frame, however long its thread took. The next follow bakes it
+    pub fn catch_up(&mut self, suns: &[f64]) {
+        for &sun in suns {
+            self.shade.follow(sun);
+        }
+    }
+
     /// this frame's values for its layers: `shared` the renderer's (the climate's), `cam` the camera as it is
     #[allow(clippy::too_many_arguments)]
     pub fn frame<'a>(&self, shared: &[(&'static str, Vec<f64>)], cam: [f64; 4], size: [u32; 2], now: &'a ClimateNow, time: f64, dt: f64, journey: f64, gentle: bool, piano: crate::layers::Piano) -> Frame<'a> {

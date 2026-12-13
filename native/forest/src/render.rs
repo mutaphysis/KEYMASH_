@@ -88,6 +88,14 @@ struct Coming {
     state: Build,
 }
 
+/// the next slice asked for (expect): the climate then, and the sun's slant every frame since. Reading its world and
+/// building it take threads as long as they take; built from this and caught up on these (Slice::catch_up), it
+/// stands as it would had it been built on that frame and followed the sun since, the same in every run
+struct Asked {
+    now: ClimateNow,
+    suns: Vec<f64>,
+}
+
 enum Build {
     /// on its thread, for the targets as they were then (their size)
     On(Receiver<Result<Slice, String>>, Option<[u32; 2]>),
@@ -138,6 +146,7 @@ pub struct Renderer {
     ids: SliceId,
     pub current: Option<SliceId>,
     coming: Option<Coming>,
+    asked: Option<Asked>,
     /// held by every thread building a slice: pictures aren't pruned while one is, it may be decoding some
     building: Arc<()>,
     /// the climate going on, what the text asks of it, and an edit's journey under way (the text it goes to, the
@@ -192,6 +201,7 @@ impl Renderer {
             ids: 0,
             current: None,
             coming: None,
+            asked: None,
             building: Arc::new(()),
             now,
             text,
@@ -379,6 +389,7 @@ impl Renderer {
     pub fn add_slice(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, world: Arc<World>, from: SliceId) -> Option<SliceId> {
         let woods = self.slice_mut(from)?.far_rows();
         self.poll(device);
+        let asked = self.asked.take();
         if let Some(c) = self.coming.take() {
             if Arc::ptr_eq(&c.world, &world) && c.from == from && c.woods == woods {
                 let built = match c.state {
@@ -388,6 +399,7 @@ impl Renderer {
                         if let Some(t) = &self.targets {
                             s.resize(device, t.size, &t.sky);
                         }
+                        s.catch_up(asked.as_ref().map_or(&[][..], |a| &a.suns));
                         s
                     }),
                     Build::Failed => None,
@@ -407,6 +419,12 @@ impl Renderer {
         }
     }
 
+    /// the director asks for the next slice (its world read on a thread, then prepare): it is built from the climate
+    /// now, whenever that is
+    pub fn expect(&mut self) {
+        self.asked = Some(Asked { now: self.now.clone(), suns: vec![] });
+    }
+
     /// add_slice(world, from) is coming: built now, on a thread, while the forest grows, so neither a frame nor the
     /// journey waits for it (ready says when it is there)
     pub fn prepare(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, world: Arc<World>, from: SliceId) {
@@ -415,7 +433,8 @@ impl Renderer {
             return;
         }
         let rows = onward(&woods, &world.far);
-        let (b, fit, token, now) = (self.builder(device, queue), self.fit(), self.building.clone(), Some((self.now.clone(), self.gentle)));
+        let now = self.asked.as_ref().map_or(&self.now, |a| &a.now).clone();
+        let (b, fit, token, now) = (self.builder(device, queue), self.fit(), self.building.clone(), Some((now, self.gentle)));
         let size = fit.as_ref().map(|f| f.0);
         let (w, r) = (world.clone(), rows.clone());
         let (tx, rx) = channel();
@@ -436,6 +455,10 @@ impl Renderer {
             Ok(Ok(mut s)) => {
                 if let Some(t) = self.targets.as_ref().filter(|t| Some(t.size) != *size) {
                     s.resize(device, t.size, &t.sky);
+                }
+                // caught up, it follows the sun frame by frame from here
+                if let Some(a) = self.asked.take() {
+                    s.catch_up(&a.suns);
                 }
                 Build::Done(s)
             }
@@ -584,9 +607,14 @@ impl Renderer {
         for (_, s) in &mut self.slices {
             s.step(device, queue, dt, &self.now);
         }
-        // the coming slice's shade keeps up with the sun too, so it isn't all baked again in the frame it first shows
+        // the coming slice's shade keeps up with the sun too, so it isn't all baked again in the frame it first shows;
+        // until it is there, the sun is kept for it to catch up on (polled every frame, so that falls on whichever
+        // frame its thread is done, not on the journey's first)
+        self.poll(device);
         if let Some(Coming { state: Build::Done(s), .. }) = &mut self.coming {
             s.follow(device, queue, &self.now);
+        } else if let Some(a) = &mut self.asked {
+            a.suns.push(self.now.c.sun.slant);
         }
 
         // a slice drawn whole; while a journey moves a forest, the current slice's background first, then every

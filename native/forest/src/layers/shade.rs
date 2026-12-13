@@ -121,6 +121,9 @@ pub struct Shade {
     lean: f64,
     floor: LeanPair,
     rays: LeanPair,
+    /// the tiles to bake again, each at its slant and ray as it last moved: a bake draws a tile whole, so only its
+    /// last one counts, and following the sun frame by frame without baking ends where baking each frame does
+    due: std::collections::BTreeMap<usize, (f64, f64)>,
 }
 
 impl Shade {
@@ -174,16 +177,24 @@ impl Shade {
             lean,
             floor: LeanPair::new(lean, FLOOR_STEP),
             rays: LeanPair::new(sun, RAY_STEP),
+            due: Default::default(),
         })
     }
 
     /// every tile at the leans it starts at
     pub fn bake_all(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
-        self.bake(device, queue, true, &[0, 1], &[0, 1]);
+        self.mark(true, &[0, 1], &[0, 1]);
+        self.bake(device, queue);
     }
 
     /// on to the sun's lean `sun`: the tiles it moved too far for baked again
     pub fn frame(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, sun: f64) {
+        self.follow(sun);
+        self.bake(device, queue);
+    }
+
+    /// on to the sun's lean `sun`, the tiles it moved too far for due; the next frame bakes them
+    pub fn follow(&mut self, sun: f64) {
         let lean = shade_slant(sun);
         let all = (lean - self.lean).abs() > RESHADE;
         if all {
@@ -191,8 +202,23 @@ impl Shade {
         }
         let floors = self.floor.follow(lean);
         let rays = self.rays.follow(sun);
-        if all || !floors.is_empty() || !rays.is_empty() {
-            self.bake(device, queue, all, &floors, &rays);
+        self.mark(all, &floors, &rays);
+    }
+
+    /// these tiles due, at the leans they stand at now
+    fn mark(&mut self, all: bool, floors: &[usize], rays: &[usize]) {
+        for &k in rays {
+            self.due.insert(RAY_TILES[k], (self.lean, self.rays.leans[k]));
+        }
+        for &k in floors {
+            self.due.insert(FLOOR_TILES[k], (self.floor.leans[k], 0.0));
+        }
+        if all {
+            for i in SHADE_TRUNK as usize..RAY_TILES[0] {
+                if self.tiles[i].is_some() {
+                    self.due.insert(i, (self.lean, 0.0));
+                }
+            }
         }
     }
 
@@ -208,24 +234,14 @@ impl Shade {
 
     /// the tiles asked for, in one pass: each its tile as the viewport (the full-screen triangle spans the world in
     /// it), its box as the scissor; the other tiles kept
-    fn bake(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, all: bool, floors: &[usize], rays: &[usize]) {
+    fn bake(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        if self.due.is_empty() {
+            return;
+        }
         let hw = SHADE_W as f64 * SHADE_TEXEL / 2.0;
         let hh = SHADE_H as f64 * SHADE_TEXEL / 2.0;
         let cam = [WORLD.x0 + hw, WORLD.bottom + hh, hw, hh];
-        let mut which: Vec<(usize, f64, f64)> = vec![];
-        for &k in rays {
-            which.push((RAY_TILES[k], self.lean, self.rays.leans[k]));
-        }
-        for &k in floors {
-            which.push((FLOOR_TILES[k], self.floor.leans[k], 0.0));
-        }
-        if all {
-            for i in SHADE_TRUNK as usize..RAY_TILES[0] {
-                if self.tiles[i].is_some() {
-                    which.push((i, self.lean, 0.0));
-                }
-            }
-        }
+        let which: Vec<(usize, f64, f64)> = std::mem::take(&mut self.due).into_iter().map(|(i, (slant, ray))| (i, slant, ray)).collect();
         let count = [self.count as f64];
         for &(i, slant, ray) in &which {
             let t = self.tiles[i].as_ref().unwrap();
