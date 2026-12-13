@@ -160,6 +160,17 @@ float splashes(vec2 p, float px) {
 void main() {
   vec2 p = vWorld;
   float px = pxOf(p);
+#ifndef FAR
+  vec4 column = groundColumn(p.x);
+  float below = p.y - column.x;
+  // under the floor none of it shows (`open` and the veil are 0 there, the splashes keep to the moss's top): nothing
+  // to work out, and while the net grows the soil fills most of the view. A few pixels further down than that, so a
+  // pixel that goes on beside one that left (their derivatives undefined) is one that shows nothing either
+  if (uPart != 2 && below < (uPart == 1 ? min(-10.0, uLift * 0.35 - 70.0) : -10.0) - 4.0 * px) {
+    o = vec4(0.0);
+    return;
+  }
+#endif
   float c = curtain(p);
   // how hard it rains is how many drops fall (the streaks' density, as the splashes' rate), not how bright each is:
   // scaled by both, a drizzle's streaks went with the square of it and vanished (0.13: 4/255 at most) beside its splashes
@@ -180,8 +191,6 @@ void main() {
     return;
   }
   float v;
-  vec4 column = groundColumn(p.x);
-  float below = p.y - column.x;
   // the rain falls into the moss, not onto it: over the strip's top (`into` 0 there, 1 where the moss ends) it shows
   // on, sinking out of sight between the tufts over the moss's top third; gone below the floor
   float into = (column.x + uLift - p.y) / max(column.w * column.z, 1.0);
