@@ -245,11 +245,9 @@ pub struct Canopy {
     ibo: wgpu::Buffer,
     per_piece: u32,
     body: u32,
-    leaves: Leaves,
-    /// per piece: centre and widths, shape, shade (the shade map's bake reads them too)
+    /// per piece: centre and widths, shape (the shade map's bake reads them too)
     pub pieces: Vec<f64>,
     pub shape: Vec<f64>,
-    shade: Vec<f64>,
     pub count: usize,
     /// the crown's vertices (the shade bake reads their bounds)
     pub verts: Vec<f32>,
@@ -267,7 +265,7 @@ impl Canopy {
         let draw = |name: &str| Draw::new(device, kit.shaders, name, None, &[Some(layout.clone())], None, Depth::Write);
         let draws = [[draw("crown")?, draw("crownWeather")?], [draw("crownFringe")?, draw("crownFringeWeather")?]];
         let s = kit.stock;
-        let uses = trees
+        let mut uses: Vec<[[Use; 2]; 2]> = trees
             .iter()
             .map(|t| {
                 let mut tex = s.textures();
@@ -284,6 +282,31 @@ impl Canopy {
             shape[p * 2..p * 2 + 2].copy_from_slice(&[pl.ry, pl.round]);
             shade[p] = LAYER_SHADE[piece.layer];
         }
+        // what a tree's crown is, set once: the frame sets only what moves (Canopy::set). The pieces' arrays went to
+        // every draw of every tree each frame, a quarter of the uniforms' work
+        let l = &leaves;
+        for (t, uses) in trees.iter().zip(&mut uses) {
+            let k = t.leaves;
+            let own: [(&str, &[f64]); 12] = [
+                ("uPieces", &flat),
+                ("uPieceShape", &shape),
+                ("uPieceCount", &[pieces.len() as f64]),
+                ("uPieceLayer", &[SHADE_PIECE]),
+                ("uPieceShade", &shade),
+                ("uSolid", &[l.solid[k]]),
+                ("uLeafTile", &[l.tile[k]]),
+                ("uLeafGain", &l.gain[k]),
+                ("uLeafLuma", &[l.luma[k]]),
+                ("uLeafKind", &[k as f64]),
+                ("uFoliage", &t.foliage),
+                ("uHaze", &[HAZE * t.depth]),
+            ];
+            for (pair, upair) in draws.iter().zip(uses.iter_mut()) {
+                for (d, u) in pair.iter().zip(upair.iter_mut()) {
+                    d.set_use(u, &[], &own);
+                }
+            }
+        }
         let vbo = buffer(device, queue, "crown", wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&verts));
         let ibo = buffer(device, queue, "crown", wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&idx));
         let per_piece = (idx.len() / pieces.len().max(1)) as u32;
@@ -295,44 +318,25 @@ impl Canopy {
             ibo,
             per_piece,
             body: body as u32,
-            leaves,
             pieces: flat,
             shape,
-            shade,
             count: pieces.len(),
             verts,
         })
     }
 
-    /// this frame's uniforms: each tree's leaves in the climate's season
+    /// this frame's uniforms: each tree's leaves in the climate's season (the rest was set once, in new)
     pub fn set(&mut self, _queue: &wgpu::Queue, f: &Frame, season: f64, shade: &[(&str, &[f64])]) {
-        let l = &self.leaves;
+        for d in self.draws.iter_mut().flatten() {
+            d.share(&f.shared);
+        }
         for (t, uses) in self.trees.iter().zip(&mut self.uses) {
-            let k = t.leaves;
-            let (count, kind, tree_season, haze) = ([self.count as f64], [k as f64], [tree_season(season, t)], [HAZE * t.depth]);
-            let (solid, tile, luma) = ([l.solid[k]], [l.tile[k]], [l.luma[k]]);
-            let own: Vec<(&str, &[f64])> = [
-                ("uPieces", self.pieces.as_slice()),
-                ("uPieceShape", &self.shape),
-                ("uPieceCount", &count),
-                ("uPieceLayer", &[SHADE_PIECE]),
-                ("uPieceShade", &self.shade),
-                ("uCellSeed", &[CROWN_SEED]),
-                ("uSolid", &solid),
-                ("uLeafTile", &tile),
-                ("uLeafGain", &l.gain[k]),
-                ("uLeafLuma", &luma),
-                ("uLeafKind", &kind),
-                ("uSeason", &tree_season),
-                ("uFoliage", &t.foliage),
-                ("uHaze", &haze),
-            ]
-            .into_iter()
-            .chain(shade.iter().copied())
-            .collect();
+            let tree_season = [tree_season(season, t)];
+            // the shared values carry a uCellSeed of their own (the ground's): the crowns' set again after them
+            let own: Vec<(&str, &[f64])> = [("uCellSeed", &[CROWN_SEED][..]), ("uSeason", &tree_season)].into_iter().chain(shade.iter().copied()).collect();
             for (pair, upair) in self.draws.iter().zip(uses.iter_mut()) {
                 for (d, u) in pair.iter().zip(upair.iter_mut()) {
-                    d.set_use(u, &f.shared, &own);
+                    d.set_from(u, &own);
                 }
             }
         }
