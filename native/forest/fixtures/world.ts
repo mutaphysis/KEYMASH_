@@ -14,6 +14,8 @@ import { readWords } from '../../../src/modes/mycelium/lexicon';
 import { BURIED, FAR, FINALE, FLECKS, HYPHAE, MUSHROOMS, PLANTS, ROOTS, partOf } from '../../../src/modes/mycelium/world';
 import { heightAt } from '../../../src/modes/mycelium/ground';
 import { Ribbons } from '../../../src/modes/mycelium/ribbon';
+import { frontOf } from '../../../src/modes/mycelium/far';
+import { WORLD } from '../../../src/modes/mycelium/ground';
 import { FINALES, Story, sightsOf } from '../../../src/modes/mycelium/story';
 import type { Finale } from '../../../src/modes/mycelium/story';
 import { HYPHA_STRIDE, HYPHAE_POINTS, HYPHAE_STRANDS } from '../../../src/modes/mycelium/hyphae';
@@ -141,6 +143,25 @@ const out = TEXTS.map((text, k) => {
     plants: partOf(g, PLANTS),
     shrooms: partOf(g, MUSHROOMS),
     finale: partOf(g, FINALE),
+    // the next slice, standing on this one's front far row, in its climate a season on
+    next: ((ongoing) => {
+      const stand = frontOf(partOf(g, FAR), WORLD.x0, WORLD.x1)!;
+      const n = readGround(text, { slice: 1, ongoing, stand });
+      const h = partOf(n, HYPHAE);
+      return {
+        ongoing,
+        stand: stand.trees.map((t) => t.x),
+        trees: n.trees.map((t) => t.x),
+        pieces: n.crown.pieces.map((p) => p.dx),
+        season: n.crown.season,
+        buried: partOf(n, BURIED).map((b) => b.x),
+        hyphae: [h.pts.length, h.strands.length, h.grown],
+        plants: partOf(n, PLANTS).map((p) => p.x),
+        shrooms: partOf(n, MUSHROOMS).map((m) => m.x),
+        far: partOf(n, FAR).rows.map((r) => [r.depth, r.trees.length, r.trees[0]?.x ?? 0]),
+        finale: partOf(n, FINALE),
+      };
+    })({ ...structuredClone(g.climate), season: (g.climate.season + 1) % 4 }),
     // the story's shots every half second for 160 s: its own finale, then each one asked for
     story: [undefined, ...FINALES].map((ask?: Finale) => {
       const s = new Story(sightsOf(g), ask);

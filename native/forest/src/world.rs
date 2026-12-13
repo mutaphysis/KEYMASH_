@@ -36,8 +36,30 @@ use crate::lexicon::{read_words_units, Words};
 use crate::rng::hash_units;
 use crate::trees::{all_trunks, read_trees, Tree};
 
-/// a slice of a text's forest, read up to its climate (world.ts readWorld; the later stages are still to port)
+/// what a slice stands on when the forest flies on to it: the far woods' front row, its trees on its terrain. The
+/// text gives the rest
+#[derive(Clone, Debug)]
+pub struct Stand {
+    pub trees: Vec<Tree>,
+    pub terrain: Terrain,
+}
+
+/// what else a world is read from than its text (world.ts WorldOptions)
+#[derive(Clone, Debug, Default)]
+pub struct WorldOptions {
+    /// which slice of the text's forest: 0 the first, each further one a forest of its own
+    pub slice: u32,
+    /// the session's climate going on, when this slice comes after another
+    pub ongoing: Option<Climate>,
+    /// what it stands on, else its terrain and trees from its own streams
+    pub stand: Option<Stand>,
+}
+
+/// a slice of a text's forest (world.ts readWorld, readGround)
 pub struct World {
+    /// which slice it is, and whether its climate is the session's going on (Ground.carried)
+    pub slice: u32,
+    pub carried: bool,
     pub words: Words,
     pub terrain: Terrain,
     pub trees: Vec<Tree>,
@@ -93,20 +115,33 @@ pub fn read_world(src: &str) -> World {
 
 /// the first slice of the text given as UTF-16 units (as JS holds it)
 pub fn read_world_units(units: &[u16]) -> World {
+    read_world_with(units, &WorldOptions::default())
+}
+
+/// slice `o.slice` of the text given as UTF-16 units, standing on `o.stand`, in `o.ongoing`
+pub fn read_world_with(units: &[u16], o: &WorldOptions) -> World {
     let seed = hash_units(units.iter().copied());
+    let slice = o.slice;
     let words = read_words_units(units);
-    let terrain = read_terrain(&mut stream(seed, "terrain", 0));
+    let terrain_of = |k: u32| read_terrain(&mut stream(seed, "terrain", k));
+    let terrain = match &o.stand {
+        Some(s) => s.terrain.clone(),
+        None => terrain_of(slice),
+    };
     let m = manifest();
     let mut soil = Soil::new(&terrain);
     let mut surface = Surface::new(&terrain);
-    let trees = read_trees(&mut stream(seed, "trees", 0), WORLD.x0, WORLD.x1, &all_trunks());
+    let trees = match &o.stand {
+        Some(s) => s.trees.clone(),
+        None => read_trees(&mut stream(seed, "trees", slice), WORLD.x0, WORLD.x1, &all_trunks()),
+    };
     for t in &trees {
         let k = TREE_SCALE * t.scale;
         let [l, r] = FEET[t.trunk];
         let (a, b) = if t.flip { (-r, -l) } else { (l, r) };
         surface.claim(SurfaceKind::Trunk, "trees", t.x + a * k, t.x + b * k, None);
     }
-    let mut crown = read_crown(&mut stream(seed, "crown", 0), &trees, WORLD.x0, WORLD.x1);
+    let mut crown = read_crown(&mut stream(seed, "crown", slice), &trees, WORLD.x0, WORLD.x1);
     // the crown lays the bark's walks: it alone knows how low its leaves hang over each trunk
     let feet: Vec<usize> = surface.claims.iter().filter(|c| c.kind == SurfaceKind::Trunk && c.owner == "trees").map(|c| c.id).collect();
     for (i, t) in trees.iter().enumerate() {
@@ -130,22 +165,25 @@ pub fn read_world_units(units: &[u16]) -> World {
         let pts = [t.x, floor, t.x + up * t.tilt.sin(), floor + up * t.tilt.cos()];
         surface.walk(feet[i], pts.iter().map(|&v| v as f32).collect());
     }
-    let flecks = read_flecks(&mut stream(seed, "flecks", 0));
+    let flecks = read_flecks(&mut stream(seed, "flecks", slice));
     // the back row's fresh trunks from a stream of their own, so the rows in front read as they did without them
-    let fresh = fresh_trunks(&mut stream(seed, "far.fresh", 0), &trees);
-    let far = read_far(&mut stream(seed, "far", 0), &trees, WORLD.x0, WORLD.x1, |k| read_terrain(&mut stream(seed, "terrain", k)), &fresh);
-    let plants = read_plants(&mut stream(seed, "plants", 0), &trees, &terrain, &mut surface, WORLD.x0, WORLD.x1);
-    let climate = read_climate(&words, stream(seed, "climate", 0).next(), crown.season);
+    let fresh = fresh_trunks(&mut stream(seed, "far.fresh", slice), &trees);
+    let far = read_far(&mut stream(seed, "far", slice), &trees, WORLD.x0, WORLD.x1, |k| terrain_of(slice + k), &fresh);
+    let plants = read_plants(&mut stream(seed, "plants", slice), &trees, &terrain, &mut surface, WORLD.x0, WORLD.x1);
+    let climate = match o.ongoing {
+        Some(c) => c,
+        None => read_climate(&words, stream(seed, "climate", slice).next(), crown.season),
+    };
     // the one place weather and words may move the season the crown drew: the crown turns to it
     if climate.season != crown.season {
         crown.season = climate.season;
         crown.seasons = trees.iter().map(|t| tree_season(climate.season, t)).collect();
     }
     // the soil: what lies buried claims its room first, then the roots around it
-    let buried = read_buried(m, &mut stream(seed, "buried", 0), terrain.bands, WORLD.x0, WORLD.x1, &mut soil);
-    let roots = read_roots(&mut stream(seed, "roots", 0), &trees, &mut soil);
-    let hyphae = read_hyphae(&mut stream(seed, "hyphae", 0), &trees, &roots, &mut soil, WORLD.x0, WORLD.x1);
-    let shrooms = read_shrooms(m, &mut stream(seed, "mushrooms", 0), &hyphae.rises, climate.season, &mut surface, WORLD.x0, WORLD.x1);
-    let finale = stream(seed, "finale", 0).next();
-    World { words, terrain, trees, crown, flecks, far, climate, buried, roots, hyphae, plants, shrooms, finale, soil, surface }
+    let buried = read_buried(m, &mut stream(seed, "buried", slice), terrain.bands, WORLD.x0, WORLD.x1, &mut soil);
+    let roots = read_roots(&mut stream(seed, "roots", slice), &trees, &mut soil);
+    let hyphae = read_hyphae(&mut stream(seed, "hyphae", slice), &trees, &roots, &mut soil, WORLD.x0, WORLD.x1);
+    let shrooms = read_shrooms(m, &mut stream(seed, "mushrooms", slice), &hyphae.rises, climate.season, &mut surface, WORLD.x0, WORLD.x1);
+    let finale = stream(seed, "finale", slice).next();
+    World { slice, carried: o.ongoing.is_some(), words, terrain, trees, crown, flecks, far, climate, buried, roots, hyphae, plants, shrooms, finale, soil, surface }
 }

@@ -12,6 +12,7 @@ pub const FAR_STEP: f64 = 1.0;
 /// the rows' depths, back to front
 pub const FAR_ROWS: [f64; 5] = [6.0, 5.0, 4.0, 3.0, 2.0];
 pub const FAR_BACK: f64 = FAR_ROWS[0];
+pub const FAR_FRONT: f64 = FAR_ROWS[FAR_ROWS.len() - 1];
 /// the widest half view the rows must fill; at most FAR_MAX far trees
 pub const FAR_REACH: f64 = 1900.0;
 pub const FAR_MAX: usize = 320;
@@ -88,4 +89,28 @@ pub fn read_far(r: &mut Mulberry32, trees: &[Tree], x0: f64, x1: f64, terrain_of
             FarRow { depth, terrain, trees: row }
         })
         .collect()
+}
+
+/// what the next slice stands on: the front row's trees over the world's width x0 … x1, and its terrain
+pub fn front_of(rows: &[FarRow], x0: f64, x1: f64) -> Option<crate::world::Stand> {
+    rows.iter().find(|r| r.depth == FAR_FRONT).map(|r| crate::world::Stand { trees: r.trees.iter().filter(|t| t.x >= x0 && t.x < x1).cloned().collect(), terrain: r.terrain.clone() })
+}
+
+/// woods `rows` with its front row `row` (an edit's forest, at FAR_FRONT)
+pub fn ahead(rows: &[FarRow], row: &FarRow) -> Vec<FarRow> {
+    let mut out: Vec<FarRow> = rows.iter().filter(|r| r.depth != FAR_FRONT).cloned().collect();
+    out.push(FarRow { depth: FAR_FRONT, ..row.clone() });
+    out.sort_by(|a, b| b.depth.partial_cmp(&a.depth).unwrap());
+    out
+}
+
+/// the woods a slice takes over from the one before, once the journey has flown FAR_STEP: every row of `from` a step
+/// closer, behind them the back row of its own woods `own`
+pub fn onward(from: &[FarRow], own: &[FarRow]) -> Vec<FarRow> {
+    own.iter().filter(|r| r.depth == FAR_BACK).cloned().chain(from.iter().map(|r| FarRow { depth: r.depth - FAR_STEP, ..r.clone() })).collect()
+}
+
+/// woods without the rows nearer than FAR_FRONT: the one that came to stand where its forest stands
+pub fn settled(rows: &[FarRow]) -> Vec<FarRow> {
+    rows.iter().filter(|r| r.depth >= FAR_FRONT).cloned().collect()
 }

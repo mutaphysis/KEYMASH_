@@ -5,6 +5,7 @@ use forest::crown::Crown;
 use forest::lexicon::{read_words_units, Effect};
 use forest::trees::Tree;
 use forest::world::read_world_units;
+use forest::ground::WORLD;
 use serde_json::Value;
 
 fn cases() -> Vec<Value> {
@@ -168,6 +169,27 @@ fn world_matches_ts() {
             close_all(&v(a), &Value::from(v(b)), &format!("{u:?} shroom {i}"));
         }
         close(w.finale, &c["finale"], &format!("{u:?} finale"));
+        // the next slice, standing on this one's front far row, in its climate a season on
+        {
+            let nx = &c["next"];
+            let stand = forest::far::front_of(&w.far, WORLD.x0, WORLD.x1).expect("a front row");
+            let xs = |v: Vec<f64>, what: &str| close_all(&v, &nx[what], &format!("{u:?} next {what}"));
+            xs(stand.trees.iter().map(|t| t.x).collect(), "stand");
+            let ongoing: forest::climate::Climate = serde_json::from_value(nx["ongoing"].clone()).unwrap();
+            let n = forest::world::read_world_with(&u, &forest::world::WorldOptions { slice: 1, ongoing: Some(ongoing), stand: Some(stand) });
+            assert!(n.carried);
+            xs(n.trees.iter().map(|t| t.x).collect(), "trees");
+            xs(n.crown.pieces.iter().map(|p| p.dx).collect(), "pieces");
+            close(n.crown.season, &nx["season"], &format!("{u:?} next season"));
+            xs(n.buried.iter().map(|b| b.x).collect(), "buried");
+            xs(vec![n.hyphae.pts.len() as f64, n.hyphae.strands.len() as f64, n.hyphae.grown as f64], "hyphae");
+            xs(n.plants.iter().map(|p| p.x).collect(), "plants");
+            xs(n.shrooms.iter().map(|m| m.x).collect(), "shrooms");
+            let far: Vec<Value> = nx["far"].as_array().unwrap().iter().flat_map(|r| r.as_array().unwrap().clone()).collect();
+            let mine: Vec<f64> = n.far.iter().flat_map(|r| [r.depth, r.trees.len() as f64, r.trees.first().map_or(0.0, |t| t.x)]).collect();
+            close_all(&mine, &Value::from(far), &format!("{u:?} next far"));
+            close(n.finale, &nx["finale"], &format!("{u:?} next finale"));
+        }
         // the story's shots, its own finale and each asked for
         use forest::story::Story;
         for st in c["story"].as_array().unwrap() {
