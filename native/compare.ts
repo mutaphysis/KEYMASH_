@@ -1,7 +1,7 @@
-// The web's frame beside the port's, at one camera: `bun native/compare.ts [text] [--cam x,y,halfW,halfH]` (the dev
+// The web's frame beside the port's, at one camera: `bun native/compare.ts [text] [--cam x,y,halfW,halfH] [--age s]` (the dev
 // server running; --port, default 5173), writing web.png, native.png and both side by side (compare.png) into
 // --out (default native/target/compare). The web player is frozen, the layers the port doesn't draw yet hidden, its
-// climate held where the text sets it; the port draws the same camera after `cargo run -p shaders`.
+// climate held where the text sets it, the slices' clocks at --age (default 60); the port draws the same camera after `cargo run -p shaders`.
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -15,10 +15,11 @@ const opt = (name: string, def: string) => {
   return v;
 };
 /** the layers the port draws (the canopy draws whatever is hidden) */
-const PORTED = ['sky', 'far', 'ridge', 'ground', 'trunks'];
+const PORTED = ['sky', 'far', 'ridge', 'ground', 'roots', 'hyphae', 'trunks'];
 const port = opt('--port', '5173');
 const out = opt('--out', new URL('target/compare', import.meta.url).pathname);
 const cam = opt('--cam', '0,700,1400,790').split(',').map(Number);
+const age = opt('--age', '60');
 const text = args.join(' ') || 'summer';
 mkdirSync(out, { recursive: true });
 
@@ -30,7 +31,7 @@ await page.evaluate(() => window.KEYMASH.run());
 // the forest built and its trunks loaded
 await page.waitForTimeout(5000);
 const shot = await page.evaluate(
-  ({ cam, ported }) => {
+  ({ cam, ported, age }) => {
     type R = {
       cam: { x: number; y: number };
       zoom: number;
@@ -38,6 +39,7 @@ const shot = await page.evaluate(
       W: number;
       H: number;
       debug: { hidden: Set<string>; rates: unknown };
+      slices: { clock: { age: number } }[];
       layerIds(): string[];
       still(): ImageData | null;
     };
@@ -49,6 +51,7 @@ const shot = await page.evaluate(
     r.zoom *= r.viewH / (2 * cam[3]!);
     r.cam.x = cam[0]!;
     r.cam.y = cam[1]!;
+    for (const s of r.slices) s.clock.age = age;
     const img = r.still()!;
     const c = document.createElement('canvas');
     c.width = img.width;
@@ -57,14 +60,14 @@ const shot = await page.evaluate(
     const hh = r.viewH / 2;
     return { png: c.toDataURL('image/png'), cam: [r.cam.x, r.cam.y, (hh * r.W) / r.H, hh] };
   },
-  { cam, ported: PORTED },
+  { cam, ported: PORTED, age: +age },
 );
 await browser.close();
 await Bun.write(`${out}/web.png`, Buffer.from(shot.png.split(',')[1]!, 'base64'));
 console.log('web camera', shot.cam.map((v) => +v.toFixed(2)).join(','));
 const native = spawnSync(
   'cargo',
-  ['run', '-q', '--release', '-p', 'forest-desktop', '--', '--shot', `${out}/native.png`, '--cam', shot.cam.join(','), text],
+  ['run', '-q', '--release', '-p', 'forest-desktop', '--', '--shot', `${out}/native.png`, '--cam', shot.cam.join(','), '--age', age, text],
   { cwd: new URL('.', import.meta.url).pathname, stdio: 'inherit' },
 );
 if (native.status !== 0) process.exit(native.status ?? 1);

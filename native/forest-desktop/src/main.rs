@@ -4,7 +4,7 @@
 //! the canopy's shade map too; `--bench n` draws n frames at 1920×1080 first and says how long each took (red: sky light left, green: what shows; its rows bottom-up, as WebGL's).
 //! `--shot out.png [text]` draws one frame
 //! headless (1280 × 720) into a PNG and exits: for checking a change without a window; `--cam x,y,halfW,halfH` sets its
-//! camera (the web's uCam, to compare with a frame of the web), `--at seconds` steps the climate that long first.
+//! camera (the web's uCam, to compare with a frame of the web), `--at seconds` steps the climate that long first, `--age seconds` how long the slice has grown (the net).
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -227,7 +227,7 @@ fn read_back(device: &wgpu::Device, queue: &wgpu::Queue, t: &wgpu::Texture, byte
 }
 
 #[allow(clippy::too_many_arguments)]
-fn shot(root: &std::path::Path, text: &str, out: &str, shade: Option<&str>, cam: Option<[f64; 4]>, at: f64, bench: u32) -> Result<(), String> {
+fn shot(root: &std::path::Path, text: &str, out: &str, shade: Option<&str>, cam: Option<[f64; 4]>, at: f64, age: f64, bench: u32) -> Result<(), String> {
     // a bench draws as large as a TV's frame (before its pixel budget)
     let (w, h) = if bench > 0 { (1920u32, 1080u32) } else { (1280u32, 720u32) };
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
@@ -244,6 +244,7 @@ fn shot(root: &std::path::Path, text: &str, out: &str, shade: Option<&str>, cam:
     }
     let mut pictures = Assets::load(&root.join("../src/modes/mycelium/assets"), &PICTURES)?;
     let mut r = Renderer::new(&device, &queue, format, &root.join("target/shaders"), &mut pictures, &world)?;
+    r.age = age - at;
     r.cam[2] = r.cam[3] * w as f64 / h as f64;
     if let Some(c) = cam {
         r.cam = c;
@@ -317,6 +318,11 @@ fn main() {
         at = args.get(i + 1).and_then(|s| s.parse().ok()).unwrap_or(0.0);
         args.drain(i..(i + 2).min(args.len()));
     }
+    let mut age = 0.0;
+    if let Some(i) = args.iter().position(|a| a == "--age") {
+        age = args.get(i + 1).and_then(|s| s.parse().ok()).unwrap_or(0.0);
+        args.drain(i..(i + 2).min(args.len()));
+    }
     let mut bench = 0;
     if let Some(i) = args.iter().position(|a| a == "--bench") {
         bench = args.get(i + 1).and_then(|s| s.parse().ok()).unwrap_or(60);
@@ -331,7 +337,7 @@ fn main() {
         let out = args.get(i + 1).cloned().unwrap_or_else(|| "frame.png".into());
         args.drain(i..(i + 2).min(args.len()));
         let text = if args.is_empty() { "summer".to_string() } else { args.join(" ") };
-        if let Err(e) = shot(&root, &text, &out, shade.as_deref(), cam, at, bench) {
+        if let Err(e) = shot(&root, &text, &out, shade.as_deref(), cam, at, age, bench) {
             eprintln!("forest: {e}");
             std::process::exit(1);
         }

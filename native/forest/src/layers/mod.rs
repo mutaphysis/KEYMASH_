@@ -10,7 +10,9 @@ use crate::gpu::{self, Bindings, Program};
 pub mod canopy;
 pub mod far;
 pub mod ground;
+pub mod hyphae;
 pub mod ridge;
+pub mod roots;
 pub mod shade;
 pub mod sky;
 pub mod trunks;
@@ -181,6 +183,9 @@ pub struct Frame<'a> {
     pub shared: Vec<(&'a str, Vec<f64>)>,
     pub size: [u32; 2],
     pub weathered: bool,
+    /// seconds of the slice's life (its clock: the net grows on it), and reduced motion (all of it there at once)
+    pub age: f64,
+    pub gentle: bool,
 }
 
 impl Frame<'_> {
