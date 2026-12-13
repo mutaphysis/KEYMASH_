@@ -8,7 +8,9 @@ as on the web.
 ```sh
 cd native
 cargo run -p shaders                                   # the web's GLSL → WGSL in target/shaders (run after a shader changes)
-cargo run -p forest-desktop -- night winter            # a window; drag or arrows pan, wheel or + - zoom, . , an hour, y a season
+cargo run -p forest-desktop -- night winter            # a window; drag or arrows pan, wheel or + - zoom, . , an hour, y a season;
+                                                       # its ms a frame every 2 s
+cargo run -r -p forest-desktop -- --bench 60 --cam 0,1300,1400,790 --shot f.png  # GPU time a frame at 1920×1080
 cargo run -p forest-desktop -- --shot out.png summer   # one frame headless into a PNG (--cam x,y,halfW,halfH, --at s)
 cargo test -p forest                                   # the port reads what the TS readers read
 bun compare.ts summer                                  # the web's frame beside the port's (dev server running)

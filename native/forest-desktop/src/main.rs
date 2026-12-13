@@ -1,7 +1,7 @@
 //! The forest in a desktop window, for quick runs: `cargo run -p forest-desktop -- [text]` (from native/, after
 //! `cargo run -p shaders`). Drag with the mouse or the arrow keys to pan, the wheel (about the cursor) or + and - to zoom; . and , move the day an hour, y the year a season; the
 //! climate runs on as on the web (a day in five minutes, spells of weather). `--shade map.png` beside `--shot` writes
-//! the canopy's shade map too (red: sky light left, green: what shows; its rows bottom-up, as WebGL's).
+//! the canopy's shade map too; `--bench n` draws n frames at 1920×1080 first and says how long each took (red: sky light left, green: what shows; its rows bottom-up, as WebGL's).
 //! `--shot out.png [text]` draws one frame
 //! headless (1280 × 720) into a PNG and exits: for checking a change without a window; `--cam x,y,halfW,halfH` sets its
 //! camera (the web's uCam, to compare with a frame of the web), `--at seconds` steps the climate that long first.
@@ -34,6 +34,9 @@ struct Gpu {
     /// where the cursor is, in physical pixels; whether a drag pans
     cursor: (f64, f64),
     dragging: bool,
+    /// frames since `pace`, and the time they took (printed every two seconds)
+    frames: u32,
+    pace: Instant,
 }
 
 struct App {
@@ -86,7 +89,7 @@ impl App {
             texture_binding_view_dimension: None,
         }).create_view(&Default::default()), [1, 1], &now, 0.0);
         renderer.report_unset();
-        Ok(Gpu { window, surface, device, queue, config, renderer, now, last: Instant::now(), start: Instant::now(), world, cursor: (0.0, 0.0), dragging: false })
+        Ok(Gpu { window, surface, device, queue, config, renderer, now, last: Instant::now(), start: Instant::now(), world, cursor: (0.0, 0.0), dragging: false, frames: 0, pace: Instant::now() })
     }
 }
 
@@ -186,6 +189,12 @@ impl ApplicationHandler for App {
                 let size = [g.config.width, g.config.height];
                 g.renderer.frame(&g.device, &g.queue, &view, size, &g.now, g.start.elapsed().as_secs_f64());
                 g.queue.present(frame);
+                g.frames += 1;
+                let span = g.pace.elapsed().as_secs_f64();
+                if span >= 2.0 {
+                    eprintln!("{}×{}: {:.1} ms a frame", size[0], size[1], span * 1000.0 / g.frames as f64);
+                    (g.frames, g.pace) = (0, Instant::now());
+                }
                 g.window.request_redraw();
             }
             _ => {}
@@ -218,8 +227,9 @@ fn read_back(device: &wgpu::Device, queue: &wgpu::Queue, t: &wgpu::Texture, byte
 }
 
 #[allow(clippy::too_many_arguments)]
-fn shot(root: &std::path::Path, text: &str, out: &str, shade: Option<&str>, cam: Option<[f64; 4]>, at: f64) -> Result<(), String> {
-    let (w, h) = (1280u32, 720u32);
+fn shot(root: &std::path::Path, text: &str, out: &str, shade: Option<&str>, cam: Option<[f64; 4]>, at: f64, bench: u32) -> Result<(), String> {
+    // a bench draws as large as a TV's frame (before its pixel budget)
+    let (w, h) = if bench > 0 { (1920u32, 1080u32) } else { (1280u32, 720u32) };
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
     desc.backends = wgpu::Backends::METAL;
     let instance = wgpu::Instance::new(desc);
@@ -249,8 +259,20 @@ fn shot(root: &std::path::Path, text: &str, out: &str, shade: Option<&str>, cam:
         view_formats: &[],
         texture_binding_view_dimension: None,
     });
+    let view = target.create_view(&Default::default());
+    if bench > 0 {
+        // the frames one after another, each waited for: the GPU's time per frame, not how many fit in flight
+        r.frame(&device, &queue, &view, [w, h], &now, at);
+        device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| e.to_string())?;
+        let t = std::time::Instant::now();
+        for i in 0..bench {
+            r.frame(&device, &queue, &view, [w, h], &now, at + i as f64 / 60.0);
+            device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| e.to_string())?;
+        }
+        eprintln!("{bench} frames at {w}×{h}: {:.2} ms each", t.elapsed().as_secs_f64() * 1000.0 / bench as f64);
+    }
     let t0 = std::time::Instant::now();
-    r.frame(&device, &queue, &target.create_view(&Default::default()), [w, h], &now, at);
+    r.frame(&device, &queue, &view, [w, h], &now, at);
     r.report_unset();
     let buf = device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
@@ -295,6 +317,11 @@ fn main() {
         at = args.get(i + 1).and_then(|s| s.parse().ok()).unwrap_or(0.0);
         args.drain(i..(i + 2).min(args.len()));
     }
+    let mut bench = 0;
+    if let Some(i) = args.iter().position(|a| a == "--bench") {
+        bench = args.get(i + 1).and_then(|s| s.parse().ok()).unwrap_or(60);
+        args.drain(i..(i + 2).min(args.len()));
+    }
     let mut shade = None;
     if let Some(i) = args.iter().position(|a| a == "--shade") {
         shade = args.get(i + 1).cloned();
@@ -304,7 +331,7 @@ fn main() {
         let out = args.get(i + 1).cloned().unwrap_or_else(|| "frame.png".into());
         args.drain(i..(i + 2).min(args.len()));
         let text = if args.is_empty() { "summer".to_string() } else { args.join(" ") };
-        if let Err(e) = shot(&root, &text, &out, shade.as_deref(), cam, at) {
+        if let Err(e) = shot(&root, &text, &out, shade.as_deref(), cam, at, bench) {
             eprintln!("forest: {e}");
             std::process::exit(1);
         }
