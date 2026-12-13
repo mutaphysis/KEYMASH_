@@ -1,0 +1,15 @@
+[package]
+name = "forest-tv"
+version = "0.1.0"
+edition = "2021"
+
+# MYCELIUM_ on the Apple TV: the forest, the director and the sound behind a small C API, linked into the tvOS app in
+# app/ (a CAMetalLayer view, a display link, the Siri Remote).
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+forest = { path = "../forest" }
+forest-sound = { path = "../forest-sound" }
+wgpu = { workspace = true }
+pollster = "0.4"

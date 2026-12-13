@@ -1,0 +1,60 @@
+# MYCELIUM_ on the Apple TV (dev sideload): `xcodegen generate` here, then build (see native/README.md). The Rust
+# forest (../, a staticlib) is built first for the SDK in use; the forest's pictures, its WGSL (cargo run -p shaders)
+# and the piano go into the bundle as folders.
+name: ForestTV
+options:
+  bundleIdPrefix: dev.keymash
+  deploymentTarget:
+    tvOS: '15.0'
+targets:
+  ForestTV:
+    type: application
+    platform: tvOS
+    sources:
+      - path: ForestTV
+      - path: ../../../src/modes/mycelium/assets
+        type: folder
+        buildPhase: resources
+      - path: ../../target/shaders
+        type: folder
+        buildPhase: resources
+      - path: ../../../src/modes/mycelium/sound/piano
+        type: folder
+        buildPhase: resources
+    preBuildScripts:
+      - name: Rust forest
+        basedOnDependencyAnalysis: false
+        script: |
+          export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH"
+          cd "$PROJECT_DIR/../.."
+          if [ "$PLATFORM_NAME" = "appletvsimulator" ]; then target=aarch64-apple-tvos-sim; else target=aarch64-apple-tvos; fi
+          cargo +nightly build --release -p forest-tv --target "$target"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.keymash.ForestTV
+        PRODUCT_NAME: MYCELIUM_
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: MYCELIUM_
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        CLANG_ENABLE_OBJC_ARC: YES
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        'LIBRARY_SEARCH_PATHS[sdk=appletvsimulator*]': ['$(PROJECT_DIR)/../../target/aarch64-apple-tvos-sim/release']
+        'LIBRARY_SEARCH_PATHS[sdk=appletvos*]': ['$(PROJECT_DIR)/../../target/aarch64-apple-tvos/release']
+        OTHER_LDFLAGS:
+          [
+            '-lforest_tv',
+            '-framework',
+            'Metal',
+            '-framework',
+            'QuartzCore',
+            '-framework',
+            'CoreGraphics',
+            '-framework',
+            'AudioToolbox',
+            '-framework',
+            'AVFAudio',
+            '-framework',
+            'CoreAudio',
+          ]
+        ARCHS: arm64

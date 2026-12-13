@@ -1,0 +1,141 @@
+// MYCELIUM_ on the Apple TV: a view backed by a CAMetalLayer, handed to the Rust forest (forest-tv), which draws on
+// every display frame and plays the forest's sound. The Siri Remote: swipe on its touch surface to pan (the camera is
+// yours until the forest moves on), click to move on at once, up and down on the ring to zoom, play/pause to mute.
+// The text whose forest grows: `-text "…"` as a launch argument (NSUserDefaults), else summer's. The piano is the
+// Salamander Grand Piano (CC BY 3.0): its credit shows at launch, and stays in the bundle (piano/CREDITS.md).
+#import <AVFAudio/AVFAudio.h>
+#import <QuartzCore/QuartzCore.h>
+#import <UIKit/UIKit.h>
+
+extern int forest_start(void *layer, unsigned w, unsigned h, double scale, const char *resources, const char *text);
+extern void forest_frame(double t);
+extern void forest_resize(unsigned w, unsigned h);
+extern void forest_pan(double dx, double dy);
+extern void forest_zoom(double f);
+extern void forest_move_on(void);
+extern int forest_toggle_mute(void);
+extern void forest_away(void);
+
+/// how far a swipe moves the camera: the remote's surface is small, the forest wide
+static const double PAN_GAIN = 2.5;
+
+@interface MetalView : UIView
+@end
+@implementation MetalView
++ (Class)layerClass { return CAMetalLayer.class; }
+@end
+
+@interface ForestController : UIViewController
+@property(nonatomic) CADisplayLink *link;
+@property(nonatomic) CGPoint swiped;
+@property(nonatomic) BOOL running;
+@end
+
+@implementation ForestController
+- (void)loadView { self.view = [[MetalView alloc] initWithFrame:UIScreen.mainScreen.bounds]; }
+
+- (void)viewDidAppear:(BOOL)animated {
+  [super viewDidAppear:animated];
+  if (self.running) return;
+  CGFloat scale = UIScreen.mainScreen.nativeScale;
+  self.view.contentScaleFactor = scale;
+  CGSize size = self.view.bounds.size;
+  unsigned w = (unsigned)(size.width * scale), h = (unsigned)(size.height * scale);
+  CAMetalLayer *layer = (CAMetalLayer *)self.view.layer;
+  layer.drawableSize = CGSizeMake(w, h);
+  NSString *text = [NSUserDefaults.standardUserDefaults stringForKey:@"text"];
+  if (!forest_start((__bridge void *)layer, w, h, scale, NSBundle.mainBundle.resourcePath.UTF8String, text.UTF8String)) return;
+  self.running = YES;
+  self.link = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick)];
+  [self.link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+  UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(swipe:)];
+  pan.allowedTouchTypes = @[ @(UITouchTypeIndirect) ];
+  [self.view addGestureRecognizer:pan];
+  [self credit];
+  [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(away) name:UIApplicationDidEnterBackgroundNotification object:nil];
+  [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(back) name:UIApplicationWillEnterForegroundNotification object:nil];
+}
+
+- (void)tick { forest_frame(CACurrentMediaTime()); }
+
+- (void)away {
+  self.link.paused = YES;
+  forest_away();
+}
+- (void)back { self.link.paused = NO; }
+
+/// the remote's touch surface: the world follows the thumb
+- (void)swipe:(UIPanGestureRecognizer *)g {
+  CGPoint p = [g translationInView:self.view];
+  if (g.state == UIGestureRecognizerStateBegan) self.swiped = CGPointZero;
+  CGFloat k = self.view.contentScaleFactor * PAN_GAIN;
+  forest_pan((p.x - self.swiped.x) * k, (p.y - self.swiped.y) * k);
+  self.swiped = p;
+}
+
+- (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
+  BOOL handled = NO;
+  for (UIPress *p in presses) {
+    switch (p.type) {
+      case UIPressTypeSelect: forest_move_on(); handled = YES; break;
+      case UIPressTypePlayPause: forest_toggle_mute(); handled = YES; break;
+      case UIPressTypeUpArrow: forest_zoom(1.25); handled = YES; break;
+      case UIPressTypeDownArrow: forest_zoom(0.8); handled = YES; break;
+      default: break;
+    }
+  }
+  // Menu (and the rest) as tvOS has them: Menu leaves the app
+  if (!handled) [super pressesBegan:presses withEvent:event];
+}
+
+/// the piano's licence asks for its credit: shown at launch, then faded
+- (void)credit {
+  UILabel *l = [UILabel new];
+  l.text = @"Piano: Salamander Grand Piano V3 by Alexander Holm, CC BY 3.0";
+  l.font = [UIFont systemFontOfSize:22];
+  l.textColor = [UIColor colorWithWhite:1 alpha:0.7];
+  l.translatesAutoresizingMaskIntoConstraints = NO;
+  [self.view addSubview:l];
+  [NSLayoutConstraint activateConstraints:@[
+    [l.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+    [l.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor constant:-48],
+  ]];
+  [UIView animateWithDuration:2 delay:10 options:0 animations:^{ l.alpha = 0; } completion:^(BOOL done) { [l removeFromSuperview]; }];
+}
+@end
+
+@interface AppDelegate : UIResponder <UIApplicationDelegate>
+@end
+@interface SceneDelegate : UIResponder <UIWindowSceneDelegate>
+@property(strong, nonatomic) UIWindow *window;
+@end
+
+// tvOS 27 SDK apps must adopt the scene lifecycle: UIKit kills one that sets up its window in the app delegate.
+@implementation SceneDelegate
+- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
+  self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
+  self.window.rootViewController = [ForestController new];
+  [self.window makeKeyAndVisible];
+}
+@end
+
+@implementation AppDelegate
+- (UISceneConfiguration *)application:(UIApplication *)app configurationForConnectingSceneSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
+  UISceneConfiguration *c = [[UISceneConfiguration alloc] initWithName:@"Default" sessionRole:session.role];
+  c.delegateClass = SceneDelegate.class;
+  return c;
+}
+- (BOOL)application:(UIApplication *)app didFinishLaunchingWithOptions:(NSDictionary *)opts {
+  // the forest plays its sound as music does, and is watched, not used: no screen saver over it
+  [AVAudioSession.sharedInstance setCategory:AVAudioSessionCategoryPlayback error:nil];
+  [AVAudioSession.sharedInstance setActive:YES error:nil];
+  app.idleTimerDisabled = YES;
+  return YES;
+}
+@end
+
+int main(int argc, char *argv[]) {
+  @autoreleasepool {
+    return UIApplicationMain(argc, argv, nil, NSStringFromClass(AppDelegate.class));
+  }
+}

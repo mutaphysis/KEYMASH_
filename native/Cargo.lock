@@ -734,6 +734,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "forest-tv"
+version = "0.1.0"
+dependencies = [
+ "forest",
+ "forest-sound",
+ "pollster",
+ "wgpu",
+]
+
+[[package]]
 name = "futures-channel"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
