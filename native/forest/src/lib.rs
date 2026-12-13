@@ -20,6 +20,7 @@ pub mod ribbon;
 pub mod rng;
 pub mod roots;
 pub mod space;
+pub mod story;
 pub mod trees;
 pub mod undergrowth;
 pub mod wind;

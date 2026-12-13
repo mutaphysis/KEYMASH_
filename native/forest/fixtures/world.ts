@@ -14,6 +14,8 @@ import { readWords } from '../../../src/modes/mycelium/lexicon';
 import { BURIED, FAR, FINALE, FLECKS, HYPHAE, MUSHROOMS, PLANTS, ROOTS, partOf } from '../../../src/modes/mycelium/world';
 import { heightAt } from '../../../src/modes/mycelium/ground';
 import { Ribbons } from '../../../src/modes/mycelium/ribbon';
+import { FINALES, Story, sightsOf } from '../../../src/modes/mycelium/story';
+import type { Finale } from '../../../src/modes/mycelium/story';
 import { HYPHA_STRIDE, HYPHAE_POINTS, HYPHAE_STRANDS } from '../../../src/modes/mycelium/hyphae';
 import { ROOT_LINES, ROOT_POINTS, ROOT_STRIDE } from '../../../src/modes/mycelium/roots';
 
@@ -139,6 +141,16 @@ const out = TEXTS.map((text, k) => {
     plants: partOf(g, PLANTS),
     shrooms: partOf(g, MUSHROOMS),
     finale: partOf(g, FINALE),
+    // the story's shots every half second for 160 s: its own finale, then each one asked for
+    story: [undefined, ...FINALES].map((ask?: Finale) => {
+      const s = new Story(sightsOf(g), ask);
+      const shots = [];
+      for (let age = 0; age <= 160; age += 0.5) {
+        const { name, x, y, zoom, lift } = s.at(age);
+        shots.push([name, x, y, zoom, lift, s.done(age)]);
+      }
+      return { ask: ask ?? null, finale: s.finale, shots };
+    }),
     hyphae: ((h) => ({
       strands: h.strands,
       grown: h.grown,

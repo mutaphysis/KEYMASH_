@@ -168,6 +168,21 @@ fn world_matches_ts() {
             close_all(&v(a), &Value::from(v(b)), &format!("{u:?} shroom {i}"));
         }
         close(w.finale, &c["finale"], &format!("{u:?} finale"));
+        // the story's shots, its own finale and each asked for
+        use forest::story::Story;
+        for st in c["story"].as_array().unwrap() {
+            let ask = st["ask"].as_str().map(|n| *forest::story::FINALES.iter().find(|f| f.name() == n).unwrap());
+            let mut s = Story::new(&m, &w, ask);
+            assert_eq!(s.finale.name(), st["finale"].as_str().unwrap(), "{u:?} finale for {ask:?}");
+            for (k, shot) in st["shots"].as_array().unwrap().iter().enumerate() {
+                let age = k as f64 * 0.5;
+                let mine = s.at(age);
+                let what = format!("{u:?} {ask:?} shot at {age}");
+                assert_eq!(mine.name, shot[0].as_str().unwrap(), "{what}");
+                close_all(&[mine.x, mine.y, mine.zoom, mine.lift], &Value::from(shot.as_array().unwrap()[1..5].to_vec()), &what);
+                assert_eq!(s.done(age), shot[5].as_bool().unwrap(), "{what} done");
+            }
+        }
         let crown: Crown = serde_json::from_value(c["crown"].clone()).unwrap();
         assert_eq!(w.crown.pieces.len(), crown.pieces.len(), "{u:?} pieces");
         for (i, (a, b)) in w.crown.pieces.iter().zip(&crown.pieces).enumerate() {
