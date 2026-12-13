@@ -184,6 +184,10 @@ impl Layer for Trunks {
         }
     }
 
+    fn id(&self) -> &'static str {
+        "trunks"
+    }
+
     fn anchors(&self) -> &'static [Anchor] {
         &[Anchor::TreeTrunk]
     }

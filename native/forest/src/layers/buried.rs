@@ -163,6 +163,10 @@ impl Layer for BuriedLayer {
         }
     }
 
+    fn id(&self) -> &'static str {
+        "buried"
+    }
+
     fn anchors(&self) -> &'static [Anchor] {
         &[Anchor::SoilFront]
     }

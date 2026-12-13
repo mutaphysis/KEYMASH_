@@ -84,6 +84,10 @@ impl Layer for Ridge {
         self.draw.set(queue, &f.shared, &own);
     }
 
+    fn id(&self) -> &'static str {
+        "ridge"
+    }
+
     fn anchors(&self) -> &'static [Anchor] {
         &[Anchor::Ridge]
     }

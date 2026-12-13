@@ -91,6 +91,8 @@ pub struct Renderer {
     pub age: f64,
     /// the clock at the frame before
     last: Option<f64>,
+    /// the layers left out (by id), as the web's debug.hidden
+    pub hidden: std::collections::HashSet<String>,
 }
 
 impl Renderer {
@@ -131,11 +133,13 @@ impl Renderer {
             Box::new(layers::far::Far::new(&kit, &world.far)?),
             Box::new(layers::ridge::Ridge::new(&kit, &terrain)?),
             Box::new(layers::ground::Ground::new(&kit, &floor.verts, &common)?),
+            Box::new(layers::fog::Fog::new(&kit, &terrain, &world.trees)?),
             Box::new(layers::growth::Growth::new(&kit, &terrain, &world.plants, &world.shrooms)?),
             Box::new(layers::roots::Roots::new(&kit, &terrain, &world.trees, &world.roots)?),
             Box::new(layers::hyphae::HyphaeLayer::new(&kit, &terrain, &world.hyphae, &world.shrooms)?),
             Box::new(layers::trunks::Trunks::new(&kit, &terrain, &world.trees)?),
             Box::new(layers::buried::BuriedLayer::new(&kit, &terrain, &world.buried)?),
+            Box::new(layers::rays::Rays::new(&kit)?),
         ];
         let canopy = Canopy::new(&kit, &terrain, &world.trees, &world.crown.pieces)?;
         let mut order = forest_order(&world.crown.pieces);
@@ -145,13 +149,18 @@ impl Renderer {
         shade.bake_all(device, queue);
         let post = Draw::new(device, shaders, "post", Some(format), &[], None, Depth::None)?;
         let cam = [0.0, terrain.height_at(0.0) - 40.0, 320.0, 180.0];
-        Ok(Renderer { layers, canopy, shade, order, slots, post, stock, scene: None, terrain, flecks: world.flecks, common, cam, age: 0.0, last: None })
+        Ok(Renderer { layers, canopy, shade, order, slots, post, stock, scene: None, terrain, flecks: world.flecks, common, cam, age: 0.0, last: None, hidden: Default::default() })
     }
 
     /// uniforms no one has set: printed once, so a missing shared value doesn't pass as black
     /// the canopy's shade map, its tiles as layers/shade.rs lays them out
     pub fn shade_map(&self) -> &wgpu::Texture {
         &self.stock.shade_map
+    }
+
+    /// every layer's id, back to front
+    pub fn layer_ids(&self) -> Vec<&'static str> {
+        self.layers.iter().map(|l| l.id()).collect()
     }
 
     pub fn report_unset(&self) {
@@ -205,7 +214,7 @@ impl Renderer {
         shared.push(("uCam", self.cam.to_vec()));
         shared.push(("uForward", vec![0.0]));
         shared.push(("uReach", vec![0.0]));
-        let f = Frame { shared, size, weathered: climate::weathered(now), age: self.age + time, gentle: false, time, dt: self.last.map_or(0.0, |l| (time - l).max(0.0)), cam: self.cam, season: now.c.season, pack: now.pack };
+        let f = Frame { shared, size, weathered: climate::weathered(now), age: self.age + time, gentle: false, time, dt: self.last.map_or(0.0, |l| (time - l).max(0.0)), cam: self.cam, now };
         self.last = Some(time);
         for l in &mut self.layers {
             l.set(queue, &f);
@@ -244,14 +253,14 @@ impl Renderer {
                     // the tree anchors, per tree in the forest's order, where its trunk stands among its crown's pieces
                     for st in self.order.iter().filter(|s| s.piece.is_none()) {
                         for ta in TREE_ANCHORS {
-                            for l in self.layers.iter().filter(|l| l.anchors().contains(&ta)) {
+                            for l in self.layers.iter().filter(|l| l.anchors().contains(&ta) && !self.hidden.contains(l.id())) {
                                 at_depth(&mut p, size, n, self.slots.trunks[st.tree]);
                                 l.draw(&mut p, ta, st.tree, &f);
                             }
                         }
                     }
                 } else if let Some(&slot) = self.slots.anchors.get(&a) {
-                    for l in self.layers.iter().filter(|l| l.anchors().contains(&a)) {
+                    for l in self.layers.iter().filter(|l| l.anchors().contains(&a) && !self.hidden.contains(l.id())) {
                         at_depth(&mut p, size, n, slot);
                         l.draw(&mut p, a, usize::MAX, &f);
                     }

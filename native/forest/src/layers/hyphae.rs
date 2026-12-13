@@ -79,6 +79,10 @@ impl Layer for HyphaeLayer {
         }
     }
 
+    fn id(&self) -> &'static str {
+        "hyphae"
+    }
+
     fn anchors(&self) -> &'static [Anchor] {
         &[Anchor::SoilFungi]
     }

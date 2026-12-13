@@ -56,6 +56,10 @@ impl Layer for Sky {
         self.sky.screen(&mut crate::render::pass(enc, target, "sky", wgpu::Color::BLACK));
     }
 
+    fn id(&self) -> &'static str {
+        "sky"
+    }
+
     fn anchors(&self) -> &'static [Anchor] {
         &[Anchor::Sky]
     }

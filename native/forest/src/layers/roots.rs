@@ -132,6 +132,10 @@ impl Layer for Roots {
         }
     }
 
+    fn id(&self) -> &'static str {
+        "roots"
+    }
+
     fn anchors(&self) -> &'static [Anchor] {
         &[Anchor::SoilRoots]
     }

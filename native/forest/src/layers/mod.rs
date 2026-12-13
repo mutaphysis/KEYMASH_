@@ -10,9 +10,11 @@ use crate::gpu::{self, Bindings, Program};
 pub mod buried;
 pub mod canopy;
 pub mod far;
+pub mod fog;
 pub mod ground;
 pub mod growth;
 pub mod hyphae;
+pub mod rays;
 pub mod ridge;
 pub mod roots;
 pub mod shade;
@@ -193,18 +195,24 @@ pub struct Frame<'a> {
     pub dt: f64,
     /// the camera: centre x, y; half width, half height
     pub cam: [f64; 4],
-    /// the climate's season (0 summer … 3 winter) and how deep its snow lies, 0 … 1
-    pub season: f64,
-    pub pack: f64,
+    /// the climate as it is now
+    pub now: &'a crate::climate::ClimateNow,
 }
 
 impl Frame<'_> {
+    /// the view's half width over its half height
+    pub fn view_aspect(&self) -> f64 {
+        self.size[0] as f64 / self.size[1].max(1) as f64
+    }
+
     pub fn aspect(&self) -> [f64; 2] {
         [self.size[0] as f64 / self.size[1].max(1) as f64, 1.0]
     }
 }
 
 pub trait Layer {
+    /// the web's id for it (layers/*.ts LayerKind.id): what a debug view hides it by
+    fn id(&self) -> &'static str;
     /// its uniforms for this frame, uploaded
     fn set(&mut self, queue: &wgpu::Queue, f: &Frame);
     /// what it draws ahead of the scene's pass, in passes of its own (the sky)

@@ -4,7 +4,8 @@
 //! the canopy's shade map too; `--bench n` draws n frames at 1920×1080 first and says how long each took (red: sky light left, green: what shows; its rows bottom-up, as WebGL's).
 //! `--shot out.png [text]` draws one frame
 //! headless (1280 × 720) into a PNG and exits: for checking a change without a window; `--cam x,y,halfW,halfH` sets its
-//! camera (the web's uCam, to compare with a frame of the web), `--at seconds` steps the climate that long first, `--age seconds` how long the slice has grown (the net).
+//! camera (the web's uCam, to compare with a frame of the web), `--at seconds` steps the climate that long first, `--age seconds` how long the slice has grown (the net); `--hide a,b` leaves layers out by
+//! their web ids, `--only a,b` draws only those (the canopy always draws).
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -226,8 +227,20 @@ fn read_back(device: &wgpu::Device, queue: &wgpu::Queue, t: &wgpu::Texture, byte
     Ok(data.chunks(row as usize).flat_map(|r| r[..(w * bytes) as usize].to_vec()).collect())
 }
 
-#[allow(clippy::too_many_arguments)]
-fn shot(root: &std::path::Path, text: &str, out: &str, shade: Option<&str>, cam: Option<[f64; 4]>, at: f64, age: f64, bench: u32) -> Result<(), String> {
+/// what a shot is asked for (the flags)
+struct Shot {
+    cam: Option<[f64; 4]>,
+    at: f64,
+    age: f64,
+    bench: u32,
+    shade: Option<String>,
+    /// layers left out by id, or only these drawn
+    hide: Vec<String>,
+    only: Option<Vec<String>>,
+}
+
+fn shot(root: &std::path::Path, text: &str, out: &str, o: &Shot) -> Result<(), String> {
+    let (shade, cam, at, age, bench) = (o.shade.as_deref(), o.cam, o.at, o.age, o.bench);
     // a bench draws as large as a TV's frame (before its pixel budget)
     let (w, h) = if bench > 0 { (1920u32, 1080u32) } else { (1280u32, 720u32) };
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
@@ -245,6 +258,7 @@ fn shot(root: &std::path::Path, text: &str, out: &str, shade: Option<&str>, cam:
     let mut pictures = Assets::load(&root.join("../src/modes/mycelium/assets"), &PICTURES)?;
     let mut r = Renderer::new(&device, &queue, format, &root.join("target/shaders"), &mut pictures, &world)?;
     r.age = age - at;
+    r.hidden = r.layer_ids().into_iter().filter(|id| o.hide.iter().any(|h| h == id) || o.only.as_ref().is_some_and(|k| !k.iter().any(|h| h == id))).map(String::from).collect();
     r.cam[2] = r.cam[3] * w as f64 / h as f64;
     if let Some(c) = cam {
         r.cam = c;
@@ -304,40 +318,30 @@ fn shot(root: &std::path::Path, text: &str, out: &str, shade: Option<&str>, cam:
     Ok(())
 }
 
+/// the value after flag `name`, taken out of `args`
+fn flag(args: &mut Vec<String>, name: &str) -> Option<String> {
+    let i = args.iter().position(|a| a == name)?;
+    let v = args.get(i + 1).cloned();
+    args.drain(i..(i + 2).min(args.len()));
+    v
+}
+
 fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
-    let mut cam = None;
-    if let Some(i) = args.iter().position(|a| a == "--cam") {
-        let v: Vec<f64> = args.get(i + 1).map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect()).unwrap_or_default();
-        cam = <[f64; 4]>::try_from(v.as_slice()).ok();
-        args.drain(i..(i + 2).min(args.len()));
-    }
-    let mut at = 0.0;
-    if let Some(i) = args.iter().position(|a| a == "--at") {
-        at = args.get(i + 1).and_then(|s| s.parse().ok()).unwrap_or(0.0);
-        args.drain(i..(i + 2).min(args.len()));
-    }
-    let mut age = 0.0;
-    if let Some(i) = args.iter().position(|a| a == "--age") {
-        age = args.get(i + 1).and_then(|s| s.parse().ok()).unwrap_or(0.0);
-        args.drain(i..(i + 2).min(args.len()));
-    }
-    let mut bench = 0;
-    if let Some(i) = args.iter().position(|a| a == "--bench") {
-        bench = args.get(i + 1).and_then(|s| s.parse().ok()).unwrap_or(60);
-        args.drain(i..(i + 2).min(args.len()));
-    }
-    let mut shade = None;
-    if let Some(i) = args.iter().position(|a| a == "--shade") {
-        shade = args.get(i + 1).cloned();
-        args.drain(i..(i + 2).min(args.len()));
-    }
-    if let Some(i) = args.iter().position(|a| a == "--shot") {
-        let out = args.get(i + 1).cloned().unwrap_or_else(|| "frame.png".into());
-        args.drain(i..(i + 2).min(args.len()));
+    let list = |v: Option<String>| v.map(|s| s.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect::<Vec<_>>());
+    let opts = Shot {
+        cam: flag(&mut args, "--cam").and_then(|s| <[f64; 4]>::try_from(s.split(',').filter_map(|x| x.trim().parse().ok()).collect::<Vec<f64>>().as_slice()).ok()),
+        at: flag(&mut args, "--at").and_then(|s| s.parse().ok()).unwrap_or(0.0),
+        age: flag(&mut args, "--age").and_then(|s| s.parse().ok()).unwrap_or(0.0),
+        bench: flag(&mut args, "--bench").map(|s| s.parse().unwrap_or(60)).unwrap_or(0),
+        shade: flag(&mut args, "--shade"),
+        hide: list(flag(&mut args, "--hide")).unwrap_or_default(),
+        only: list(flag(&mut args, "--only")),
+    };
+    if let Some(out) = flag(&mut args, "--shot") {
         let text = if args.is_empty() { "summer".to_string() } else { args.join(" ") };
-        if let Err(e) = shot(&root, &text, &out, shade.as_deref(), cam, at, age, bench) {
+        if let Err(e) = shot(&root, &text, &out, &opts) {
             eprintln!("forest: {e}");
             std::process::exit(1);
         }

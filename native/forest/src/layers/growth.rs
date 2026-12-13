@@ -191,14 +191,18 @@ impl Growth {
 
 impl Layer for Growth {
     fn set(&mut self, queue: &wgpu::Queue, f: &Frame) {
-        self.build(f.season, f.age, f.gentle);
+        self.build(f.now.c.season, f.age, f.gentle);
         let n = self.count as usize * ROWS * 2 * STRIDE;
         if n > 0 {
             queue.write_buffer(&self.vbo, 0, bytemuck::cast_slice(&self.verts[..n]));
         }
         // uDepth: the pack's, as layers/snow.ts draws it: the mushrooms stand down in it
-        let own: [(&str, &[f64]); 3] = [("uGain", &[GAIN]), ("uDrawn", &DRAWN), ("uDepth", &[PACK_DEPTH * f.pack])];
+        let own: [(&str, &[f64]); 3] = [("uGain", &[GAIN]), ("uDrawn", &DRAWN), ("uDepth", &[PACK_DEPTH * f.now.pack])];
         self.draw.set(queue, &f.shared, &own);
+    }
+
+    fn id(&self) -> &'static str {
+        "growth"
     }
 
     fn anchors(&self) -> &'static [Anchor] {

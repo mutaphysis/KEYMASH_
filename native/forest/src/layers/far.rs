@@ -199,6 +199,10 @@ impl Layer for Far {
             .collect();
     }
 
+    fn id(&self) -> &'static str {
+        "far"
+    }
+
     fn anchors(&self) -> &'static [Anchor] {
         &[Anchor::Far]
     }

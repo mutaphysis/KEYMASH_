@@ -108,6 +108,10 @@ impl Layer for Ground {
         self.draw.set(queue, &f.shared, &[("uFade", &FADE), ("uMoss", &[STRIP_MOSS]), ("uSoilBendAt", &self.bend_at)]);
     }
 
+    fn id(&self) -> &'static str {
+        "ground"
+    }
+
     fn anchors(&self) -> &'static [Anchor] {
         &[Anchor::Ground]
     }
