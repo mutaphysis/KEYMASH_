@@ -4,6 +4,7 @@ pub mod assets;
 pub mod budget;
 pub mod buried;
 pub mod climate;
+pub mod composer;
 pub mod crown;
 pub mod director;
 pub mod ease;
