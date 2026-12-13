@@ -1,6 +1,8 @@
 //! The forest in a desktop window, for quick runs: `cargo run -p forest-desktop -- [text]` (from native/, after
 //! `cargo run -p shaders`). Drag with the mouse or the arrow keys to pan, the wheel (about the cursor) or + and - to zoom; . and , move the day an hour, y the year a season; the
-//! climate runs on as on the web (a day in five minutes, spells of weather). `--shot out.png [text]` draws one frame
+//! climate runs on as on the web (a day in five minutes, spells of weather). `--shade map.png` beside `--shot` writes
+//! the canopy's shade map too (red: sky light left, green: what shows; its rows bottom-up, as WebGL's).
+//! `--shot out.png [text]` draws one frame
 //! headless (1280 × 720) into a PNG and exits: for checking a change without a window; `--cam x,y,halfW,halfH` sets its
 //! camera (the web's uCam, to compare with a frame of the web), `--at seconds` steps the climate that long first.
 use std::path::PathBuf;
@@ -192,7 +194,31 @@ impl ApplicationHandler for App {
 }
 
 /// one frame of `text` into a PNG, no window
-fn shot(root: &std::path::Path, text: &str, out: &str, cam: Option<[f64; 4]>, at: f64) -> Result<(), String> {
+/// a texture's texels, `bytes` each, read back (rows padded as copies need them, then unpadded)
+fn read_back(device: &wgpu::Device, queue: &wgpu::Queue, t: &wgpu::Texture, bytes: u32) -> Result<Vec<u8>, String> {
+    let (w, h) = (t.width(), t.height());
+    let row = (w * bytes).div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT) * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+    let buf = device.create_buffer(&wgpu::BufferDescriptor {
+        label: None,
+        size: (row * h) as u64,
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let mut enc = device.create_command_encoder(&Default::default());
+    enc.copy_texture_to_buffer(
+        t.as_image_copy(),
+        wgpu::TexelCopyBufferInfo { buffer: &buf, layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: Some(h) } },
+        wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+    );
+    queue.submit([enc.finish()]);
+    buf.slice(..).map_async(wgpu::MapMode::Read, |_| {});
+    device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| e.to_string())?;
+    let data = buf.slice(..).get_mapped_range().map_err(|e| format!("{e:?}"))?.to_vec();
+    Ok(data.chunks(row as usize).flat_map(|r| r[..(w * bytes) as usize].to_vec()).collect())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn shot(root: &std::path::Path, text: &str, out: &str, shade: Option<&str>, cam: Option<[f64; 4]>, at: f64) -> Result<(), String> {
     let (w, h) = (1280u32, 720u32);
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
     desc.backends = wgpu::Backends::METAL;
@@ -243,7 +269,16 @@ fn shot(root: &std::path::Path, text: &str, out: &str, cam: Option<[f64; 4]>, at
     device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| e.to_string())?;
     eprintln!("frame drawn and read back in {:.1} ms", t0.elapsed().as_secs_f64() * 1000.0);
     let pixels = buf.slice(..).get_mapped_range().map_err(|e| format!("{e:?}"))?.to_vec();
-    image::RgbaImage::from_raw(w, h, pixels).ok_or("readback size")?.save(out).map_err(|e| e.to_string())
+    image::RgbaImage::from_raw(w, h, pixels).ok_or("readback size")?.save(out).map_err(|e| e.to_string())?;
+    if let Some(path) = shade {
+        let m = r.shade_map();
+        let rg = read_back(&device, &queue, m, 2)?;
+        let rgb: Vec<u8> = rg.chunks(2).flat_map(|p| [p[0], p[1], 0]).collect();
+        // flipped to stand upright: the map keeps WebGL's bottom-up rows
+        let img = image::RgbImage::from_raw(m.width(), m.height(), rgb).ok_or("shade map size")?;
+        image::imageops::flip_vertical(&img).save(path).map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 fn main() {
@@ -260,11 +295,16 @@ fn main() {
         at = args.get(i + 1).and_then(|s| s.parse().ok()).unwrap_or(0.0);
         args.drain(i..(i + 2).min(args.len()));
     }
+    let mut shade = None;
+    if let Some(i) = args.iter().position(|a| a == "--shade") {
+        shade = args.get(i + 1).cloned();
+        args.drain(i..(i + 2).min(args.len()));
+    }
     if let Some(i) = args.iter().position(|a| a == "--shot") {
         let out = args.get(i + 1).cloned().unwrap_or_else(|| "frame.png".into());
         args.drain(i..(i + 2).min(args.len()));
         let text = if args.is_empty() { "summer".to_string() } else { args.join(" ") };
-        if let Err(e) = shot(&root, &text, &out, cam, at) {
+        if let Err(e) = shot(&root, &text, &out, shade.as_deref(), cam, at) {
             eprintln!("forest: {e}");
             std::process::exit(1);
         }

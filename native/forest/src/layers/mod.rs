@@ -10,6 +10,7 @@ use crate::gpu::{self, Bindings, Program};
 pub mod canopy;
 pub mod ground;
 pub mod ridge;
+pub mod shade;
 pub mod sky;
 pub mod trunks;
 
@@ -90,10 +91,12 @@ pub struct Kit<'a> {
 /// textures 32-bit float (read with texelFetch), which most GPUs can't filter
 const UNFILTERABLE: [&str; 1] = ["uGroundAt"];
 
-/// textures and samplers several layers read (layer.ts Shared): the shade map (a single texel until the canopy is
-/// ported: it shades nothing), the floor's strip, soils and moss carpets (layers/ground.ts), the floor's lookup
+/// textures and samplers several layers read (layer.ts Shared): the canopy's shade map (shade.rs bakes it), the
+/// floor's strip, soils and moss carpets (layers/ground.ts), the floor's lookup
 pub struct Stock {
     pub shade: wgpu::TextureView,
+    /// the shade map itself, to read back (the desktop's --shade)
+    pub shade_map: wgpu::Texture,
     pub moss: wgpu::TextureView,
     pub strip: wgpu::TextureView,
     pub soil: wgpu::TextureView,
@@ -112,23 +115,16 @@ impl Stock {
     /// `at`: the floor's lookup (floor.rs build)
     pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, assets: &Assets, at: &[f32]) -> Stock {
         let shade = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("shade"),
-            size: wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
+            label: Some("shade map"),
+            size: wgpu::Extent3d { width: shade::SIZE[0], height: shade::SIZE[1], depth_or_array_layers: 1 },
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            format: shade::FORMAT,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
             texture_binding_view_dimension: None,
         });
-        // red: the sky's light left, green: what shows
-        queue.write_texture(
-            shade.as_image_copy(),
-            &[255, 255, 0, 255],
-            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(4), rows_per_image: None },
-            wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
-        );
         let cols = (at.len() / crate::floor::AT_STRIDE) as u32;
         let ground_at = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("ground at"),
@@ -150,6 +146,7 @@ impl Stock {
         let view = |t: &wgpu::Texture| t.create_view(&Default::default());
         Stock {
             shade: view(&shade),
+            shade_map: shade,
             moss: view(&assets.texture(device, queue, &MOSSES)),
             strip: view(&assets.texture(device, queue, &["ground"])),
             soil: view(&assets.texture(device, queue, &SOILS)),
@@ -232,8 +229,23 @@ impl Draw {
         blend: Option<wgpu::BlendState>,
         depth: Depth,
     ) -> Result<Draw, String> {
+        Draw::with_format(device, shaders, name, onto.unwrap_or(SCENE), onto.is_none(), buffers, blend, depth)
+    }
+
+    /// into a target of `format` of its own (`target`: one read again, its rows stored as WebGL stores them)
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_format(
+        device: &wgpu::Device,
+        shaders: &Path,
+        name: &str,
+        format: wgpu::TextureFormat,
+        target: bool,
+        buffers: &[Option<wgpu::VertexBufferLayout>],
+        blend: Option<wgpu::BlendState>,
+        depth: Depth,
+    ) -> Result<Draw, String> {
         let program = Program::load(device, shaders, name, &UNFILTERABLE)?;
-        let pipe = program.pipeline(device, onto.unwrap_or(SCENE), buffers, blend, onto.is_none(), depth.state());
+        let pipe = program.pipeline(device, format, buffers, blend, target, depth.state());
         let bind = program.bindings(device);
         Ok(Draw { program, pipe, bind, group: None })
     }

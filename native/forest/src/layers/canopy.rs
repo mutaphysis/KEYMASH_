@@ -359,6 +359,11 @@ impl Canopy {
         }
     }
 
+    /// its vertices, a piece's count, floats per vertex
+    pub fn mesh(&self) -> (&[f32], usize, usize) {
+        (&self.verts, CROWN_VERTS, CROWN_STRIDE)
+    }
+
     pub fn bindings(&self) -> Vec<(&Program, &Bindings)> {
         self.uses
             .iter()

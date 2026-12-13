@@ -9,8 +9,9 @@ use crate::assets::Assets;
 use crate::climate::{self, ClimateNow};
 use crate::crown::{fleck_light, fleck_share, Flecks};
 use crate::floor;
-use crate::ground::{Terrain, WORLD};
+use crate::ground::Terrain;
 use crate::layers::canopy::{forest_order, Canopy, Step};
+use crate::layers::shade::Shade;
 use crate::layers::{self, Anchor, Depth, Draw, Frame, Kit, Layer, Stock, ANCHORS, DEPTH, MOSSES, SCENE, TREE_ANCHORS};
 use crate::world::World;
 
@@ -73,6 +74,7 @@ pub struct Renderer {
     /// back to front
     layers: Vec<Box<dyn Layer>>,
     canopy: Canopy,
+    shade: Shade,
     order: Vec<Step>,
     slots: Slots,
     post: Draw,
@@ -106,10 +108,6 @@ impl Renderer {
         let mut common = Common::new();
         layers::ground::common(assets, &terrain, &mut common);
         // the shade map is a single texel until the canopy is ported: every tile of it is that one
-        common.insert("uShadeRect".into(), vec![WORLD.x0, WORLD.bottom, 0.0, 0.0]);
-        common.insert("uShadeGrid".into(), vec![1.0, 1.0, 0.5, 0.5]);
-        common.insert("uRays".into(), vec![0.0, 0.0, 0.0]);
-        common.insert("uFloorShade".into(), vec![0.0, 0.0, 0.0]);
         for (k, v) in climate::uniforms(&climate::settled(&world.climate)) {
             common.entry(k.into()).or_insert(v);
         }
@@ -125,15 +123,23 @@ impl Renderer {
         let canopy = Canopy::new(&kit, &terrain, &world.trees, &world.crown.pieces)?;
         let mut order = forest_order(&world.crown.pieces);
         let slots = assign_slots(&mut order, world.trees.len(), &layers);
+        let trunks = layers::trunks::meshes(&assets.manifest, &terrain, &world.trees);
+        let mut shade = Shade::new(device, shaders, stock.shade.clone(), &canopy, &trunks, &order)?;
+        shade.bake_all(device, queue);
         let post = Draw::new(device, shaders, "post", Some(format), &[], None, Depth::None)?;
         let cam = [0.0, terrain.height_at(0.0) - 40.0, 320.0, 180.0];
-        Ok(Renderer { layers, canopy, order, slots, post, stock, scene: None, terrain, flecks: world.flecks, common, cam })
+        Ok(Renderer { layers, canopy, shade, order, slots, post, stock, scene: None, terrain, flecks: world.flecks, common, cam })
     }
 
     /// uniforms no one has set: printed once, so a missing shared value doesn't pass as black
+    /// the canopy's shade map, its tiles as layers/shade.rs lays them out
+    pub fn shade_map(&self) -> &wgpu::Texture {
+        &self.stock.shade_map
+    }
+
     pub fn report_unset(&self) {
         let mut seen = std::collections::BTreeSet::new();
-        for (p, b) in self.layers.iter().flat_map(|l| l.bindings()).chain(self.canopy.bindings()).chain([self.post.bindings()]) {
+        for (p, b) in self.layers.iter().flat_map(|l| l.bindings()).chain(self.canopy.bindings()).chain(self.shade.bindings()).chain([self.post.bindings()]) {
             let unset: Vec<_> = p.unset(b).collect();
             if !unset.is_empty() && seen.insert(p.name.clone()) {
                 eprintln!("{}: unset uniforms {unset:?}", p.name);
@@ -173,9 +179,11 @@ impl Renderer {
     /// one frame into `out` (`size` pixels), in the climate `now`, `time` seconds into the run (the grain's pattern)
     pub fn frame(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, out: &wgpu::TextureView, size: [u32; 2], now: &ClimateNow, time: f64) {
         self.resize(device, size);
+        self.shade.frame(device, queue, now.c.sun.slant);
         let mut shared: Vec<(&str, Vec<f64>)> = self.common.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
         shared.extend(climate::uniforms(now));
         shared.push(("uFlecks", vec![self.flecks[0], fleck_share(&self.flecks, now.c.season), fleck_light(now.c.rain)]));
+        shared.extend(self.shade.shared());
         shared.push(("uCam", self.cam.to_vec()));
         shared.push(("uForward", vec![0.0]));
         shared.push(("uReach", vec![0.0]));
@@ -183,8 +191,8 @@ impl Renderer {
         for l in &mut self.layers {
             l.set(queue, &f);
         }
-        // until the shade map is ported: its bake's values, at rest
-        let shade: [(&str, &[f64]); 3] = [("uCrownShadow", &[0.6]), ("uShadeSlant", &[0.18]), ("uRaySlant", &[now.c.sun.slant])];
+        // the crown program declares the bake's values too (crown.glsl) without reading them: WebGL leaves them at 0
+        let shade: [(&str, &[f64]); 3] = [("uCrownShadow", &[0.0]), ("uShadeSlant", &[0.0]), ("uRaySlant", &[0.0])];
         self.canopy.set(queue, &f, now.c.season, &shade);
         self.post.set(queue, &f.shared, &[("uAspect", &f.aspect()), ("uSeed", &[(time * 97.13) % 1000.0])]);
 
