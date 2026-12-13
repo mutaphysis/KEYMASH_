@@ -12,7 +12,10 @@
 //!    array stride, so `array<f32, 56>` would read them 4 apart (and wgpu refuses it in a uniform buffer). Each such
 //!    element becomes a struct of 16 bytes, aligned to 16 as std140 aligns every array (`Std140_f32 { @align(16)
 //!    @size(16) v: f32 }`), each read of one `[i].v`. The WGSL is then read back and validated, as wgpu will.
-//! 6. The vertex stage's position times `FLIP_Y`, an override constant (1 unless the pipeline sets it): WebGL keeps a
+//! 6. A constant table indexed at run time (`const vec3 X[48]`) comes out of glslang as a function's array, filled
+//!    for every pixel (`indexable`): kilobytes of private memory per thread that spill out of registers (the canopy
+//!    took 300 ms a frame). Each becomes a module's `const`, which Metal keeps in constant memory (hoisted).
+//! 7. The vertex stage's position times `FLIP_Y`, an override constant (1 unless the pipeline sets it): WebGL keeps a
 //!    target's rows bottom-up, wgpu top-down, so what reads a target by screen position (post's uScene, the sky)
 //!    would find it upside down. A pass into a target sets −1 and stores it as WebGL does (gl_FragCoord too); the
 //!    pass onto the screen keeps 1.
@@ -233,7 +236,43 @@ fn same_layout(m: &naga::Module, block: Option<&Block>) -> Result<(), String> {
     Ok(())
 }
 
-/// the vertex stage's position, as its entry point hands it on, times FLIP_Y (step 6)
+/// the tables glslang copies into a function's arrays made the module's constants again (step 6). Only an array
+/// assigned once, from literals alone, and otherwise only read by index
+fn hoisted(wgsl: &str) -> Result<String, String> {
+    let assign = regex::Regex::new(r"(?m)^\s*(indexable\w*) = (array<.+?, \d+>)\(([^;]*)\);\n").unwrap();
+    let mut out = wgsl.to_string();
+    let mut tables: Vec<(String, String)> = vec![];
+    for c in assign.captures_iter(wgsl) {
+        let (var, ty, init) = (&c[1], &c[2], &c[3]);
+        // literals only: no value of the shader's own
+        if init.contains("_e") || init.contains("unnamed") {
+            continue;
+        }
+        let assigns = regex::Regex::new(&format!(r"\b{var} =")).unwrap().find_iter(wgsl).count();
+        let uses = regex::Regex::new(&format!(r"\b{var}\b")).unwrap().find_iter(wgsl).count();
+        let reads = regex::Regex::new(&format!(r"\b{var}\[")).unwrap().find_iter(wgsl).count();
+        // its declaration, the one assignment, the reads
+        if assigns != 1 || uses != reads + 2 {
+            continue;
+        }
+        let value = format!("{ty}({init})");
+        let name = match tables.iter().position(|(_, v)| *v == value) {
+            Some(i) => format!("TABLE_{i}"),
+            None => {
+                tables.push((ty.to_string(), value));
+                format!("TABLE_{}", tables.len() - 1)
+            }
+        };
+        out = out.replacen(&c[0], "", 1);
+        let decl = regex::Regex::new(&format!(r"(?m)^\s*var {var}: array<.+?, \d+>;\n")).unwrap();
+        out = decl.replace(&out, "").into_owned();
+        out = regex::Regex::new(&format!(r"\b{var}\[")).unwrap().replace_all(&out, format!("{name}[")).into_owned();
+    }
+    let consts: String = tables.iter().enumerate().map(|(i, (ty, v))| format!("const TABLE_{i}: {ty} = {v};\n")).collect();
+    Ok(format!("{consts}{out}"))
+}
+
+/// the vertex stage's position, as its entry point hands it on, times FLIP_Y (step 7)
 fn flippable(wgsl: &str) -> Result<String, String> {
     let entry = wgsl.find("@vertex").ok_or("no @vertex entry point")?;
     let (head, tail) = wgsl.split_at(entry);
@@ -270,7 +309,7 @@ fn main() {
         for stage in ["vert", "frag"] {
             let r = module(&glsl.join(format!("{name}.{stage}")), stage, &work, &mut locations).and_then(|mut m| {
                 rebind(&mut m, stage, &mut refl);
-                let src = padded(&wgsl(&m)?)?;
+                let src = hoisted(&padded(&wgsl(&m)?)?)?;
                 let src = if stage == "vert" { flippable(&src)? } else { src };
                 // as wgpu will read it: WGSL keeps no array strides, so a layout the IR held may not survive the trip
                 let back = naga::front::wgsl::parse_str(&src).map_err(|e| format!("WGSL: {}", e.emit_to_string(&src)))?;

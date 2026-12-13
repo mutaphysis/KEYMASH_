@@ -24,7 +24,8 @@ Needs Rust (rustup), and for the shaders bun, glslang and spirv-opt (`brew insta
   stages agree, and `<program>.json` with each uniform's offset. All 50 programs go through. WebGL keeps a target's
   rows bottom-up, wgpu top-down: every vertex stage's position is multiplied by an override `FLIP_Y`, −1 in a pass
   into a target (so it is stored, and its `gl_FragCoord` read, as in WebGL), 1 in post's onto the screen. Uniform
-  varyings get the vertex stage's locations by name (glslang numbers each stage alone, by what it uses). Uniform
+  constant tables indexed at run time become module constants (glslang copies them into a function's array per
+  pixel: the canopy took 300 ms a frame), varyings get the vertex stage's locations by name (glslang numbers each stage alone, by what it uses). Uniform
   arrays of floats and vec2s are padded as std140 lays them out (WGSL keeps no array stride), and the WGSL is read back
   and validated, its block's offsets held to the reflection's.
 - `forest` — the readers, ported line by line so the same text gives the same forest (`rng`, `world` streams,
