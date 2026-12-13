@@ -90,6 +90,7 @@ impl App {
             texture_binding_view_dimension: None,
         }).create_view(&Default::default()), [1, 1], 0.0);
         renderer.report_unset();
+        renderer.dpr = window.scale_factor();
         let director = Director::new(&self.text, false);
         Ok(Gpu { window, surface, device, queue, config, renderer, director, last: Instant::now(), clock: 0.0, cursor: (0.0, 0.0), dragging: false, frames: 0, pace: Instant::now() })
     }
@@ -123,6 +124,9 @@ impl ApplicationHandler for App {
                 g.window.request_redraw();
             }
             WindowEvent::Occluded(false) => g.window.request_redraw(),
+            // hidden: its frames (if any come) say nothing about the GPU
+            WindowEvent::Occluded(true) => g.renderer.budget.away(),
+            WindowEvent::ScaleFactorChanged { scale_factor, .. } => g.renderer.dpr = scale_factor,
             WindowEvent::MouseInput { state, button: MouseButton::Left, .. } => g.dragging = state == ElementState::Pressed,
             WindowEvent::CursorMoved { position, .. } => {
                 let (dx, dy) = (position.x - g.cursor.0, position.y - g.cursor.1);
@@ -197,7 +201,8 @@ impl ApplicationHandler for App {
                 g.frames += 1;
                 let span = g.pace.elapsed().as_secs_f64();
                 if span >= 2.0 {
-                    eprintln!("{}×{}: {:.1} ms a frame · {} · slice {}", size[0], size[1], span * 1000.0 / g.frames as f64, g.director.shot(&g.renderer), g.director.slice);
+                    let [sw, sh] = g.renderer.scene_size(size);
+                    eprintln!("{}×{} (scene {sw}×{sh}): {:.1} ms a frame · {} · slice {}", size[0], size[1], span * 1000.0 / g.frames as f64, g.director.shot(&g.renderer), g.director.slice);
                     (g.frames, g.pace) = (0, Instant::now());
                 }
                 g.window.request_redraw();

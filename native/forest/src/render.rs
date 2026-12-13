@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::assets::Assets;
+use crate::budget::{PixelBudget, LADDER};
 use crate::climate::{self, Climate, ClimateNow, ClimateRates, CLIMATE_RATES};
 use crate::far::{ahead, front_of, onward, settled, FarRow, FAR_FRONT};
 use crate::ground::WORLD;
@@ -108,6 +109,11 @@ pub struct Renderer {
     pub cam: [f64; 2],
     pub zoom: f64,
     size: [u32; 2],
+    /// the scene target's pixels: a pixel per output pixel at most, fewer as frames come slowly (post stretches it)
+    pub budget: PixelBudget,
+    /// output pixels per point: the scene draws a pixel per point at most (a retina screen's post stretches it 2:1,
+    /// evenly soft and steady as it pans), as the web's a pixel per CSS pixel
+    pub dpr: f64,
     /// how far the camera has flown forward on a journey (depths: the forest stands at 1)
     pub forward: f64,
     last: Option<f64>,
@@ -146,6 +152,8 @@ impl Renderer {
             cam: [0.0, 0.0],
             zoom: 1.0,
             size,
+            budget: PixelBudget::new(std::iter::once(f64::INFINITY).chain(LADDER).collect(), 0),
+            dpr: 1.0,
             forward: 0.0,
             last: None,
             hidden: Default::default(),
@@ -390,7 +398,13 @@ impl Renderer {
 
     // the frame
 
-    /// the targets for an output of `size`, and the slices' own
+    /// the scene's size for an output of `size` in the budget now
+    pub fn scene_size(&self, size: [u32; 2]) -> [u32; 2] {
+        let k = (1.0 / self.dpr).min(self.budget.scale(size[0], size[1]));
+        [((size[0] as f64 * k).round() as u32).max(1), ((size[1] as f64 * k).round() as u32).max(1)]
+    }
+
+    /// the targets for a scene of `size`, and the slices' own
     fn resize(&mut self, device: &wgpu::Device, size: [u32; 2]) {
         if self.targets.as_ref().is_some_and(|t| t.size == size) {
             return;
@@ -427,11 +441,13 @@ impl Renderer {
     }
 
     /// one frame into `out` (`size` pixels), `time` seconds into the run: the climate and the slices' clocks on by
-    /// the time since the last frame
+    /// the time since the last frame; the budget judges the frames by `time` too (the host's clock, in real time)
     pub fn frame(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, out: &wgpu::TextureView, size: [u32; 2], time: f64) {
         let dt = self.last.map_or(0.0, |l| (time - l).max(0.0));
         self.last = Some(time);
         self.size = size;
+        self.budget.frame(dt, time * 1000.0);
+        let size = self.scene_size(size);
         self.resize(device, size);
         let Some(cur) = self.current else { return };
         // the climate goes on toward what the text asks (an edit's journey keeps the text it goes to, the forest it

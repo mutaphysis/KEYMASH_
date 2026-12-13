@@ -5,7 +5,8 @@ The forest moving from TypeScript + WebGL2 to Rust + wgpu: one codebase for the 
 floor, the far woods, the trunks and canopy, the plants and mushrooms, the roots, the mycelium, the buried things, fog,
 sun shafts, rain, snow (falling and lying), fireflies, falling leaves and post, drawn by the web's own shaders, in the
 text's climate (season, time of day, weather), which runs on as on the web; the camera following each slice's story,
-and the journeys on to the next slice or an edited text's forest (director.ts). Not yet: the pixel budget, the sound.
+and the journeys on to the next slice or an edited text's forest (director.ts); the scene sized by the pixel budget
+(a pixel per point at most, fewer as frames come slowly). Not yet: the sound.
 
 ```sh
 cd native
@@ -45,7 +46,7 @@ Needs Rust (rustup), and for the shaders bun, glslang and spirv-opt (`brew insta
   view: its background and its forest drawn apart while a journey moves it); `render` (the climate, the camera, the
   slices back to front, one fading drawn aside and laid over, the weather the shown forests no longer carry, post;
   what the director asks of the forest); `story` (story.ts's shots); `director` (director.ts: growing, rising, flying,
-  landing; the next slice read on a thread while the net fills).
+  landing; the next slice read on a thread while the net fills); `budget` (src/ui/budget.ts).
 - `forest-desktop` — winit + wgpu on Metal.
 
 ## Holding it to the web
