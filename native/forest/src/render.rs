@@ -128,6 +128,10 @@ impl Renderer {
         let floor = floor::build(&terrain);
         let stock = Stock::new(device, queue, assets, &floor.at);
         let kit = Kit { device, queue, shaders, assets, stock: &stock };
+        let buried = layers::buried::BuriedLayer::new(&kit, &terrain, &world.buried)?;
+        let ground_atlas = layers::buried::ATLASES.iter().position(|a| *a == "ground-0").expect("buried: the ground atlas");
+        let fall = layers::fall::FallLayer::new(&kit, &buried.views[ground_atlas], &terrain, &world.trees, &world.crown.pieces)?;
+        let buried = Box::new(buried);
         // in the order the web's kinds draw at one anchor (render.ts kinds): the snow's pack before the fog's veils
         // and the mushrooms standing in them
         let layers: Vec<Box<dyn Layer>> = vec![
@@ -141,7 +145,8 @@ impl Renderer {
             Box::new(layers::roots::Roots::new(&kit, &terrain, &world.trees, &world.roots)?),
             Box::new(layers::hyphae::HyphaeLayer::new(&kit, &terrain, &world.hyphae, &world.shrooms)?),
             Box::new(layers::trunks::Trunks::new(&kit, &terrain, &world.trees)?),
-            Box::new(layers::buried::BuriedLayer::new(&kit, &terrain, &world.buried)?),
+            buried,
+            Box::new(fall),
             Box::new(layers::rays::Rays::new(&kit)?),
             Box::new(layers::rain::Rain::new(&kit)?),
             Box::new(layers::fireflies::Fireflies::new(&kit, &terrain)?),

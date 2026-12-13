@@ -55,8 +55,13 @@ fn span(r: &mut Mulberry32, a: f64, b: f64) -> f64 {
 
 /// tree t's season in the forest's `season`: its kind of leaves and its own pace turn it earlier or later
 pub fn tree_season(season: f64, t: &Tree) -> f64 {
+    leaf_season(season, t.leaves, t.pace)
+}
+
+/// the same for a kind of leaves at a pace of its own (the far leaves': 0)
+pub fn leaf_season(season: f64, leaves: usize, pace: f64) -> f64 {
     let autumn = smoothstep(0.3, 1.0, season) * (1.0 - smoothstep(2.4, 2.9, season));
-    (season + (0.3 + 0.7 * autumn) * (LEAF_LAG[t.leaves] + PACE * t.pace)).clamp(0.0, 3.0)
+    (season + (0.3 + 0.7 * autumn) * (LEAF_LAG[leaves] + PACE * pace)).clamp(0.0, 3.0)
 }
 
 /// the canopy over `trees`, which stand between x0 and x1, from its own stream; readCrown's draws in its order

@@ -69,6 +69,8 @@ fn quad(m: &Manifest, t: &Terrain, b: &Buried, pad: f64, reach: f64, v: &mut Vec
 }
 
 pub struct BuriedLayer {
+    /// its atlases' pictures, by ATLASES (the falling leaves are on the ground's)
+    pub views: Vec<wgpu::TextureView>,
     draw: Lit,
     /// per pass, per atlas: its uniforms and textures, the first quad and how many
     passes: Vec<(f64, Vec<([Use; 2], u32, u32)>)>,
@@ -126,7 +128,7 @@ impl BuriedLayer {
         let passes = vec![(HALO, per_atlas(halos, things)), (SHADOW_PASS, per_atlas(counts, 0)), (PICTURE, per_atlas(counts, 0)), (GLINT, per_atlas(halos, things))];
         let vbo = buffer(device, queue, "buried", wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&v));
         let ibo = buffer(device, queue, "buried", wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&idx));
-        Ok(BuriedLayer { draw, passes, glints: Glints::new(pieces), things: things as f64, vbo, ibo })
+        Ok(BuriedLayer { views, draw, passes, glints: Glints::new(pieces), things: things as f64, vbo, ibo })
     }
 }
 

@@ -9,6 +9,7 @@ use crate::gpu::{self, Bindings, Program};
 
 pub mod buried;
 pub mod canopy;
+pub mod fall;
 pub mod far;
 pub mod fireflies;
 pub mod fog;
