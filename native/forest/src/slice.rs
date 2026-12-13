@@ -231,7 +231,7 @@ impl Slice {
 
     /// this frame's values for its layers: `shared` the renderer's (the climate's), `cam` the camera as it is
     #[allow(clippy::too_many_arguments)]
-    pub fn frame<'a>(&self, shared: &[(&'static str, Vec<f64>)], cam: [f64; 4], size: [u32; 2], now: &'a ClimateNow, time: f64, dt: f64, journey: f64, gentle: bool) -> Frame<'a> {
+    pub fn frame<'a>(&self, shared: &[(&'static str, Vec<f64>)], cam: [f64; 4], size: [u32; 2], now: &'a ClimateNow, time: f64, dt: f64, journey: f64, gentle: bool, piano: crate::layers::Piano) -> Frame<'a> {
         let mut base: Vec<(&'static str, Vec<f64>)> = self.common.iter().map(|(k, v)| (*k, v.clone())).collect();
         base.extend(shared.iter().cloned());
         base.push(("uFlecks", vec![self.flecks[0], fleck_share(&self.flecks, now.c.season), fleck_light(now.c.rain)]));
@@ -240,7 +240,7 @@ impl Slice {
         let mut still = base.clone();
         still.push(("uCam", cam.to_vec()));
         base.push(("uCam", view.to_vec()));
-        Frame { shared: base, still, size, weathered: climate::weathered(now), age: self.age, gentle, time, dt, cam: view, journey, now }
+        Frame { shared: base, still, size, weathered: climate::weathered(now), age: self.age, gentle, time, dt, cam: view, journey, now, piano }
     }
 
     /// its layers' uniforms for frame `f`, uploaded

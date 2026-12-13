@@ -197,6 +197,47 @@ pub const MOSSES: [&str; 4] = ["moss-0", "moss-1", "moss-2", "moss-3"];
 /// the soil horizons in layer order (leafy humus is 3, stony 1)
 pub const SOILS: [&str; 4] = ["soil-0", "soil-1", "soil-2", "soil-3"];
 
+/// the mycelium's beads: periods a second they run at while no music plays
+pub const BEAD_RUN: f64 = 0.25;
+/// how far the net may grow ahead of its slice's clock or fall behind it (s), how strongly the notes push it, how
+/// strongly it is pulled back toward the clock; the mean beat to start from
+pub const GROW_AHEAD: f64 = 1.5;
+pub const GROW_PUSH: f64 = 1.0;
+pub const GROW_PULL: f64 = 0.4;
+pub const MEAN_BEAT: f64 = 0.3;
+
+/// the piano as the forest sees it (layer.ts PianoLight): its notes' swell, all and per band, a chord's accent; how
+/// far the net has grown ahead of its clock, around the music's mean beat; the beads' pace and where they run
+#[derive(Clone, Copy, Debug)]
+pub struct Piano {
+    pub beat: f64,
+    pub bands: [f64; 3],
+    pub accent: f64,
+    pub ahead: f64,
+    pub mean: f64,
+    pub rate: f64,
+    pub run: f64,
+}
+
+impl Default for Piano {
+    fn default() -> Piano {
+        Piano { beat: 0.0, bands: [0.0; 3], accent: 0.0, ahead: 0.0, mean: MEAN_BEAT, rate: BEAD_RUN, run: 0.0 }
+    }
+}
+
+impl Piano {
+    /// what the sound heard this frame (player.ts listen): the beads run at the music's pace (eased over a couple of
+    /// seconds: a new piece's tempo doesn't jerk them), and the net grows on with it: faster on a note, slower between,
+    /// around the music's mean, pulled back toward its clock; never backwards, never further than GROW_AHEAD from it
+    pub fn hear(&mut self, beat: f64, bands: [f64; 3], accent: f64, bead_rate: Option<f64>, dt: f64) {
+        (self.beat, self.bands, self.accent) = (beat, bands, accent);
+        self.rate += (bead_rate.unwrap_or(BEAD_RUN) - self.rate) * (dt / 2.0).min(1.0);
+        self.mean += (self.beat - self.mean) * (dt / 2.0).min(1.0);
+        let speed = (1.0 + GROW_PUSH * (self.beat - self.mean) - GROW_PULL * self.ahead).max(0.3);
+        self.ahead = (self.ahead + (speed - 1.0) * dt).clamp(-GROW_AHEAD, GROW_AHEAD);
+    }
+}
+
 /// this frame's values every layer may take: the shared uniforms by name, the output's size, whether the climate
 /// brings weather (the lit programs' twins draw then)
 pub struct Frame<'a> {
@@ -218,6 +259,8 @@ pub struct Frame<'a> {
     pub journey: f64,
     /// the climate as it is now
     pub now: &'a crate::climate::ClimateNow,
+    /// the piano as light
+    pub piano: Piano,
 }
 
 impl Frame<'_> {

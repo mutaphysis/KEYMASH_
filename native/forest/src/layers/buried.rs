@@ -136,7 +136,7 @@ impl Layer for BuriedLayer {
     fn set(&mut self, queue: &wgpu::Queue, f: &Frame) {
         let mut glint = vec![0.0; crate::buried::TREASURE_MAX * 2];
         if !f.gentle {
-            self.glints.step(f.time, f.dt, [f.cam[0], f.cam[1], f.cam[3]], 0.0);
+            self.glints.step(f.time, f.dt, [f.cam[0], f.cam[1], f.cam[3]], f.piano.accent);
             self.glints.write(f.time, &mut glint);
         }
         for (pass, uses) in &mut self.passes {

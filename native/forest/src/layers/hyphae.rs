@@ -1,7 +1,7 @@
 //! layers/hyphae.ts: the mycelium at the soil.fungi anchor, over the roots it sheathes: a ribbon per strand, as wide
 //! as its thread and glow, growing in by the second each point grows at on its slice's clock. The threads first, then
 //! their light over all of them (hyphaeGlow): the same ribbons twice. Where the net comes up, light builds along the
-//! cord toward the moment its mushroom comes up (uFruit). The piano isn't ported yet: its beat, bands and run are 0.
+//! cord toward the moment its mushroom comes up (uFruit). The piano's notes swell its light by band (uBeat, uBands), its beads run at the music's pace (uRun), and the net grows a little ahead or behind its clock with them (uGrow).
 use crate::ground::Terrain;
 use crate::gpu::{Bindings, Program};
 use crate::hyphae::{coverage, Hyphae, HYPHAE_POINTS, HYPHAE_STRANDS, HYPHA_STRIDE, RISES};
@@ -61,14 +61,15 @@ impl HyphaeLayer {
 impl Layer for HyphaeLayer {
     fn set(&mut self, queue: &wgpu::Queue, f: &Frame) {
         self.age = if f.gentle { 1e9 } else { f.age };
-        let (grow, age, pulse) = if f.gentle { (1e9, 1e9, 0.0) } else { (f.age, f.age, 1.0) };
+        let (grow, age, pulse) = if f.gentle { (1e9, 1e9, 0.0) } else { (f.age + f.piano.ahead, f.age, 1.0) };
+        let (beat, bands) = if f.gentle { (0.0, [0.0; 3]) } else { (f.piano.beat, f.piano.bands) };
         let own: [(&str, &[f64]); 11] = [
             ("uGrow", &[grow]),
             ("uAge", &[age]),
             ("uPulse", &[pulse]),
-            ("uBeat", &[0.0]),
-            ("uBands", &[0.0, 0.0, 0.0]),
-            ("uRun", &[0.0]),
+            ("uBeat", &[beat]),
+            ("uBands", &bands),
+            ("uRun", &[f.piano.run]),
             ("uThread", &THREAD),
             ("uGlow", &LIGHT),
             ("uSap", &SAP),

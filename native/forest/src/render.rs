@@ -114,6 +114,8 @@ pub struct Renderer {
     /// output pixels per point: the scene draws a pixel per point at most (a retina screen's post stretches it 2:1,
     /// evenly soft and steady as it pans), as the web's a pixel per CSS pixel
     pub dpr: f64,
+    /// the piano as the forest sees it (the host sets what it heard: Piano::hear)
+    pub piano: layers::Piano,
     /// how far the camera has flown forward on a journey (depths: the forest stands at 1)
     pub forward: f64,
     last: Option<f64>,
@@ -152,6 +154,7 @@ impl Renderer {
             cam: [0.0, 0.0],
             zoom: 1.0,
             size,
+            piano: Default::default(),
             budget: PixelBudget::new(std::iter::once(f64::INFINITY).chain(LADDER).collect(), 0),
             dpr: 1.0,
             forward: 0.0,
@@ -450,6 +453,7 @@ impl Renderer {
         let size = self.scene_size(size);
         self.resize(device, size);
         let Some(cur) = self.current else { return };
+        self.piano.run += dt * self.piano.rate;
         // the climate goes on toward what the text asks (an edit's journey keeps the text it goes to, the forest it
         // leaves still shown)
         let g = &self.slice(cur).unwrap().world;
@@ -471,10 +475,10 @@ impl Renderer {
         shared.push(("uForward", vec![self.forward]));
         shared.push(("uReach", vec![if split { 1.0 } else { 0.0 }]));
         let cam = self.view();
-        let (now, gentle) = (&self.now, self.gentle);
+        let (now, gentle, piano) = (&self.now, self.gentle, self.piano);
         let mut frames = vec![];
         for (id, s) in &mut self.slices {
-            let f = s.frame(&shared, cam, size, now, time, dt, if *id == cur { journey } else { 0.0 }, gentle);
+            let f = s.frame(&shared, cam, size, now, time, dt, if *id == cur { journey } else { 0.0 }, gentle, piano);
             s.set(queue, &f);
             frames.push(f);
         }
