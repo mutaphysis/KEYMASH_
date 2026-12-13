@@ -47,11 +47,32 @@ pub struct Program {
     refl: Arc<Reflection>,
     /// where each uniform lies (in either stage's block, or both), worked out once: `set` runs for every shared
     /// value of every draw of every frame
-    slots: Arc<HashMap<String, Vec<Slot>>>,
+    slots: Arc<Names<Vec<Slot>>>,
     /// the uniforms' names, by the index Bindings tracks them under
     members: Arc<Vec<String>>,
     /// where its blocks' bytes live (every program's: the Shaders' one)
     uniforms: Arc<Uniforms>,
+}
+
+/// by uniform name, hashed with FNV-1a: the names are short, and `set` looks one up for every shared value of every
+/// draw of every frame; the standard hasher (SipHash, made to withstand chosen keys) took most of its time
+type Names<V> = HashMap<String, V, std::hash::BuildHasherDefault<Fnv>>;
+
+#[derive(Default)]
+struct Fnv(u64);
+
+impl std::hash::Hasher for Fnv {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        let mut h = if self.0 == 0 { 0xcbf2_9ce4_8422_2325 } else { self.0 };
+        for b in bytes {
+            h = (h ^ *b as u64).wrapping_mul(0x0100_0000_01b3);
+        }
+        self.0 = h;
+    }
 }
 
 /// a uniform in a block: its numbers at `offset`, `comps` to an element, `count` elements `stride` bytes apart
@@ -190,7 +211,7 @@ impl Program {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let mut slots: HashMap<String, Vec<Slot>> = HashMap::new();
+        let mut slots: Names<Vec<Slot>> = Names::default();
         let mut members = vec![];
         for (k, b) in refl.blocks.values().enumerate() {
             for m in &b.members {
