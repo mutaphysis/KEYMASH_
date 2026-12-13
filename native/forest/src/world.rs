@@ -26,6 +26,7 @@ use crate::buried::{read_buried, Buried};
 use crate::far::{fresh_trunks, read_far, FarRow};
 use crate::ground::TREE_SINK;
 use crate::manifest::Manifest;
+use crate::hyphae::{read_hyphae, Hyphae};
 use crate::roots::{read_roots, Root};
 use crate::space::{Soil, Surface, SurfaceKind};
 use crate::trees::{TREE_SCALE, TRUNK_FRAMES};
@@ -46,6 +47,7 @@ pub struct World {
     pub climate: Climate,
     pub buried: Vec<Buried>,
     pub roots: Vec<Root>,
+    pub hyphae: Hyphae,
     /// the readers' claims (world.ts keeps them in its World, the ground doesn't carry them)
     pub soil: Soil,
     pub surface: Surface,
@@ -136,5 +138,6 @@ pub fn read_world_units(units: &[u16]) -> World {
     // the soil: what lies buried claims its room first, then the roots around it
     let buried = read_buried(m, &mut stream(seed, "buried", 0), terrain.bands, WORLD.x0, WORLD.x1, &mut soil);
     let roots = read_roots(&mut stream(seed, "roots", 0), &trees, &mut soil);
-    World { words, terrain, trees, crown, flecks, far, climate, buried, roots, soil, surface }
+    let hyphae = read_hyphae(&mut stream(seed, "hyphae", 0), &trees, &roots, &mut soil, WORLD.x0, WORLD.x1);
+    World { words, terrain, trees, crown, flecks, far, climate, buried, roots, hyphae, soil, surface }
 }

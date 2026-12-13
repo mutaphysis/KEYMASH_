@@ -11,7 +11,7 @@ import type { Air, ClimateNow, LitUniforms } from '../../../src/modes/mycelium/c
 import { windOf } from '../../../src/modes/mycelium/wind';
 import type { WindUniforms } from '../../../src/modes/mycelium/wind';
 import { readWords } from '../../../src/modes/mycelium/lexicon';
-import { BURIED, FAR, FLECKS, ROOTS, partOf } from '../../../src/modes/mycelium/world';
+import { BURIED, FAR, FLECKS, HYPHAE, ROOTS, partOf } from '../../../src/modes/mycelium/world';
 import { heightAt } from '../../../src/modes/mycelium/ground';
 
 const TEXTS = [
@@ -116,6 +116,14 @@ const out = TEXTS.map((text, k) => {
     trunkVerts: trunkVerts(g),
     far: far(g),
     buried: partOf(g, BURIED),
+    hyphae: ((h) => ({
+      strands: h.strands,
+      grown: h.grown,
+      rises: h.rises,
+      n: h.pts.length,
+      pts: Array.from(h.pts.filter((_, i) => i % SAMPLE === 0)),
+      births: Array.from(h.births.filter((_, i) => i % SAMPLE === 0)),
+    }))(partOf(g, HYPHAE)),
     roots: partOf(g, ROOTS).map((root) => ({
       tree: root.tree,
       along0: root.along0,

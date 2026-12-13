@@ -112,6 +112,22 @@ fn world_matches_ts() {
             let mine: Vec<f64> = a.pts.iter().step_by(k).map(|&v| v as f64).collect();
             close_all(&mine, &b["pts"], &format!("{u:?} root {i} pts"));
         }
+        // the mycelium: its strands, a sample of its points and births, where it comes up
+        let h = &c["hyphae"];
+        let strands: Vec<(usize, usize)> = serde_json::from_value(h["strands"].clone()).unwrap();
+        assert_eq!(w.hyphae.strands.len(), strands.len(), "{u:?} hyphae strands");
+        assert_eq!(w.hyphae.strands, strands, "{u:?} hyphae strands");
+        assert_eq!(w.hyphae.pts.len() as u64, h["n"].as_u64().unwrap(), "{u:?} hyphae points");
+        let mine: Vec<f64> = w.hyphae.pts.iter().step_by(k).map(|&v| v as f64).collect();
+        close_all(&mine, &h["pts"], &format!("{u:?} hyphae pts"));
+        let mine: Vec<f64> = w.hyphae.births.iter().step_by(k).map(|&v| v as f64).collect();
+        close_all(&mine, &h["births"], &format!("{u:?} hyphae births"));
+        close(w.hyphae.grown, &h["grown"], &format!("{u:?} hyphae grown"));
+        let rises = h["rises"].as_array().unwrap();
+        assert_eq!(w.hyphae.rises.len(), rises.len(), "{u:?} rises");
+        for (i, (a, b)) in w.hyphae.rises.iter().zip(rises).enumerate() {
+            close_all(&[a.x, a.birth], &Value::from(vec![b["x"].clone(), b["birth"].clone()]), &format!("{u:?} rise {i}"));
+        }
         let crown: Crown = serde_json::from_value(c["crown"].clone()).unwrap();
         assert_eq!(w.crown.pieces.len(), crown.pieces.len(), "{u:?} pieces");
         for (i, (a, b)) in w.crown.pieces.iter().zip(&crown.pieces).enumerate() {

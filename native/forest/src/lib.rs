@@ -8,6 +8,7 @@ pub mod ease;
 pub mod far;
 pub mod floor;
 pub mod gpu;
+pub mod hyphae;
 pub mod layers;
 pub mod lexicon;
 pub mod manifest;
