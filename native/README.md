@@ -62,7 +62,7 @@ Needs Rust (rustup), and for the shaders bun, glslang and spirv-opt (`brew insta
   a swipe moves the camera (it follows the thumb on a spring and coasts on with friction once it lets go), up/down zoom (a spring with a soft overshoot), click moves on, play/pause mutes; the piano's credit shows at launch; its layered icon and top shelf, the sunny glade's penny buns, come from `bun scripts/tv-icon.ts`). `xcodegen generate`
   in `forest-tv/app`, then build for a device with `DEVELOPMENT_TEAM=<id> -allowProvisioningUpdates`; its build phase
   runs `cargo +nightly build -p forest-tv --target aarch64-apple-tvos`, and the pictures, `target/shaders` and the
-  piano go into the bundle. `-text "…"` as a launch argument picks the text. On the A12 (Apple TV 4K, 2nd gen) the
+  piano go into the bundle. Its text is the clock's (`forest::now`): the time of day and the season outside, christmas from the 24th to the 26th of December, the new words' forest coming next as the hour crosses into another part of the day; `-text "…"` as a launch argument picks one instead. On the A12 (Apple TV 4K, 2nd gen) the
   output is 1080p (tvOS scales it onto a 4K screen) and the pixel budget settles at 600k (1033 × 581), 20 ms a frame (the TV runs at 50 Hz).
 
 ## Holding it to the web

@@ -10,6 +10,7 @@ use std::sync::Arc;
 use forest::assets::Assets;
 use forest::budget::{PixelBudget, LADDER};
 use forest::director::{Director, Stage};
+use forest::now::now_text;
 use forest::render::{Renderer, PICTURES, VIEW_H, ZOOM};
 use forest::world::read_world;
 use forest_sound::{Engine, ForestSound};
@@ -31,6 +32,10 @@ struct Tv {
     pace: Option<f64>,
     /// the remote's camera, once a swipe or a press has taken it
     glide: Option<Glide>,
+    /// the text whose forest grows or comes next
+    src: String,
+    /// the text is the clock's (none was given): it changes as the hour crosses into another part of the day
+    follows: bool,
 }
 
 /// while the thumb is on the touch surface the camera follows where its swipe says on a stiff spring (a sixth of a
@@ -132,7 +137,7 @@ unsafe fn text_of(p: *const c_char) -> String {
     }
 }
 
-fn start(layer: *mut c_void, w: u32, h: u32, scale: f64, after: f64, resources: PathBuf, text: &str) -> Result<Tv, String> {
+fn start(layer: *mut c_void, w: u32, h: u32, scale: f64, after: f64, resources: PathBuf, text: String, follows: bool) -> Result<Tv, String> {
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
     desc.backends = wgpu::Backends::METAL;
     let instance = wgpu::Instance::new(desc);
@@ -147,28 +152,42 @@ fn start(layer: *mut c_void, w: u32, h: u32, scale: f64, after: f64, resources: 
     config.format = config.format.remove_srgb_suffix();
     surface.configure(&device, &config);
     let assets = Assets::load(&resources.join("assets"), &PICTURES)?;
-    let text = if text.trim().is_empty() { "summer" } else { text };
-    let mut renderer = Renderer::new(&device, &queue, config.format, &resources.join("shaders"), assets, Arc::new(read_world(text)), [w, h])?;
+    let mut renderer = Renderer::new(&device, &queue, config.format, &resources.join("shaders"), assets, Arc::new(read_world(&text)), [w, h])?;
     renderer.dpr = scale;
     renderer.after = after;
     renderer.budget = PixelBudget::new(std::iter::once(f64::INFINITY).chain(LADDER).collect(), START_RUNG);
-    let director = Director::new(text, false);
+    let director = Director::new(&text, false);
     let engine = Engine::new(None);
     let mut sound = ForestSound::new(&engine, resources.join("piano"));
     sound.start(false);
     eprintln!("forest: {w}×{h} {:?}, \"{text}\"", config.format);
-    Ok(Tv { surface, device, queue, config, renderer, director, engine, sound, clock: 0.0, last: None, frames: 0, pace: None, glide: None })
+    Ok(Tv { surface, device, queue, config, renderer, director, engine, sound, clock: 0.0, last: None, frames: 0, pace: None, glide: None, src: text, follows })
 }
 
 /// starts the forest of `text` on `layer` (a CAMetalLayer, `w` × `h` pixels, `scale` pixels a point, each pixel
-/// `after` of the screen's once tvOS has scaled it), its resources in the folder `resources`; 1 if it runs
+/// `after` of the screen's once tvOS has scaled it), its resources in the folder `resources`; 1 if it runs. Without a
+/// text it is the clock's: the words for `hour` (0–23) on `day` of `month` (1–12), local time (forest_clock keeps it so)
 ///
 /// # Safety
 /// `layer` must be a CAMetalLayer that outlives the forest; `resources` and `text` NUL-terminated UTF-8 (text may be
 /// null)
 #[no_mangle]
-pub unsafe extern "C" fn forest_start(layer: *mut c_void, w: u32, h: u32, scale: f64, after: f64, resources: *const c_char, text: *const c_char) -> i32 {
-    match start(layer, w, h, scale, after, PathBuf::from(text_of(resources)), &text_of(text)) {
+pub unsafe extern "C" fn forest_start(
+    layer: *mut c_void,
+    w: u32,
+    h: u32,
+    scale: f64,
+    after: f64,
+    resources: *const c_char,
+    text: *const c_char,
+    hour: u32,
+    month: u32,
+    day: u32,
+) -> i32 {
+    let given = text_of(text);
+    let follows = given.trim().is_empty();
+    let text = if follows { now_text(hour, month, day) } else { given };
+    match start(layer, w, h, scale, after, PathBuf::from(text_of(resources)), text, follows) {
         Ok(tv) => {
             TV.with_borrow_mut(|t| *t = Some(tv));
             1
@@ -288,6 +307,23 @@ pub extern "C" fn forest_zoom(f: f64) {
         let Some(glide) = g.glide.as_mut() else { return };
         glide.to[2] = (glide.to[2] + f.ln()).clamp(ZOOM[0].ln(), ZOOM[1].ln());
         glide.keep_in(&g.renderer);
+    })
+}
+
+/// the local time now (`hour` 0–23, `day` of `month` 1–12), asked every minute and on coming back: if the text is the
+/// clock's and its words changed, the new words' forest comes next, a journey away as an edit's
+#[no_mangle]
+pub extern "C" fn forest_clock(hour: u32, month: u32, day: u32) {
+    with(|g| {
+        if !g.follows {
+            return;
+        }
+        let now = now_text(hour, month, day);
+        if now != g.src {
+            eprintln!("forest: the clock's text is \"{now}\" now");
+            g.director.edit(&now);
+            g.src = now;
+        }
     })
 }
 

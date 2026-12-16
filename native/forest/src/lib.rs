@@ -17,6 +17,7 @@ pub mod hyphae;
 pub mod layers;
 pub mod lexicon;
 pub mod mood;
+pub mod now;
 pub mod manifest;
 pub mod render;
 pub mod ground;

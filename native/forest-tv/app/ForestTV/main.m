@@ -2,13 +2,17 @@
 // every display frame and plays the forest's sound. The Siri Remote: swipe on its touch surface to move the camera
 // (it follows the thumb and coasts on when it lets go; the camera is yours until the forest moves on), click to move
 // on at once, up and down on the ring to zoom, play/pause to mute.
-// The text whose forest grows: `-text "…"` as a launch argument (NSUserDefaults), else summer's. The piano is the
+// The text whose forest grows: `-text "…"` as a launch argument (NSUserDefaults), else the clock's: the time of day
+// and the season outside (christmas from the 24th to the 26th of December), the new words' forest coming next as the
+// hour crosses into another part of the day. The piano is the
 // Salamander Grand Piano (CC BY 3.0): its credit shows at launch, and stays in the bundle (piano/CREDITS.md).
 #import <AVFAudio/AVFAudio.h>
 #import <QuartzCore/QuartzCore.h>
 #import <UIKit/UIKit.h>
 
-extern int forest_start(void *layer, unsigned w, unsigned h, double scale, double after, const char *resources, const char *text);
+extern int forest_start(void *layer, unsigned w, unsigned h, double scale, double after, const char *resources, const char *text,
+                        unsigned hour, unsigned month, unsigned day);
+extern void forest_clock(unsigned hour, unsigned month, unsigned day);
 extern void forest_frame(double t);
 extern void forest_resize(unsigned w, unsigned h);
 extern void forest_pan(double dx, double dy);
@@ -29,12 +33,22 @@ static const double PAN_GAIN = 1.6;
 
 @interface ForestController : UIViewController
 @property(nonatomic) CADisplayLink *link;
+@property(nonatomic) NSTimer *clock;
 @property(nonatomic) CGPoint swiped;
 @property(nonatomic) BOOL running;
 @end
 
 @implementation ForestController
 - (void)loadView { self.view = [[MetalView alloc] initWithFrame:UIScreen.mainScreen.bounds]; }
+
+/// the local time now, as the forest's clock text reads it
+static NSDateComponents *now(void) {
+  return [NSCalendar.currentCalendar components:NSCalendarUnitHour | NSCalendarUnitMonth | NSCalendarUnitDay fromDate:NSDate.date];
+}
+- (void)tock {
+  NSDateComponents *c = now();
+  forest_clock((unsigned)c.hour, (unsigned)c.month, (unsigned)c.day);
+}
 
 - (void)viewDidAppear:(BOOL)animated {
   [super viewDidAppear:animated];
@@ -49,8 +63,13 @@ static const double PAN_GAIN = 1.6;
   CAMetalLayer *layer = (CAMetalLayer *)self.view.layer;
   layer.drawableSize = CGSizeMake(w, h);
   NSString *text = [NSUserDefaults.standardUserDefaults stringForKey:@"text"];
-  if (!forest_start((__bridge void *)layer, w, h, scale, UIScreen.mainScreen.nativeScale / scale, NSBundle.mainBundle.resourcePath.UTF8String, text.UTF8String)) return;
+  NSDateComponents *c = now();
+  if (!forest_start((__bridge void *)layer, w, h, scale, UIScreen.mainScreen.nativeScale / scale, NSBundle.mainBundle.resourcePath.UTF8String, text.UTF8String,
+                    (unsigned)c.hour, (unsigned)c.month, (unsigned)c.day))
+    return;
   self.running = YES;
+  // the clock's text changes at most on the hour: a look every minute is soon enough
+  self.clock = [NSTimer scheduledTimerWithTimeInterval:60 target:self selector:@selector(tock) userInfo:nil repeats:YES];
   self.link = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick)];
   [self.link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
   UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(swipe:)];
@@ -67,7 +86,10 @@ static const double PAN_GAIN = 1.6;
   self.link.paused = YES;
   forest_away();
 }
-- (void)back { self.link.paused = NO; }
+- (void)back {
+  self.link.paused = NO;
+  [self tock];
+}
 
 /// the remote's touch surface: the camera follows the thumb, the world moving the other way (a touch screen drags the
 /// world; on the remote the thumb steers where to look)
