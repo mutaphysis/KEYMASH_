@@ -33,29 +33,35 @@ struct Tv {
     glide: Option<Glide>,
 }
 
-/// the remote's camera springs (per second): critically damped, so the camera starts at once and eases out; the
-/// pan stiff enough to stay with the thumb (90 % of the way in half a second), a zoom press 90 % there in 0.8 s
-const GLIDE_SPRING: f64 = 8.0;
-const GLIDE_ZOOM_SPRING: f64 = 5.0;
-/// how fast it may pan: the view's short side three times a second
-const GLIDE_PAN_MAX: f64 = 3.0;
-/// and zoom (its logarithm a second): what one press (× 1.25) reaches at its fastest, so presses on top of it make the
-/// zoom go on longer, not faster (one, two, three quickly: at most 0.42, 0.45, 0.45 a second)
-const GLIDE_ZOOM_MAX: f64 = 0.45;
+/// while the thumb is on the touch surface the camera follows where its swipe says on a stiff spring (a sixth of a
+/// second behind a steady swipe: it feels held)
+const SWIPE_SPRING: f64 = 12.0;
+/// let go, it goes on at the speed it had and friction slows it: its speed falls to a third in this many seconds (a
+/// flick glides about this long times its speed)
+const COAST: f64 = 0.6;
+/// the zoom's spring, a little under critical damping: it settles with a soft overshoot (8 % of a press)
+const ZOOM_SPRING: f64 = 4.5;
+const ZOOM_DAMPING: f64 = 0.6;
+/// the zoom's speed (its logarithm a second): what one press (× 1.25) reaches at its fastest, so presses on top of it
+/// make the zoom go on longer, not faster
+const ZOOM_MAX: f64 = 0.5;
 
-/// the remote's camera: a swipe or a press only moves where it is to go (`to`: x, y and the zoom's logarithm); the
-/// camera follows on a spring, its speed held under GLIDE_PAN_MAX and GLIDE_ZOOM_MAX. Its speed never jumps: a second
-/// press while it zooms sets the zoom further on and it eases on there, without a kick and no faster
+/// the remote's camera. While the thumb is on the touch surface (`held`) a swipe moves where it is to go and the
+/// camera follows on a spring; let go, it coasts on at the speed it had, friction slowing it, until a touch catches
+/// it. A zoom press only moves the zoom it is to have (`to`'s third, its logarithm), a spring follows, its speed
+/// capped: a second press while it zooms sets the zoom further on and it eases on there, without a kick and no faster.
+/// The speed never jumps
 struct Glide {
     to: [f64; 3],
     now: [f64; 3],
     vel: [f64; 3],
+    held: bool,
 }
 
 impl Glide {
     fn new(r: &Renderer) -> Self {
         let now = [r.cam[0], r.cam[1], r.zoom.ln()];
-        Glide { to: now, now, vel: [0.0; 3] }
+        Glide { to: now, now, vel: [0.0; 3], held: false }
     }
 
     /// where it is to go kept inside the world at the zoom it is to have
@@ -66,25 +72,30 @@ impl Glide {
         }
     }
 
-    /// a step of `dt` s toward `to`, the renderer's camera set to it
+    /// a step of `dt` s, the renderer's camera set to it
     fn step(&mut self, r: &mut Renderer, dt: f64) {
         if dt <= 0.0 {
             return;
         }
-        let short = r.view_h() * r.aspect().min(1.0);
         let v = &mut self.vel;
-        for i in 0..3 {
-            let w = if i < 2 { GLIDE_SPRING } else { GLIDE_ZOOM_SPRING };
-            v[i] += (w * w * (self.to[i] - self.now[i]) - 2.0 * w * v[i]) * dt;
+        if self.held {
+            for i in 0..2 {
+                v[i] += (SWIPE_SPRING * SWIPE_SPRING * (self.to[i] - self.now[i]) - 2.0 * SWIPE_SPRING * v[i]) * dt;
+            }
+        } else {
+            let k = (-dt / COAST).exp();
+            v[0] *= k;
+            v[1] *= k;
         }
-        let speed = v[0].hypot(v[1]) / (GLIDE_PAN_MAX * short);
-        if speed > 1.0 {
-            v[0] /= speed;
-            v[1] /= speed;
-        }
-        v[2] = v[2].clamp(-GLIDE_ZOOM_MAX, GLIDE_ZOOM_MAX);
+        v[2] += (ZOOM_SPRING * ZOOM_SPRING * (self.to[2] - self.now[2]) - 2.0 * ZOOM_DAMPING * ZOOM_SPRING * v[2]) * dt;
+        v[2] = v[2].clamp(-ZOOM_MAX, ZOOM_MAX);
         for i in 0..3 {
             self.now[i] += v[i] * dt;
+        }
+        // coasting, where it is to go is where it is: the next touch catches it there
+        if !self.held {
+            self.to[0] = self.now[0];
+            self.to[1] = self.now[1];
         }
         // inside the world at the zoom now: an axis held at its edge stops there (its springs too)
         let b = Director::bounds(r, self.now[2].exp());
@@ -244,10 +255,26 @@ pub extern "C" fn forest_pan(dx: f64, dy: f64) {
         }
         let h = g.config.height.max(1) as f64;
         let Some(glide) = g.glide.as_mut() else { return };
+        glide.held = true;
         let k = VIEW_H * (-glide.to[2]).exp() / h;
         glide.to[0] -= dx * k;
         glide.to[1] += dy * k;
         glide.keep_in(&g.renderer);
+    })
+}
+
+/// the thumb came onto the remote's touch surface (1: it catches the camera where it is, a swipe after moves it) or
+/// left it (0: the camera coasts on)
+#[no_mangle]
+pub extern "C" fn forest_hold(on: i32) {
+    with(|g| {
+        if !take(g) {
+            return;
+        }
+        let Some(glide) = g.glide.as_mut() else { return };
+        glide.held = on != 0;
+        glide.to[0] = glide.now[0];
+        glide.to[1] = glide.now[1];
     })
 }
 

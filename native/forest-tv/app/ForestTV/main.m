@@ -1,6 +1,7 @@
 // MYCELIUM_ on the Apple TV: a view backed by a CAMetalLayer, handed to the Rust forest (forest-tv), which draws on
-// every display frame and plays the forest's sound. The Siri Remote: swipe on its touch surface to pan (the camera is
-// yours until the forest moves on), click to move on at once, up and down on the ring to zoom, play/pause to mute.
+// every display frame and plays the forest's sound. The Siri Remote: swipe on its touch surface to move the camera
+// (it follows the thumb and coasts on when it lets go; the camera is yours until the forest moves on), click to move
+// on at once, up and down on the ring to zoom, play/pause to mute.
 // The text whose forest grows: `-text "…"` as a launch argument (NSUserDefaults), else summer's. The piano is the
 // Salamander Grand Piano (CC BY 3.0): its credit shows at launch, and stays in the bundle (piano/CREDITS.md).
 #import <AVFAudio/AVFAudio.h>
@@ -11,6 +12,7 @@ extern int forest_start(void *layer, unsigned w, unsigned h, double scale, doubl
 extern void forest_frame(double t);
 extern void forest_resize(unsigned w, unsigned h);
 extern void forest_pan(double dx, double dy);
+extern void forest_hold(int on);
 extern void forest_zoom(double f);
 extern void forest_move_on(void);
 extern int forest_toggle_mute(void);
@@ -71,10 +73,14 @@ static const double PAN_GAIN = 1.6;
 /// world; on the remote the thumb steers where to look)
 - (void)swipe:(UIPanGestureRecognizer *)g {
   CGPoint p = [g translationInView:self.view];
-  if (g.state == UIGestureRecognizerStateBegan) self.swiped = CGPointZero;
+  if (g.state == UIGestureRecognizerStateBegan) {
+    self.swiped = CGPointZero;
+    forest_hold(1);
+  }
   CGFloat k = -self.view.contentScaleFactor * PAN_GAIN;
   forest_pan((p.x - self.swiped.x) * k, (p.y - self.swiped.y) * k);
   self.swiped = p;
+  if (g.state == UIGestureRecognizerStateEnded || g.state == UIGestureRecognizerStateCancelled || g.state == UIGestureRecognizerStateFailed) forest_hold(0);
 }
 
 - (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
