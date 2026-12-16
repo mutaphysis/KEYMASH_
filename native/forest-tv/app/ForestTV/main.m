@@ -64,11 +64,12 @@ static const double PAN_GAIN = 2.5;
 }
 - (void)back { self.link.paused = NO; }
 
-/// the remote's touch surface: the world follows the thumb
+/// the remote's touch surface: the camera follows the thumb, the world moving the other way (a touch screen drags the
+/// world; on the remote the thumb steers where to look)
 - (void)swipe:(UIPanGestureRecognizer *)g {
   CGPoint p = [g translationInView:self.view];
   if (g.state == UIGestureRecognizerStateBegan) self.swiped = CGPointZero;
-  CGFloat k = self.view.contentScaleFactor * PAN_GAIN;
+  CGFloat k = -self.view.contentScaleFactor * PAN_GAIN;
   forest_pan((p.x - self.swiped.x) * k, (p.y - self.swiped.y) * k);
   self.swiped = p;
 }

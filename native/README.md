@@ -59,7 +59,7 @@ Needs Rust (rustup), and for the shaders bun, glslang and spirv-opt (`brew insta
 - `forest-desktop` — winit + wgpu on Metal.
 - `forest-tv` — the Apple TV: the forest, director and sound behind a C API (`forest_start`, `forest_frame`, pan, zoom,
   move on, mute), a staticlib linked into `app/` (XcodeGen; a CAMetalLayer view, a display link, the Siri Remote:
-  swipe pans, click moves on, up/down zoom, play/pause mutes; the piano's credit shows at launch). `xcodegen generate`
+  swipe moves the camera, click moves on, up/down zoom, play/pause mutes; the piano's credit shows at launch). `xcodegen generate`
   in `forest-tv/app`, then build for a device with `DEVELOPMENT_TEAM=<id> -allowProvisioningUpdates`; its build phase
   runs `cargo +nightly build -p forest-tv --target aarch64-apple-tvos`, and the pictures, `target/shaders` and the
   piano go into the bundle. `-text "…"` as a launch argument picks the text. On the A12 (Apple TV 4K, 2nd gen) the
