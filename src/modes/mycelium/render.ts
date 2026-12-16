@@ -781,7 +781,7 @@ export class ForestRenderer {
     gl.depthRange(0, 1);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.cv.width, this.cv.height);
-    s.p.post.use(null, { uScene: t.tex, uAspect: [b.aspect, 1], uSeed: this.gentle ? 0 : (this.time * 97.13) % 1000 });
+    s.p.post.use(null, { uScene: t.tex, uAspect: [b.aspect, 1], uAfter: 1, uSeed: this.gentle ? 0 : (this.time * 97.13) % 1000 });
     gl.bindVertexArray(s.empty);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (this.wire) this.drawWire(s, climate);

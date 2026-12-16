@@ -165,6 +165,9 @@ pub struct Renderer {
     /// output pixels per point: the scene draws a pixel per point at most (a retina screen's post stretches it 2:1,
     /// evenly soft and steady as it pans), as the web's a pixel per CSS pixel
     pub dpr: f64,
+    /// screen pixels per output pixel after post (1: the output is the screen's; the Apple TV draws 1080p that tvOS
+    /// scales onto a 4K screen: 2); post stretches the scene smoothly when the whole stretch is large
+    pub after: f64,
     /// the piano as the forest sees it (the host sets what it heard: Piano::hear)
     pub piano: layers::Piano,
     /// how far the camera has flown forward on a journey (depths: the forest stands at 1)
@@ -217,6 +220,7 @@ impl Renderer {
             piano: Default::default(),
             budget: PixelBudget::new(std::iter::once(f64::INFINITY).chain(LADDER).collect(), 0),
             dpr: 1.0,
+            after: 1.0,
             forward: 0.0,
             last: None,
             hidden: Default::default(),
@@ -656,7 +660,7 @@ impl Renderer {
             }
         }
         let seed = if self.gentle { 0.0 } else { (time * 97.13) % 1000.0 };
-        self.post.set(&frames[ci].still, &[("uAspect", &[self.aspect(), 1.0]), ("uSeed", &[seed])]);
+        self.post.set(&frames[ci].still, &[("uAspect", &[self.aspect(), 1.0]), ("uAfter", &[self.after]), ("uSeed", &[seed])]);
 
         let t = self.targets.as_ref().unwrap();
         let mut enc = device.create_command_encoder(&Default::default());
