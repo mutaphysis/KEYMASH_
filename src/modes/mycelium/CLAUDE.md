@@ -99,7 +99,8 @@ Sound (`sound/`):
 - Shared: `src/engine/sampler.ts`, `src/engine/room.ts`.
 
 Debug: `debug.ts` — `DebugMenu` (dev only, a dynamic import in player.ts): weather, climate sliders
-(`ForestRenderer.debug`), clocks, wind scale, layers on/off, wireframe, a journey, live values. A new knob is one
+(`ForestRenderer.debug`), clocks, wind scale, layers on/off, wireframe, a journey, the pixel budget held at a
+rung (`pinPixels`; the Apple TV settles at 600k), live values. A new knob is one
 entry in its section; the renderer applies it in `frame()`.
 
 Capture: `capture/` (dev only, imported after the debug menu). `capture.ts` — `Capture`: C freezes the player

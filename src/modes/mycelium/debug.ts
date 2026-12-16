@@ -10,10 +10,12 @@
 //   building up), each part to stop; the seasons on a clock of their own too (else they move only with the journeys).
 // - Wind: its breeze and gusts scaled.
 // - Layers: each kind of layer, and the canopy, drawn or not.
-// - View: the wireframe and its legend; a journey now (as Space does); the live values read out.
+// - View: the wireframe and its legend; a journey now (as Space does); the pixel budget held at a rung; the live
+//   values read out.
 import { CLIMATE_RATES, CLOCK, SPELLS } from './climate';
 import type { ClimateChange, ClimateNow, ClimateRates, Weather } from './climate';
 import type { ForestRenderer } from './render';
+import { LADDER } from '../../ui/budget';
 import { t } from './messages';
 import { iconEl } from '../../ui/icon';
 import { checks, head, panel, readout, row, section, small, value } from './debug.css';
@@ -142,6 +144,7 @@ export class DebugMenu {
       `wet ${f(c.wet)}  soak ${c.soak.toFixed(0)}  pack ${f(c.pack)}`,
       `season ${f(c.season)}  breeze ${f(c.wind.breeze)}  gust ${f(c.wind.gust)}`,
       `camera ${this.host.director()?.shot ?? '-'}  ${this.fps.toFixed(0)} fps`,
+      `scene ${this.host.r.sceneSize.w} × ${this.host.r.sceneSize.h}`,
     ].join('\n');
   }
 
@@ -294,9 +297,29 @@ export class DebugMenu {
     go.addEventListener('click', () => this.host.director()?.moveOn());
     tools.append(go);
     view.append(tools);
+    view.append(this.pixelSelect());
     this.text = document.createElement('div');
     this.text.className = readout;
     view.append(this.text);
+  }
+
+  /** the pixel budget: the ladder (steps down as frames come slowly) or held at one rung, to see what a slower device
+   * draws (the Apple TV's A12 settles at 600k: 1033 × 581 on a 4K screen) */
+  private pixelSelect(): HTMLElement {
+    const line = document.createElement('div');
+    line.className = row;
+    const select = document.createElement('select');
+    for (const v of [0, ...LADDER]) {
+      const o = document.createElement('option');
+      o.value = String(v);
+      o.textContent = v ? `${Math.round(v / 1000)}k` : t('debugPixelsAuto');
+      select.append(o);
+    }
+    select.addEventListener('change', () => this.host.r.pinPixels(Number(select.value) || null));
+    const name = document.createElement('span');
+    name.textContent = t('debugPixels');
+    line.append(name, select);
+    return line;
   }
 
   /** the weather picked: one of WEATHERS pins every weather slider but the wind's direction to it; the text's

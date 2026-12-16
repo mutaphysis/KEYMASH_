@@ -297,10 +297,7 @@ export class ForestRenderer {
     this.cv = cv;
     this.gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, premultipliedAlpha: true });
     this.ok = !!this.gl;
-    this.budget = new PixelBudget(
-      [Infinity, ...LADDER],
-      typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches ? 0 : TOUCH,
-    );
+    this.budget = this.ladder();
     const gl = this.gl;
     this.stage = gl && {
       gl,
@@ -800,6 +797,21 @@ export class ForestRenderer {
     gl.bindVertexArray(null);
   }
 
+  /** the pixel ladder a run starts on: a desktop at its top, a touch screen TOUCH steps down */
+  private ladder(): PixelBudget {
+    return new PixelBudget([Infinity, ...LADDER], typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches ? 0 : TOUCH);
+  }
+
+  /** debug: the budget held at `pixels` (the TV's A12 settles at 600k: 1033 × 581 on a 4K screen), or back on the ladder with
+   * null; the scene target and the pixels in the readout */
+  pinPixels(pixels: number | null): void {
+    this.budget = pixels === null ? this.ladder() : new PixelBudget([pixels]);
+  }
+
+  get sceneSize(): { pixels: number; w: number; h: number } {
+    return { pixels: this.budget.pixels, w: this.scene?.w ?? 0, h: this.scene?.h ?? 0 };
+  }
+
   /** everything the picture stands on that its grounds don't give (capture/): the camera, the clock, the piano, the
    * climate and what it steps toward, the debug menu's overrides, the budget, each slice's own. Live objects, not
    * copies: encode it at once. Objects shared here (a ground's climate as the text the climate follows) stay shared
@@ -817,7 +829,7 @@ export class ForestRenderer {
       goal: { text: this.goalOf.text, goal: this.goalOf.goal },
       debug: { ...this.debug, hidden: [...this.debug.hidden] },
       wire: this.wire,
-      scene: { pixels: this.budget.pixels, w: this.scene?.w ?? 0, h: this.scene?.h ?? 0 },
+      scene: this.sceneSize,
       size: { w: this.W, h: this.H, dpr: this.dpr, canvas: [this.cv.width, this.cv.height] },
       current: this.current ? this.slices.indexOf(this.current) : -1,
       slices: this.slices.map((s) => s.save()),

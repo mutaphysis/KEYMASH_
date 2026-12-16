@@ -32,6 +32,8 @@ const en = {
   debugView: 'view',
   debugWire: 'wireframe',
   debugJourney: 'journey now',
+  debugPixels: 'pixels',
+  debugPixelsAuto: 'by the frames',
   // ---- capture (dev builds) ----
   captureHint: 'frozen · drag a region (or none: the whole frame) · Enter saves · Esc goes on',
   captureNote: 'what is wrong here?',
@@ -93,6 +95,8 @@ const de: Translation<typeof en> = {
   debugView: 'Ansicht',
   debugWire: 'Drahtgitter',
   debugJourney: 'Reise jetzt',
+  debugPixels: 'Pixel',
+  debugPixelsAuto: 'nach den Frames',
   // ---- capture (dev builds) ----
   captureHint: 'angehalten · zieh einen Bereich auf (oder keinen: das ganze Bild) · Enter speichert · Esc läuft weiter',
   captureNote: 'was stimmt hier nicht?',
