@@ -63,7 +63,7 @@ Needs Rust (rustup), and for the shaders bun, glslang and spirv-opt (`brew insta
   in `forest-tv/app`, then build for a device with `DEVELOPMENT_TEAM=<id> -allowProvisioningUpdates`; its build phase
   runs `cargo +nightly build -p forest-tv --target aarch64-apple-tvos`, and the pictures, `target/shaders` and the
   piano go into the bundle. `-text "…"` as a launch argument picks the text. On the A12 (Apple TV 4K, 2nd gen) the
-  pixel budget settles at 600k (1033 × 581, stretched onto 3840 × 2160), about 20 ms a frame.
+  output is 1080p (tvOS scales it onto a 4K screen) and the pixel budget settles at 600k (1033 × 581), 20 ms a frame (the TV runs at 50 Hz).
 
 ## Holding it to the web
 

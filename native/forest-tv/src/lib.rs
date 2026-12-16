@@ -52,7 +52,7 @@ unsafe fn text_of(p: *const c_char) -> String {
     }
 }
 
-fn start(layer: *mut c_void, w: u32, h: u32, scale: f64, resources: PathBuf, text: &str) -> Result<Tv, String> {
+fn start(layer: *mut c_void, w: u32, h: u32, scale: f64, after: f64, resources: PathBuf, text: &str) -> Result<Tv, String> {
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
     desc.backends = wgpu::Backends::METAL;
     let instance = wgpu::Instance::new(desc);
@@ -70,6 +70,7 @@ fn start(layer: *mut c_void, w: u32, h: u32, scale: f64, resources: PathBuf, tex
     let text = if text.trim().is_empty() { "summer" } else { text };
     let mut renderer = Renderer::new(&device, &queue, config.format, &resources.join("shaders"), assets, Arc::new(read_world(text)), [w, h])?;
     renderer.dpr = scale;
+    renderer.after = after;
     renderer.budget = PixelBudget::new(std::iter::once(f64::INFINITY).chain(LADDER).collect(), START_RUNG);
     let director = Director::new(text, false);
     let engine = Engine::new(None);
@@ -79,15 +80,15 @@ fn start(layer: *mut c_void, w: u32, h: u32, scale: f64, resources: PathBuf, tex
     Ok(Tv { surface, device, queue, config, renderer, director, engine, sound, clock: 0.0, last: None, frames: 0, pace: None })
 }
 
-/// starts the forest of `text` on `layer` (a CAMetalLayer, `w` × `h` pixels, `scale` pixels a point), its resources
-/// in the folder `resources`; 1 if it runs
+/// starts the forest of `text` on `layer` (a CAMetalLayer, `w` × `h` pixels, `scale` pixels a point, each pixel
+/// `after` of the screen's once tvOS has scaled it), its resources in the folder `resources`; 1 if it runs
 ///
 /// # Safety
 /// `layer` must be a CAMetalLayer that outlives the forest; `resources` and `text` NUL-terminated UTF-8 (text may be
 /// null)
 #[no_mangle]
-pub unsafe extern "C" fn forest_start(layer: *mut c_void, w: u32, h: u32, scale: f64, resources: *const c_char, text: *const c_char) -> i32 {
-    match start(layer, w, h, scale, PathBuf::from(text_of(resources)), &text_of(text)) {
+pub unsafe extern "C" fn forest_start(layer: *mut c_void, w: u32, h: u32, scale: f64, after: f64, resources: *const c_char, text: *const c_char) -> i32 {
+    match start(layer, w, h, scale, after, PathBuf::from(text_of(resources)), &text_of(text)) {
         Ok(tv) => {
             TV.with_borrow_mut(|t| *t = Some(tv));
             1

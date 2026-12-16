@@ -7,7 +7,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import <UIKit/UIKit.h>
 
-extern int forest_start(void *layer, unsigned w, unsigned h, double scale, const char *resources, const char *text);
+extern int forest_start(void *layer, unsigned w, unsigned h, double scale, double after, const char *resources, const char *text);
 extern void forest_frame(double t);
 extern void forest_resize(unsigned w, unsigned h);
 extern void forest_pan(double dx, double dy);
@@ -37,14 +37,17 @@ static const double PAN_GAIN = 2.5;
 - (void)viewDidAppear:(BOOL)animated {
   [super viewDidAppear:animated];
   if (self.running) return;
-  CGFloat scale = UIScreen.mainScreen.nativeScale;
+  // a pixel per point: 1080p, which tvOS scales up onto a 4K screen. The scene is drawn smaller than the screen
+  // anyway (the A12's pixel budget, 600k), and post's smooth stretch of it (B-spline) at 4K cost a rung of that budget;
+  // at 1080p it reads a quarter of the pixels
+  CGFloat scale = 1;
   self.view.contentScaleFactor = scale;
   CGSize size = self.view.bounds.size;
   unsigned w = (unsigned)(size.width * scale), h = (unsigned)(size.height * scale);
   CAMetalLayer *layer = (CAMetalLayer *)self.view.layer;
   layer.drawableSize = CGSizeMake(w, h);
   NSString *text = [NSUserDefaults.standardUserDefaults stringForKey:@"text"];
-  if (!forest_start((__bridge void *)layer, w, h, scale, NSBundle.mainBundle.resourcePath.UTF8String, text.UTF8String)) return;
+  if (!forest_start((__bridge void *)layer, w, h, scale, UIScreen.mainScreen.nativeScale / scale, NSBundle.mainBundle.resourcePath.UTF8String, text.UTF8String)) return;
   self.running = YES;
   self.link = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick)];
   [self.link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
