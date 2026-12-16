@@ -19,6 +19,7 @@ bun run lint         # oxlint (scripts/ is ignored)
 bun run format       # oxfmt: printWidth 140, single quotes; *.md and public/ are not formatted
 bun scripts/sheet.ts # re-render cheat-sheet pictures + the picture table in src/modes/<id>/README.md
 bun scripts/icons.ts # re-render public/ icons from scripts/icon.svg
+bun scripts/tv-icon.ts # the Apple TV app's layered icon + top shelf from MYCELIUM_'s sunny glade (its Assets.xcassets)
 bun scripts/perf.ts  # MYCELIUM_ GPU perf report: frame time, cost per layer, overdraw, shader cost per fragment (--help)
 bun scripts/frames.ts # MYCELIUM_ in real time in Chromium, Firefox or Safari: every frame, the slow ones and why (--gl)
 bun scripts/capture.ts # MYCELIUM_'s newest capture (C on its stage in dev): what it says; --repro restores and draws it
