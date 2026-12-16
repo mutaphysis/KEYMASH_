@@ -227,7 +227,7 @@ impl Director {
     }
 
     /// how far the view's middle may go at zoom z, x then y, lo and hi (the world's middle where the view is wider)
-    fn bounds(r: &Renderer, z: f64) -> [f64; 4] {
+    pub fn bounds(r: &Renderer, z: f64) -> [f64; 4] {
         let hh = r.view_h() * r.zoom / z / 2.0;
         let hw = hh * r.aspect();
         let span = |lo: f64, hi: f64, h: f64| if hi - lo <= 2.0 * h { [(lo + hi) / 2.0; 2] } else { [lo + h, hi - h] };

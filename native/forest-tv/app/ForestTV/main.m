@@ -17,7 +17,7 @@ extern int forest_toggle_mute(void);
 extern void forest_away(void);
 
 /// how far a swipe moves the camera: the remote's surface is small, the forest wide
-static const double PAN_GAIN = 2.5;
+static const double PAN_GAIN = 1.6;
 
 @interface MetalView : UIView
 @end

@@ -10,7 +10,7 @@ use std::sync::Arc;
 use forest::assets::Assets;
 use forest::budget::{PixelBudget, LADDER};
 use forest::director::{Director, Stage};
-use forest::render::{Renderer, PICTURES};
+use forest::render::{Renderer, PICTURES, VIEW_H, ZOOM};
 use forest::world::read_world;
 use forest_sound::{Engine, ForestSound};
 
@@ -29,6 +29,75 @@ struct Tv {
     /// frames since `pace` and the time they took (logged every ten seconds)
     frames: u32,
     pace: Option<f64>,
+    /// the remote's camera, once a swipe or a press has taken it
+    glide: Option<Glide>,
+}
+
+/// the remote's camera springs (per second): critically damped, so the camera starts at once and eases out; the
+/// pan stiff enough to stay with the thumb (90 % of the way in half a second), a zoom press 90 % there in 0.8 s
+const GLIDE_SPRING: f64 = 8.0;
+const GLIDE_ZOOM_SPRING: f64 = 5.0;
+/// how fast it may pan: the view's short side three times a second
+const GLIDE_PAN_MAX: f64 = 3.0;
+/// and zoom (its logarithm a second): what one press (× 1.25) reaches at its fastest, so presses on top of it make the
+/// zoom go on longer, not faster (one, two, three quickly: at most 0.42, 0.45, 0.45 a second)
+const GLIDE_ZOOM_MAX: f64 = 0.45;
+
+/// the remote's camera: a swipe or a press only moves where it is to go (`to`: x, y and the zoom's logarithm); the
+/// camera follows on a spring, its speed held under GLIDE_PAN_MAX and GLIDE_ZOOM_MAX. Its speed never jumps: a second
+/// press while it zooms sets the zoom further on and it eases on there, without a kick and no faster
+struct Glide {
+    to: [f64; 3],
+    now: [f64; 3],
+    vel: [f64; 3],
+}
+
+impl Glide {
+    fn new(r: &Renderer) -> Self {
+        let now = [r.cam[0], r.cam[1], r.zoom.ln()];
+        Glide { to: now, now, vel: [0.0; 3] }
+    }
+
+    /// where it is to go kept inside the world at the zoom it is to have
+    fn keep_in(&mut self, r: &Renderer) {
+        let b = Director::bounds(r, self.to[2].exp());
+        for i in 0..2 {
+            self.to[i] = self.to[i].clamp(b[2 * i], b[2 * i + 1].max(b[2 * i]));
+        }
+    }
+
+    /// a step of `dt` s toward `to`, the renderer's camera set to it
+    fn step(&mut self, r: &mut Renderer, dt: f64) {
+        if dt <= 0.0 {
+            return;
+        }
+        let short = r.view_h() * r.aspect().min(1.0);
+        let v = &mut self.vel;
+        for i in 0..3 {
+            let w = if i < 2 { GLIDE_SPRING } else { GLIDE_ZOOM_SPRING };
+            v[i] += (w * w * (self.to[i] - self.now[i]) - 2.0 * w * v[i]) * dt;
+        }
+        let speed = v[0].hypot(v[1]) / (GLIDE_PAN_MAX * short);
+        if speed > 1.0 {
+            v[0] /= speed;
+            v[1] /= speed;
+        }
+        v[2] = v[2].clamp(-GLIDE_ZOOM_MAX, GLIDE_ZOOM_MAX);
+        for i in 0..3 {
+            self.now[i] += v[i] * dt;
+        }
+        // inside the world at the zoom now: an axis held at its edge stops there (its springs too)
+        let b = Director::bounds(r, self.now[2].exp());
+        for i in 0..2 {
+            let v = self.now[i].clamp(b[2 * i], b[2 * i + 1].max(b[2 * i]));
+            if v != self.now[i] {
+                self.now[i] = v;
+                self.vel[i] = 0.0;
+            }
+        }
+        r.cam = [self.now[0], self.now[1]];
+        r.zoom = self.now[2].exp();
+    }
 }
 
 thread_local! {
@@ -77,7 +146,7 @@ fn start(layer: *mut c_void, w: u32, h: u32, scale: f64, after: f64, resources: 
     let mut sound = ForestSound::new(&engine, resources.join("piano"));
     sound.start(false);
     eprintln!("forest: {w}×{h} {:?}, \"{text}\"", config.format);
-    Ok(Tv { surface, device, queue, config, renderer, director, engine, sound, clock: 0.0, last: None, frames: 0, pace: None })
+    Ok(Tv { surface, device, queue, config, renderer, director, engine, sound, clock: 0.0, last: None, frames: 0, pace: None, glide: None })
 }
 
 /// starts the forest of `text` on `layer` (a CAMetalLayer, `w` × `h` pixels, `scale` pixels a point, each pixel
@@ -121,6 +190,13 @@ fn frame(g: &mut Tv, t: f64) {
         }
     };
     let view = frame.texture.create_view(&Default::default());
+    // the remote's camera until a journey takes it (the next slice is the story's again)
+    if g.director.travelling() {
+        g.glide = None;
+    }
+    if let Some(glide) = &mut g.glide {
+        glide.step(&mut g.renderer, dt);
+    }
     g.director.frame(&mut Stage { r: &mut g.renderer, device: &g.device, queue: &g.queue }, dt);
     g.sound.listen(&mut g.renderer, &g.director, dt, g.engine.muted());
     let size = [g.config.width, g.config.height];
@@ -145,26 +221,46 @@ pub extern "C" fn forest_resize(w: u32, h: u32) {
     })
 }
 
-/// the remote moved the camera by dx, dy pixels (the world follows): the camera is the hand's until the next slice
+/// the remote takes the camera from the director (until the next slice), from where it is now; false while a journey
+/// has it
+fn take(g: &mut Tv) -> bool {
+    if g.director.travelling() {
+        return false;
+    }
+    g.director.hand(&g.renderer);
+    if g.glide.is_none() {
+        g.glide = Some(Glide::new(&g.renderer));
+    }
+    true
+}
+
+/// a drag of dx, dy output pixels (as Renderer::pan takes it; the app turns the thumb's the other way, so the camera
+/// follows it): where the camera is to go moves by it, and it glides there
 #[no_mangle]
 pub extern "C" fn forest_pan(dx: f64, dy: f64) {
     with(|g| {
-        if !g.director.travelling() {
-            g.renderer.pan(dx, dy);
-            g.director.hand(&g.renderer);
+        if !take(g) {
+            return;
         }
+        let h = g.config.height.max(1) as f64;
+        let Some(glide) = g.glide.as_mut() else { return };
+        let k = VIEW_H * (-glide.to[2]).exp() / h;
+        glide.to[0] -= dx * k;
+        glide.to[1] += dy * k;
+        glide.keep_in(&g.renderer);
     })
 }
 
-/// zooms by `f` (> 1: closer) about the middle
+/// the zoom it is to have by `f` (> 1: closer), about the middle: it eases there
 #[no_mangle]
 pub extern "C" fn forest_zoom(f: f64) {
     with(|g| {
-        if !g.director.travelling() {
-            let (w, h) = (g.config.width as f64 / 2.0, g.config.height as f64 / 2.0);
-            g.renderer.zoom_at(f, w, h);
-            g.director.hand(&g.renderer);
+        if !take(g) {
+            return;
         }
+        let Some(glide) = g.glide.as_mut() else { return };
+        glide.to[2] = (glide.to[2] + f.ln()).clamp(ZOOM[0].ln(), ZOOM[1].ln());
+        glide.keep_in(&g.renderer);
     })
 }
 
